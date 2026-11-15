@@ -3,7 +3,7 @@
 
 set -e
 
-HEADWAY_PUBLIC_URL="${HEADWAY_PUBLIC_URL:-http://localhost:8080}"
+HEADWAY_PUBLIC_URL="${HEADWAY_PUBLIC_URL:-http://localhost:${HEADWAY_HTTP_PORT:-8080}}"
 MAX_WAIT="${MAX_WAIT:-300}"  # 5 minutes
 SLEEP_INTERVAL=5
 
