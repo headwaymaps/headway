@@ -1,6 +1,6 @@
 services:
   tileserver-init:
-    image: ghcr.io/headwaymaps/tileserver-init:latest
+    image: ghcr.io/headwaymaps/tileserver-init:${HEADWAY_IMAGE_TAG:-latest}
     env_file: builds/${HEADWAY_AREA:?}/.env
     environment:
       AREAMAP_ARTIFACT_SOURCE: /bootstrap/${HEADWAY_PMTILES_FILE}
@@ -13,7 +13,7 @@ services:
       - "./data/${HEADWAY_AREA}/:/bootstrap/:ro"
       - "tileserver_data:/data/:rw"
   tileserver:
-    image: ghcr.io/headwaymaps/tileserver:latest
+    image: ghcr.io/headwaymaps/tileserver:${HEADWAY_IMAGE_TAG:-latest}
     restart: always
     env_file: builds/${HEADWAY_AREA:?}/.env
     environment:
@@ -28,7 +28,7 @@ services:
     networks:
       - tileserver_frontend
   opentripplanner-init:
-    image: ghcr.io/headwaymaps/opentripplanner-init:latest
+    image: ghcr.io/headwaymaps/opentripplanner-init:${HEADWAY_IMAGE_TAG:-latest}
     env_file: builds/${HEADWAY_AREA:?}/.env
     environment:
       OTP_ARTIFACT_SOURCE_PATH: /bootstrap/${HEADWAY_OTP_GRAPH_FILE}
@@ -42,7 +42,7 @@ services:
       - "./data/${HEADWAY_AREA}/:/bootstrap/:ro"
       - "opentripplanner_data:/data/:rw"
   opentripplanner:
-    image: ghcr.io/headwaymaps/opentripplanner:latest
+    image: ghcr.io/headwaymaps/opentripplanner:${HEADWAY_IMAGE_TAG:-latest}
     restart: always
     env_file: builds/${HEADWAY_AREA:?}/.env
     volumes:
@@ -61,14 +61,14 @@ services:
     ports:
       - "127.0.0.1:9002:8000"
   transit-zoner:
-    image: ghcr.io/headwaymaps/transit-zoner:latest
+    image: ghcr.io/headwaymaps/transit-zoner:${HEADWAY_IMAGE_TAG:-latest}
     restart: always
     expose:
       - "8420"
     networks:
       - transit_zoner_frontend
   travelmux:
-    image: ghcr.io/headwaymaps/travelmux:latest
+    image: ghcr.io/headwaymaps/travelmux:${HEADWAY_IMAGE_TAG:-latest}
     restart: always
     env_file: builds/${HEADWAY_AREA:?}/.env
     networks:
@@ -77,7 +77,7 @@ services:
       - valhalla_backend
     command: ["--otp=${HEADWAY_TRANSIT_ZONE_NAME:-}=http://opentripplanner:8000", "--valhalla=valhalla=http://valhalla:8002"]
   valhalla-init:
-    image: ghcr.io/headwaymaps/valhalla-init:latest
+    image: ghcr.io/headwaymaps/valhalla-init:${HEADWAY_IMAGE_TAG:-latest}
     env_file: builds/${HEADWAY_AREA:?}/.env
     volumes:
       - "./data/${HEADWAY_AREA}/:/bootstrap/:ro"
@@ -89,7 +89,7 @@ services:
         soft: 8192
         hard: 8192
   valhalla:
-    image: ghcr.io/headwaymaps/valhalla:latest
+    image: ghcr.io/headwaymaps/valhalla:${HEADWAY_IMAGE_TAG:-latest}
     restart: always
     env_file: builds/${HEADWAY_AREA:?}/.env
     networks:
@@ -107,7 +107,7 @@ services:
     ports:
       - "127.0.0.1:9001:8002"
   frontend-init:
-    image: ghcr.io/headwaymaps/headway-init:latest
+    image: ghcr.io/headwaymaps/headway-init:${HEADWAY_IMAGE_TAG:-latest}
     env_file: builds/${HEADWAY_AREA:?}/.env
     environment:
       # _transit-zones.sh derives this from the build's zone files.
@@ -116,7 +116,7 @@ services:
       - "./data/${HEADWAY_AREA}/:/bootstrap/:ro"
       - "frontend_data:/data/:rw"
   frontend:
-    image: ghcr.io/headwaymaps/headway:latest
+    image: ghcr.io/headwaymaps/headway:${HEADWAY_IMAGE_TAG:-latest}
     restart: always
     env_file: builds/${HEADWAY_AREA:?}/.env
     environment:
@@ -127,7 +127,7 @@ services:
       HEADWAY_TRANSIT_ZONER_URL: http://transit-zoner:8420
       HEADWAY_VALHALLA_URL: http://valhalla:8002
     ports:
-      - "8080:8080"
+      - "${HEADWAY_HTTP_PORT:-8080}:8080"
     networks:
       - pelias_frontend
       - tileserver_frontend
@@ -143,7 +143,7 @@ services:
       - "travelmux"
       - "valhalla"
   pelias-config-init:
-    image: ghcr.io/headwaymaps/pelias-init:latest
+    image: ghcr.io/headwaymaps/pelias-init:${HEADWAY_IMAGE_TAG:-latest}
     env_file: builds/${HEADWAY_AREA:?}/.env
     environment:
       PELIAS_CONFIG_ARTIFACT_SOURCE_PATH: /bootstrap/${HEADWAY_PELIAS_CONFIG_FILE}
@@ -152,7 +152,7 @@ services:
       - "./data/${HEADWAY_AREA}/:/bootstrap/:ro"
       - "pelias_config_data:/config"
   pelias-elasticsearch-init:
-    image: ghcr.io/headwaymaps/pelias-init:latest
+    image: ghcr.io/headwaymaps/pelias-init:${HEADWAY_IMAGE_TAG:-latest}
     env_file: builds/${HEADWAY_AREA:?}/.env
     environment:
       ELASTICSEARCH_ARTIFACT_SOURCE_PATH: /bootstrap/${HEADWAY_ELASTICSEARCH_FILE}
@@ -161,7 +161,7 @@ services:
       - "./data/${HEADWAY_AREA}/:/bootstrap/:ro"
       - "pelias_elasticsearch_data:/index"
   pelias-placeholder-init:
-    image: ghcr.io/headwaymaps/pelias-init:latest
+    image: ghcr.io/headwaymaps/pelias-init:${HEADWAY_IMAGE_TAG:-latest}
     env_file: builds/${HEADWAY_AREA:?}/.env
     environment:
       PLACEHOLDER_ARTIFACT_SOURCE_PATH: /bootstrap/${HEADWAY_PLACEHOLDER_FILE}
