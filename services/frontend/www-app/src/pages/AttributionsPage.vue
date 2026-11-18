@@ -130,9 +130,9 @@ const sections: Section[] = [
         thanks: 'transit directions.',
       },
       {
-        name: 'Pelias',
-        url: 'https://pelias.io',
-        thanks: 'search and reverse geocoding, with help from libpostal.',
+        name: 'OpenGeocode',
+        url: 'https://opengeocode.com',
+        thanks: 'search and reverse geocoding.',
       },
       {
         name: 'Dagger',

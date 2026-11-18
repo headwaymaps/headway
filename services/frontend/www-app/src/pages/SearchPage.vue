@@ -63,7 +63,7 @@ import SearchBox from 'src/components/SearchBox.vue';
 import SearchListItem from 'src/components/SearchListItem.vue';
 import PlaceCard from 'src/components/PlaceCard.vue';
 import Place, { PlaceId } from 'src/models/Place';
-import PeliasClient from 'src/services/PeliasClient';
+import OpenGeocodeClient from 'src/services/OpenGeocodeClient';
 import Markers from 'src/utils/Markers';
 import { supportsHover } from 'src/utils/misc';
 import { defineComponent } from 'vue';
@@ -189,15 +189,9 @@ export default defineComponent({
       let bbox: LngLatBoundsLike | undefined = undefined;
 
       try {
-        // The search endpoint results are worse for categorical searches like "coffee"
-        // See: https://github.com/pelias/pelias/issues/938
-        // const results = await PeliasClient.search(searchText, focus);
-        //
-        // So for now we're using autocomplete. Otherwise I think it's too weird
-        // to show such different results.
         this.isLoading = true;
         this.searchResults = undefined;
-        const results = await PeliasClient.autocomplete(
+        const results = await OpenGeocodeClient.autocomplete(
           searchText,
           focus,
         ).finally(() => {
@@ -215,12 +209,7 @@ export default defineComponent({
         }
 
         for (const feature of results.features) {
-          if (!feature.properties?.gid) {
-            console.error('feature was missing gid');
-            continue;
-          }
-          const gid = feature.properties.gid;
-          const id = PlaceId.gid(gid);
+          const id = PlaceId.gid(feature.properties!.id);
           places.push(Place.fromFeature(id, feature));
         }
       } catch (e) {

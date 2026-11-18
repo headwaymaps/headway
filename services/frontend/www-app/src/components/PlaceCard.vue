@@ -170,7 +170,7 @@ export default defineComponent({
     },
     osmEditUrl(): string | undefined {
       try {
-        return this.place.id.editOSMVenueUrl()?.toString();
+        return this.place.id.editOSMUrl()?.toString();
       } catch {
         return undefined;
       }

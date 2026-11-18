@@ -276,11 +276,9 @@ export default defineConfig((/* ctx */) => {
           // target: 'http://localhost:8000',
           // rewrite: (path) => path.replace(/^\/tileserver/, ''),
         },
-        '/pelias': {
+        '/opengeocode': {
           changeOrigin: true,
           target: HEADWAY_HOST,
-          // target: 'http://0.0.0.0:4000',
-          // rewrite: (path) => path.replace(/^\/pelias/, ''),
         },
         '/travelmux': {
           changeOrigin: true,

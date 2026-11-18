@@ -12,7 +12,7 @@ function usage() {
 usage: $0 <build-config-dir> [artifact...]
 
 Builds every artifact, or only those named by their artifacts.json key:
-    osm pmtiles valhalla elasticsearch placeholder terrain landcover
+    osm pmtiles valhalla opengeocode terrain landcover
     otp-graphs gtfs              (all transit zones)
     otp-graphs.<zone>            (one zone's graph and GTFS)
 

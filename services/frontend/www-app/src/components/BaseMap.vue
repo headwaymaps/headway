@@ -59,7 +59,7 @@ import type {
 import 'maplibre-gl/dist/maplibre-gl.css';
 import Prefs from 'src/utils/Prefs';
 import Config from 'src/utils/Config';
-import { mapFeatureToPlace } from 'src/utils/models';
+import { placeIdForMapFeature } from 'src/utils/models';
 import { debounce } from 'lodash';
 import Place, { PlaceId } from 'src/models/Place';
 import TripLayerId from 'src/models/TripLayerId';
@@ -415,18 +415,10 @@ export default defineComponent({
         console.warn('poi_click without features');
         return;
       }
-      const place = await mapFeatureToPlace(event.features[0]!);
-      if (place?.id.gid) {
-        this.selectPlace(PlaceId.gid(place.id.gid));
-      } else {
-        // There are certain OSM features that fail to reverse-geocode - maybe OSM
-        // entities which aren't in pelias? In that case, we just use the lng/lat
-        // so the person can still get routing directions to it.
-        console.warn(
-          'Could not canonicalize map feature, falling back to lon/lat',
-        );
-        this.selectPlace(PlaceId.location(event.lngLat));
-      }
+      this.selectPlace(
+        placeIdForMapFeature(event.features[0]!) ??
+          PlaceId.location(event.lngLat),
+      );
     });
 
     map.on('load', () => {

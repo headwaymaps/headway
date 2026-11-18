@@ -12,7 +12,7 @@ data/<Area> and writes artifacts.json beside the build config.
 The lookups serve both the local docker compose stack and bin/k8s/deploy, so the
 manifest's shape is only known here.
 
-usage: $0 [--optional] <otp-graphs|otp-zones|pmtiles|valhalla|elasticsearch|placeholder|pelias-config|osm> <build-config-dir>
+usage: $0 [--optional] <otp-graphs|otp-zones|pmtiles|valhalla|opengeocode|osm> <build-config-dir>
        $0 [--optional] <terrain|landcover> <build-config-dir>
        $0 <files|shared-files> <build-config-dir>
        $0 --pin <build-config-dir>
@@ -110,9 +110,7 @@ case "$COMMAND" in
         }
 
         add_latest valhalla      "${HEADWAY_AREA}-valhalla"      .tar.zst
-        add_latest elasticsearch "${HEADWAY_AREA}-elasticsearch" .erofs.zst
-        add_latest placeholder   "${HEADWAY_AREA}-placeholder"   .tar.zst
-        add_latest pelias-config "${HEADWAY_AREA}-pelias"        .json
+        add_latest opengeocode   "${HEADWAY_AREA}-opengeocode"   .tar.zst
         add_latest pmtiles       "${HEADWAY_AREA}"               .pmtiles
         add_latest osm           "${HEADWAY_AREA}"               .osm.pbf
 
@@ -205,7 +203,7 @@ case "$COMMAND" in
         [ -f "$MANIFEST" ] || exit 0
         jq -r '."otp-graphs" // {} | to_entries[] | .value' "$MANIFEST"
         ;;
-    pmtiles|valhalla|elasticsearch|placeholder|pelias-config|osm|terrain|landcover)
+    pmtiles|valhalla|opengeocode|osm|terrain|landcover)
         path=""
         if [ -f "$MANIFEST" ]; then
             case "$COMMAND" in
@@ -217,10 +215,6 @@ case "$COMMAND" in
         if [ -z "$path" ]; then
             [ "$OPTIONAL" -eq 1 ] && exit 0
             echo "Error: missing ${COMMAND} in ${MANIFEST}; run bin/artifacts --pin ${CONFIG_DIR} on the build machine" >&2
-            exit 1
-        fi
-        if [ "$COMMAND" = elasticsearch ] && [[ "$path" != *.erofs.zst ]]; then
-            echo "Error: ${path} isn't an EROFS index image; rebuild with bin/build ${CONFIG_DIR}" >&2
             exit 1
         fi
         printf '%s\n' "$path"

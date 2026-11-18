@@ -1,0 +1,58 @@
+{{- $artifact := include "headway.artifact" (list $ "opengeocode") -}}
+{{- $claim := include "headway.claim" (list $ "opengeocode" $artifact) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opengeocode
+spec:
+  replicas: 1
+  minReadySeconds: 10
+  selector:
+    matchLabels:
+      app: opengeocode
+  template:
+    metadata:
+      labels:
+        app: opengeocode
+    spec:
+      initContainers:
+        - name: init
+          image: {{ include "headway.image" (list $ "opengeocode-init") }}
+          volumeMounts:
+            - name: opengeocode-volume
+              mountPath: /data
+          env:
+            - name: OPENGEOCODE_ARTIFACT_URL
+              value: {{ $artifact | quote }}
+          resources:
+            limits:
+              memory: 512Mi
+            requests:
+              memory: 100Mi
+      containers:
+        - name: main
+          image: {{ include "headway.image" (list $ "opengeocode") }}
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: opengeocode-volume
+              mountPath: /data
+              readOnly: true
+          resources:
+            requests:
+              memory: {{ .Values.memoryRequests.opengeocode }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 10
+      volumes:
+        - name: opengeocode-volume
+          persistentVolumeClaim:
+            claimName: {{ $claim }}
+---
+{{ include "headway.pvc" (list $claim "100Gi") }}
+---
+{{ include "headway.service" (list "opengeocode" 8080) }}

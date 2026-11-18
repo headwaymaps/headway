@@ -1,9 +1,10 @@
 import { localizeAddress, DistanceUnits } from '../utils/models';
-import PeliasClient from 'src/services/PeliasClient';
+import OpenGeocodeClient from 'src/services/OpenGeocodeClient';
 import { LngLat, LngLatBounds } from 'maplibre-gl';
 import OSMID from './OSMID';
 
-/// PlaceId can be either a LngLat or a gid (but not both).
+/// PlaceId can be either a LngLat or an OpenGeocode id like
+/// `osm:node:1234` (but not both).
 type GID = string;
 export class PlaceId {
   public readonly location?: LngLat | undefined;
@@ -49,7 +50,18 @@ export class PlaceId {
     if (location) {
       return PlaceId.location(location);
     } else {
-      return PlaceId.gid(serialized);
+      return PlaceId.gid(PlaceId.fromPeliasGid(serialized) ?? serialized);
+    }
+  }
+
+  /// Links shared before OpenGeocode carry Pelias gids like
+  /// `openstreetmap:venue:node/1234`.
+  private static fromPeliasGid(gid: string): GID | undefined {
+    const match = gid.match(
+      /^openstreetmap:[a-z]+:(node|way|relation)\/(\d+)$/,
+    );
+    if (match) {
+      return `osm:${match[1]}:${match[2]}`;
     }
   }
 
@@ -78,26 +90,22 @@ export class PlaceId {
     }
   }
 
-  osmVenueId(): OSMID | undefined {
-    if (!this.gid) {
+  osmId(): OSMID | undefined {
+    if (!this.gid?.startsWith('osm:')) {
       return undefined;
     }
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const [_, osmIdString] = this.gid.split('openstreetmap:venue:');
-    if (osmIdString) {
-      return OSMID.deserialize(osmIdString);
-    }
+    return OSMID.deserialize(this.gid.slice('osm:'.length).replace(':', '/'));
   }
 
-  public editOSMVenueUrl(): URL | undefined {
+  public editOSMUrl(): URL | undefined {
     // https://www.openstreetmap.org/edit?editor=id&node=12345
-    const osmVenueId = this.osmVenueId();
-    if (!osmVenueId) {
+    const osmId = this.osmId();
+    if (!osmId) {
       return;
     }
     const url = new URL('https://www.openstreetmap.org/edit');
     url.searchParams.set('editor', 'id');
-    url.searchParams.set(osmVenueId.idType, osmVenueId.idNumber.toString());
+    url.searchParams.set(osmId.idType, osmId.idNumber.toString());
     return url;
   }
 }
@@ -126,9 +134,9 @@ export class PlaceStorage {
 
     const placeJson = await (async () => {
       if (id.gid) {
-        return await PeliasClient.findByGid(id.gid);
+        return await OpenGeocodeClient.findById(id.gid);
       } else if (id.location) {
-        return await PeliasClient.findByLocation(id.location);
+        return await OpenGeocodeClient.findByLocation(id.location);
       } else {
         throw new Error(`Invalid PlaceId: ${id}`);
       }
@@ -137,7 +145,6 @@ export class PlaceStorage {
     const feature = placeJson.features[0];
     if (!feature) {
       if (!id.location) {
-        // presumably if it was a gid, we'd hit something in pelias
         throw new Error(`missing location for id: ${id}`);
       }
       const place = Place.bareLocation(id.location);
@@ -167,7 +174,7 @@ type PlaceProperties = {
   area?: string;
 };
 
-/// Wrapper around a pelias response
+/// Wrapper around an OpenGeocode feature
 export default class Place {
   id: PlaceId;
   point: LngLat;
@@ -225,56 +232,35 @@ export default class Place {
       );
     }
 
-    const countryCode = feature.properties?.country_code;
-    const address = localizeAddress(feature.properties);
+    const properties = feature.properties ?? {};
+    const address = properties.address ?? {};
+    const context = properties.context ?? {};
+    const countryCode: string | undefined =
+      address.country ??
+      context.country?.id?.match(/^derived:country:(.+)$/)?.[1];
+    const locality = address.locality ?? context.locality?.name;
+    const region = address.region ?? context.region?.name;
 
-    // This happens when searching for continent - e.g. "North America"
-    if (
-      feature.properties?.layer == 'continent' ||
-      feature.properties?.layer == 'empire'
-    ) {
-      console.assert(
-        !countryCode,
-        'expecting continent to have no countryCode',
-        feature,
-      );
-      console.assert(
-        !address,
-        'expecting continent to have no address',
-        feature,
-      );
-    } else {
-      console.assert(countryCode, 'no country code found for feature', feature);
-      console.assert(address, 'no address found for feature', feature);
-    }
+    const formattedAddress = localizeAddress({
+      housenumber: address.housenumber,
+      street: address.street,
+      postcode: address.postcode,
+      locality,
+      region,
+      country_code: countryCode,
+    });
 
-    const name = feature.properties?.name;
+    const name = properties.name;
     console.assert(name, 'no name found for feature', feature);
 
-    // "addendum": {
-    //   "osm": {
-    //       "website": "https://www.adasbooks.com",
-    //       "phone": "+1 206 322 1058",
-    //       "opening_hours": "Su-Th 08:00-21:00; Fr-Sa 08:00-22:00"
-    //   }
-    // }
-    const website = feature.properties?.addendum?.osm?.website;
-    const phone = feature.properties?.addendum?.osm?.phone;
-    const openingHours = feature.properties?.addendum?.osm?.opening_hours;
-
     const area =
-      [feature.properties?.locality, feature.properties?.region]
-        .filter((part) => part)
-        .join(', ') || undefined;
+      [locality, region].filter((part) => part).join(', ') || undefined;
 
     const place = new Place(id, location, bbox, {
       countryCode,
       area,
       name,
-      address,
-      website,
-      phone,
-      openingHours,
+      address: formattedAddress,
     });
     return place;
   }

@@ -4,7 +4,7 @@
 //
 // - Map tiles for the tileserver
 // - Routing graphs for Valhalla (car/bike/walking) and OpenTripPlanner (transit)
-// - Pelias geocoding index for address search
+// - An OpenGeocode Pack for address search
 // - Container images for all services (web UI, APIs, databases)
 //
 // The build system processes OpenStreetMap data, GTFS transit feeds, and other
@@ -366,7 +366,7 @@ func (h *Headway) Build(ctx context.Context,
 }
 
 // The artifacts.json keys built outside of transit.
-var mapArtifactKeys = []string{"osm", "pmtiles", "valhalla", "elasticsearch", "placeholder", "terrain", "landcover"}
+var mapArtifactKeys = []string{"osm", "pmtiles", "valhalla", "opengeocode", "terrain", "landcover"}
 
 // The keys built by BuildTransit. A zone's graph and GTFS can also be picked
 // individually, e.g. "otp-graphs.london".
@@ -416,8 +416,7 @@ func (h *Headway) parseBuildSelection(only []string) (*buildSelection, error) {
 }
 
 // buildMapArtifacts builds the selected non-transit artifacts. Artifacts that
-// come out of the same step - terrain and landcover, elasticsearch, placeholder
-// and the pelias config - are built together.
+// come out of the same step - terrain and landcover - are built together.
 func (h *Headway) buildMapArtifacts(ctx context.Context, keys []string) (*dagger.Directory, error) {
 	if h.Area == "" {
 		return nil, fmt.Errorf("Area is required")
@@ -463,20 +462,10 @@ func (h *Headway) buildMapArtifacts(ctx context.Context, keys []string) (*dagger
 		span.End()
 	}
 
-	if selected("elasticsearch", "placeholder") {
-		stepCtx, span := startStep(ctx, "pelias-config")
-		pelias := h.Pelias(stepCtx)
+	if selected("opengeocode") {
+		stepCtx, span := startStep(ctx, "opengeocode-prepare")
+		artifacts = append(artifacts, h.OpengeocodePack(stepCtx).Compress())
 		span.End()
-
-		stepCtx, span = startStep(ctx, "elasticsearch-prepare")
-		artifacts = append(artifacts, pelias.ElasticsearchData(stepCtx).Compress())
-		span.End()
-
-		stepCtx, span = startStep(ctx, "placeholder-prepare")
-		artifacts = append(artifacts, pelias.PreparePlaceholder(stepCtx).Compress())
-		span.End()
-
-		artifacts = append(artifacts, FileArtifact(h.Area+"-pelias", "json", pelias.Config))
 	}
 
 	if err := buildAll(ctx, artifacts); err != nil {
@@ -981,7 +970,7 @@ func (h *Headway) WebServeContainer(ctx context.Context,
 		WithEnvVariable("HEADWAY_RESOLVER", "127.0.0.11").
 		WithEnvVariable("HEADWAY_TRAVELMUX_URL", "http://travelmux:8000").
 		WithEnvVariable("HEADWAY_TILESERVER_URL", "http://tileserver:8000").
-		WithEnvVariable("HEADWAY_PELIAS_URL", "http://pelias-api:8080").
+		WithEnvVariable("HEADWAY_OPENGEOCODE_URL", "http://opengeocode:8080").
 		WithEnvVariable("HEADWAY_VALHALLA_URL", "http://valhalla:8002").
 		WithEnvVariable("HEADWAY_TRANSIT_ZONER_URL", "http://127.0.0.1:8420").
 		WithEnvVariable("ESC", "$").

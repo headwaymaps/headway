@@ -79,7 +79,7 @@ services:
     env_file: builds/${HEADWAY_AREA:?}/.env
     environment:
       HEADWAY_RESOLVER: 127.0.0.11
-      HEADWAY_PELIAS_URL: http://pelias-api:4000
+      HEADWAY_OPENGEOCODE_URL: http://opengeocode:8080
       HEADWAY_TILESERVER_URL: http://tileserver:8000
       HEADWAY_TRAVELMUX_URL: http://travelmux:8000
       HEADWAY_TRANSIT_ZONER_URL: http://127.0.0.1:8420
@@ -87,118 +87,46 @@ services:
     ports:
       - "${HEADWAY_HTTP_PORT:-8080}:8080"
     networks:
-      - pelias_frontend
+      - opengeocode_frontend
       - tileserver_frontend
       - travel_frontend
       - valhalla_backend
     volumes:
       - "frontend_data:/data/:ro"
     depends_on:
-      - "pelias-api"
+      - "opengeocode"
       - "tileserver"
       - "travelmux"
       - "valhalla"
-  pelias-config-init:
-    image: ghcr.io/headwaymaps/pelias-init:${HEADWAY_IMAGE_TAG:-latest}
+  opengeocode-init:
+    image: ghcr.io/headwaymaps/opengeocode-init:${HEADWAY_IMAGE_TAG:-latest}
     env_file: builds/${HEADWAY_AREA:?}/.env
     environment:
-      PELIAS_CONFIG_ARTIFACT_SOURCE_PATH: /bootstrap/${HEADWAY_PELIAS_CONFIG_FILE}
-    command: [ "/bin/bash", "/app/init_config.sh" ]
+      OPENGEOCODE_ARTIFACT_SOURCE_PATH: /bootstrap/${HEADWAY_OPENGEOCODE_FILE}
     volumes:
       - "./data/${HEADWAY_AREA}/:/bootstrap/:ro"
-      - "pelias_config_data:/config"
-  pelias-elasticsearch-init:
-    image: ghcr.io/headwaymaps/pelias-init:${HEADWAY_IMAGE_TAG:-latest}
-    env_file: builds/${HEADWAY_AREA:?}/.env
-    environment:
-      ELASTICSEARCH_ARTIFACT_SOURCE_PATH: /bootstrap/${HEADWAY_ELASTICSEARCH_FILE}
-    command: [ "/bin/bash", "/app/init_elastic.sh" ]
-    volumes:
-      - "./data/${HEADWAY_AREA}/:/bootstrap/:ro"
-      - "pelias_elasticsearch_data:/index"
-  pelias-placeholder-init:
-    image: ghcr.io/headwaymaps/pelias-init:${HEADWAY_IMAGE_TAG:-latest}
-    env_file: builds/${HEADWAY_AREA:?}/.env
-    environment:
-      PLACEHOLDER_ARTIFACT_SOURCE_PATH: /bootstrap/${HEADWAY_PLACEHOLDER_FILE}
-    command: [ "/bin/bash", "/app/init_placeholder.sh" ]
-    volumes:
-      - "./data/${HEADWAY_AREA}/:/bootstrap/:ro"
-      - "pelias_placeholder_data:/data"
-  pelias-libpostal:
-    image: pelias/libpostal-service:master
+      - "opengeocode_data:/data/:rw"
+  opengeocode:
+    image: ghcr.io/headwaymaps/opengeocode:${HEADWAY_IMAGE_TAG:-latest}
     restart: always
     networks:
-      - pelias_backend
-  pelias-api:
-    image: pelias/api:master
-    restart: always
-    environment:
-      PORT: 4000
-      PELIAS_CONFIG: /config/pelias.json
-    networks:
-      - pelias_backend
-      - pelias_frontend
+      - opengeocode_frontend
     volumes:
-      - "pelias_config_data:/config:ro"
+      - "opengeocode_data:/data/:ro"
     depends_on:
-      pelias-elasticsearch:
-        condition: service_healthy
-      pelias-config-init:
-        condition: service_completed_successfully
-  pelias-placeholder:
-    image: pelias/placeholder:master
-    restart: always
-    environment:
-      PORT: 4100
-      PLACEHOLDER_DATA: /data/placeholder/
-    networks:
-      - pelias_backend
-    volumes:
-      - "pelias_config_data:/config:ro"
-      - "pelias_placeholder_data:/data"
-    depends_on:
-      pelias-config-init:
-        condition: service_completed_successfully
-      pelias-placeholder-init:
-        condition: service_completed_successfully
-  pelias-elasticsearch:
-    image: ghcr.io/headwaymaps/pelias-elasticsearch:latest
-    restart: always
-    # to mount the index image
-    privileged: true
-    networks:
-      - pelias_backend
-    volumes:
-      - "pelias_elasticsearch_data:/index:ro"
-    tmpfs:
-      - /scratch
-    ulimits:
-      memlock:
-        soft: -1
-        hard: -1
-      nofile:
-        soft: 65536
-        hard: 65536
-    depends_on:
-      pelias-elasticsearch-init:
-        condition: service_completed_successfully
-      pelias-config-init:
+      opengeocode-init:
         condition: service_completed_successfully
     healthcheck:
-      test: nc -z localhost 9200
+      test: curl -fs http://localhost:8080/readyz
       interval: 5s
-      start_period: 60s
+      start_period: 30s
 networks:
   tileserver_frontend:
-  pelias_frontend:
-  pelias_backend:
+  opengeocode_frontend:
   travel_frontend:
   valhalla_backend:
 volumes:
-  pelias_config_data:
-  pelias_placeholder_data:
-  pelias_elasticsearch_data:
+  opengeocode_data:
   tileserver_data:
   valhalla_data:
   frontend_data:

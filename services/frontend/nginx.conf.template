@@ -45,8 +45,8 @@ http {
     resolver ${HEADWAY_RESOLVER};
     listen ${HEADWAY_HTTP_PORT} default_server;
 
-    location ^~ /pelias/  {
-      proxy_pass      ${HEADWAY_PELIAS_URL}/;
+    location ^~ /opengeocode/  {
+      proxy_pass      ${HEADWAY_OPENGEOCODE_URL}/;
     }
 
     location ^~ /travelmux/ {

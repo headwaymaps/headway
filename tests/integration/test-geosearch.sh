@@ -1,5 +1,5 @@
 #!/bin/bash
-# Test geosearch (Pelias) endpoints via frontend proxy
+# Test geosearch (OpenGeocode) endpoints via frontend proxy
 
 set -e
 
@@ -13,7 +13,7 @@ echo ""
 
 # Test 1: Autocomplete search
 run_jq_test "autocomplete search" \
-    "$HEADWAY_PUBLIC_URL/pelias/v1/autocomplete?text=$SEARCH_TEXT_URI&focus.point.lat=$START_LAT&focus.point.lon=$START_LNG" \
+    "$HEADWAY_PUBLIC_URL/opengeocode/autocomplete?q=$SEARCH_TEXT_URI&focus=$START_LNG,$START_LAT" \
     '.features' \
     '.features | length > 0' \
     '.features[0].properties.name' \
@@ -22,7 +22,7 @@ run_jq_test "autocomplete search" \
 
 # Test 2: Reverse geocoding
 run_jq_test "reverse geocoding" \
-    "$HEADWAY_PUBLIC_URL/pelias/v1/reverse?point.lat=$START_LAT&point.lon=$START_LNG" \
+    "$HEADWAY_PUBLIC_URL/opengeocode/reverse?lat=$START_LAT&lon=$START_LNG" \
     '.features' \
     '.features | length > 0' \
     '.features[0].geometry.coordinates' \

@@ -46,7 +46,7 @@ container_tag="${HEADWAY_CONTAINER_TAG:-maps-earth-latest}"
 headway_images=(
     headway headway-init
     opentripplanner opentripplanner-init
-    pelias-elasticsearch pelias-init
+    opengeocode opengeocode-init
     tileserver tileserver-init
     transit-zoner travelmux
     valhalla valhalla-init
@@ -55,8 +55,7 @@ headway_refs=()
 for image in "${headway_images[@]}"; do
     headway_refs+=("ghcr.io/headwaymaps/${image}:${container_tag}")
 done
-image_digests=$(bin/k8s/image-digests "${headway_refs[@]}" \
-    pelias/api:master pelias/libpostal-service:master pelias/placeholder:master)
+image_digests=$(bin/k8s/image-digests "${headway_refs[@]}")
 
 jq -n \
     --arg artifactRoot "$DEPLOYMENT_ARTIFACT_ROOT" \
@@ -71,7 +70,7 @@ jq -n \
     --arg aboutLinkText "$HEADWAY_ABOUT_LINK_TEXT" \
     --arg contactUrl "$HEADWAY_CONTACT_URL" \
     --arg contactLinkText "$HEADWAY_CONTACT_LINK_TEXT" \
-    --arg elasticsearchMemory "$PELIAS_ELASTICSEARCH_MEMORY_REQUEST" \
+    --arg opengeocodeMemory "$OPENGEOCODE_MEMORY_REQUEST" \
     --arg valhallaMemory "$VALHALLA_MEMORY_REQUEST" \
     --slurpfile artifacts "$manifest" \
     --argjson zoneFiles "$zone_files" \
@@ -90,7 +89,7 @@ jq -n \
             contactUrl: $contactUrl,
             contactLinkText: $contactLinkText
         },
-        memoryRequests: {elasticsearch: $elasticsearchMemory, valhalla: $valhallaMemory},
+        memoryRequests: {opengeocode: $opengeocodeMemory, valhalla: $valhallaMemory},
         artifacts: $artifacts[0],
         zoneFiles: $zoneFiles
     }'

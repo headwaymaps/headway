@@ -83,7 +83,7 @@ import env from 'src/utils/env';
 import { map } from './BaseMap.vue';
 import { Platform } from 'quasar';
 import Place, { PlaceId } from 'src/models/Place';
-import PeliasClient from 'src/services/PeliasClient';
+import OpenGeocodeClient from 'src/services/OpenGeocodeClient';
 import Markers from 'src/utils/Markers';
 import { placeDisplayName } from 'src/i18n/utils';
 
@@ -173,14 +173,9 @@ export default defineComponent({
 
       const places: Place[] = [];
       try {
-        const results = await PeliasClient.autocomplete(query.text, focus);
+        const results = await OpenGeocodeClient.autocomplete(query.text, focus);
         for (const feature of results.features) {
-          if (!feature.properties?.gid) {
-            console.error('feature was missing gid');
-            continue;
-          }
-          const gid = feature.properties.gid;
-          const id = PlaceId.gid(gid);
+          const id = PlaceId.gid(feature.properties!.id);
           places.push(Place.fromFeature(id, feature));
         }
       } catch (e) {

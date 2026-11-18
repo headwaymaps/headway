@@ -8,7 +8,7 @@ function usage() {
 usage: $0 <image:tag>...
 
 example:
-    $0 ghcr.io/headwaymaps/headway:maps-earth-latest pelias/api:master
+    $0 ghcr.io/headwaymaps/headway:maps-earth-latest
 EOF
 }
 
