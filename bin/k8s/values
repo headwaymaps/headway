@@ -42,9 +42,26 @@ while IFS= read -r zone; do
     zone_files=$(jq --arg zone "$zone" --rawfile file "$zone_file" '.[$zone] = $file' <<< "$zone_files")
 done < <(bin/artifacts --optional otp-zones "$BUILD_DIR")
 
+container_tag="${HEADWAY_CONTAINER_TAG:-maps-earth-latest}"
+headway_images=(
+    headway headway-init
+    opentripplanner opentripplanner-init
+    pelias-elasticsearch pelias-init
+    tileserver tileserver-init
+    transit-zoner travelmux
+    valhalla valhalla-init
+)
+headway_refs=()
+for image in "${headway_images[@]}"; do
+    headway_refs+=("ghcr.io/headwaymaps/${image}:${container_tag}")
+done
+image_digests=$(bin/k8s/image-digests "${headway_refs[@]}" \
+    pelias/api:master pelias/libpostal-service:master pelias/placeholder:master)
+
 jq -n \
     --arg artifactRoot "$DEPLOYMENT_ARTIFACT_ROOT" \
-    --arg containerTag "${HEADWAY_CONTAINER_TAG:-maps-earth-latest}" \
+    --arg containerTag "$container_tag" \
+    --argjson imageDigests "$image_digests" \
     --arg dataTag "$HEADWAY_DATA_TAG" \
     --arg areaTag "$HEADWAY_AREA_TAG" \
     --arg publicUrl "$HEADWAY_PUBLIC_URL" \
@@ -61,6 +78,7 @@ jq -n \
     '{
         artifactRoot: $artifactRoot,
         containerTag: $containerTag,
+        imageDigests: $imageDigests,
         dataTag: $dataTag,
         areaTag: $areaTag,
         frontend: {

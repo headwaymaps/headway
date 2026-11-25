@@ -38,14 +38,10 @@ spec:
       annotations:
         checksum/zone: {{ $zoneFile | sha256sum | trunc 12 }}
         checksum/gtfs-secrets: {{ $secrets | sha256sum | trunc 12 }}
-        {{- with $.Values.restartedAt }}
-        kubectl.kubernetes.io/restartedAt: {{ . | quote }}
-        {{- end }}
     spec:
       initContainers:
         - name: init
           image: {{ include "headway.image" (list $ "opentripplanner-init") }}
-          imagePullPolicy: Always
           volumeMounts:
             - name: opentripplanner-volume
               mountPath: /data
@@ -70,7 +66,6 @@ spec:
             - name: "JAVA_OPTS"
               # keep this in sync to be just under the resources.limits.memory
               value: "-Xmx7G"
-          imagePullPolicy: Always
           ports:
             - containerPort: 8000
           volumeMounts:

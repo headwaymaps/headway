@@ -6,23 +6,21 @@ set -o pipefail
 NAMESPACE=""
 BUILD_DIR=""
 DIFF=false
-RESTART=false
 
 function usage() {
     cat << EOF
-usage: $0 <build-dir> [--dev] [--diff] [--restart]
+usage: $0 <build-dir> [--dev] [--diff]
 
 Renders k8s/chart from the build's .env, artifacts.json and zone files, and
-deploys it to the namespace named after the build directory. Only pods whose
-manifests changed roll.
+deploys it to the namespace named after the build directory. Images are
+pinned to the digest their tag points at now, so only pods whose manifests or
+images changed roll.
 
 options:
     --dev       Use the maps-earth-dev containers instead of maps-earth-latest.
     --diff      Show what would change in the cluster, and stop without
                 changing it. Needs the helm-diff plugin:
                     helm plugin install https://github.com/databus23/helm-diff
-    --restart   Roll every pod, to pick up containers republished under
-                the same tag, which helm can't see.
     -h, --help  Show this help.
 
 HEADWAY_DATA_TAG overrides the data version from bin/_headway_version.sh.
@@ -30,7 +28,6 @@ HEADWAY_DATA_TAG overrides the data version from bin/_headway_version.sh.
 examples:
     $0 builds/planet
     $0 builds/planet --diff
-    $0 builds/planet --restart
     HEADWAY_DATA_TAG=dev $0 builds/Seattle --dev
 EOF
 }
@@ -42,7 +39,6 @@ function parse_args() {
         case $1 in
             --dev) variant=dev ;;
             --diff) DIFF=true ;;
-            --restart) RESTART=true ;;
             -h|--help)
                 usage
                 exit 0
@@ -131,20 +127,16 @@ function collect_secret_files() {
 }
 
 function deploy() {
-    local values helm_command=(upgrade --install) restart_args=()
+    local values helm_command=(upgrade --install)
     values=$(bin/k8s/values "$BUILD_DIR")
     if [ "$DIFF" = true ]; then
         helm_command=(diff "${helm_command[@]}")
-    fi
-    if [ "$RESTART" = true ]; then
-        restart_args=(--set "restartedAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)")
     fi
 
     helm "${helm_command[@]}" headway k8s/chart \
         --namespace "$NAMESPACE" \
         --values - \
         "${SECRET_FILE_ARGS[@]}" \
-        "${restart_args[@]}" \
         <<< "$values"
 }
 

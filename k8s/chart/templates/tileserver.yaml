@@ -15,15 +15,10 @@ spec:
     metadata:
       labels:
         app: tileserver
-      {{- with $.Values.restartedAt }}
-      annotations:
-        kubectl.kubernetes.io/restartedAt: {{ . | quote }}
-      {{- end }}
     spec:
       initContainers:
         - name: init
           image: {{ include "headway.image" (list $ "tileserver-init") }}
-          imagePullPolicy: Always
           volumeMounts:
             - name: tileserver-volume
               mountPath: /data
@@ -48,7 +43,6 @@ spec:
       containers:
         - name: tileserver
           image: {{ include "headway.image" (list $ "tileserver") }}
-          imagePullPolicy: Always
           ports:
             - containerPort: 8000
           volumeMounts:

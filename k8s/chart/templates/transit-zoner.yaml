@@ -11,15 +11,10 @@ spec:
     metadata:
       labels:
         app: transit-zoner
-      {{- with $.Values.restartedAt }}
-      annotations:
-        kubectl.kubernetes.io/restartedAt: {{ . | quote }}
-      {{- end }}
     spec:
       containers:
         - name: main
           image: {{ include "headway.image" (list $ "transit-zoner") }}
-          imagePullPolicy: Always
           ports:
             - containerPort: 8420
           readinessProbe:

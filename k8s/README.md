@@ -9,7 +9,9 @@ the namespace, e.g. `bin/k8s/deploy builds/Seattle --dev` deploys to `seattle`.
 
 - `--dev` uses the `maps-earth-dev` containers instead of `maps-earth-latest`.
 - `--diff` previews against the cluster instead of applying (`helm plugin install https://github.com/databus23/helm-diff`).
-- `--restart` rolls every pod, to pick up containers republished to the same tag.
+
+Images are pinned to the digest their tag points at when you deploy, so a
+container republished under the same tag rolls just the pods that run it.
 
 To render without a cluster, as CI does:
 

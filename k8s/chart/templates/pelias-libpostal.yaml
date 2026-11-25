@@ -12,14 +12,10 @@ spec:
     metadata:
       labels:
         app: pelias-libpostal
-      {{- with $.Values.restartedAt }}
-      annotations:
-        kubectl.kubernetes.io/restartedAt: {{ . | quote }}
-      {{- end }}
     spec:
       containers:
         - name: main
-          image: pelias/libpostal-service:master
+          image: {{ include "headway.pinned" (list $ "pelias/libpostal-service:master") }}
           ports:
             - containerPort: 4400
           resources:
