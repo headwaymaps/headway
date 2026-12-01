@@ -163,6 +163,15 @@ test('selecting a search result opens its place page', async ({ page }) => {
   await expect(page.locator('.bottom-card')).toContainText(chosen);
 });
 
+test('tapping a search result opens its place page', { tag: '@touch' }, async ({ page }) => {
+  await page.goto('/');
+  await waitForMap(page);
+
+  const suggestions = await typeSearch(page, page.locator('.search-box input').first(), DESTINATION);
+  await suggestions.first().tap();
+  await expect(page).toHaveURL(/\/place\//);
+});
+
 test('search deep link lists matching places', async ({ page }) => {
   await page.goto(`/search/${encodeURIComponent(ORIGIN)}`);
   await waitForMap(page);

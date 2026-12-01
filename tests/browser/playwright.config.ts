@@ -20,13 +20,18 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL,
-    // Real Google Chrome, not bundled Chromium.
-    channel: 'chrome',
-    viewport: { width: 1280, height: 900 },
     // The map is a WebGL canvas; keep artifacts for anything that fails.
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chrome', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    {
+      name: 'chrome',
+      grepInvert: /@touch/,
+      // Real Google Chrome, not bundled Chromium.
+      use: { ...devices['Desktop Chrome'], channel: 'chrome', viewport: { width: 1280, height: 900 } },
+    },
+    { name: 'iphone', grep: /@touch/, use: { ...devices['iPhone 15'] } },
+  ],
 });

@@ -34,6 +34,7 @@
     <div
       ref="autoCompleteMenu"
       class="auto-complete-menu"
+      @mousedown.prevent
       @before-hide="removeHoverMarkers"
     >
       <q-list>
@@ -69,7 +70,6 @@ import { Platform } from 'quasar';
 import Place, { PlaceId } from 'src/models/Place';
 import PeliasClient from 'src/services/PeliasClient';
 import Markers from 'src/utils/Markers';
-import { supportsHover } from 'src/utils/misc';
 import { placeDisplayName } from 'src/i18n/utils';
 
 export default defineComponent({
@@ -222,16 +222,6 @@ export default defineComponent({
         }
       },
       hoverPlace(place?: Place) {
-        if (!supportsHover()) {
-          // FIX: selecting autocomplete item on mobile requires double
-          // tapping.
-          //
-          // On touch devices, where hover is not supported, this method is
-          // fired upon tapping. I don't fully understand why, but maybe
-          // mutating the state in this method would rebuild the component,
-          // canceling any outstanding event handlers on the old component.
-          return;
-        }
         placeHovered.value = place;
 
         removeHoverMarkers();

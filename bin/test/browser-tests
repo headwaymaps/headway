@@ -46,7 +46,7 @@ cd "$APP_ROOT/tests/browser"
 if [ ! -x node_modules/.bin/playwright ]; then
     echo "📦 Installing browser test dependencies..."
     yarn install
-    npx playwright install chrome
+    npx playwright install chrome webkit
 fi
 
 echo "🧪 Running browser tests against $HEADWAY_PUBLIC_URL..."

@@ -146,13 +146,8 @@ export default defineComponent({
     },
     didHoverSearchListItem(place?: Place): void {
       if (!supportsHover()) {
-        // FIX: selecting autocomplete item on mobile requires double
-        // tapping.
-        //
-        // On touch devices, where hover is not supported, this method is
-        // fired upon tapping. I don't fully understand why, but maybe
-        // mutating the state in this method would rebuild the component,
-        // canceling any outstanding event handlers on the old component.
+        // A tap fires mouseenter but nothing ever fires mouseleave, which
+        // would strand the hover marker.
         return;
       }
       this.hoveredPlace = place;
