@@ -13,15 +13,10 @@ spec:
     metadata:
       labels:
         app: valhalla
-      {{- with $.Values.restartedAt }}
-      annotations:
-        kubectl.kubernetes.io/restartedAt: {{ . | quote }}
-      {{- end }}
     spec:
       initContainers:
         - name: init
           image: {{ include "headway.image" (list $ "valhalla-init") }}
-          imagePullPolicy: Always
           volumeMounts:
             - name: valhalla-volume
               mountPath: /data
@@ -36,7 +31,6 @@ spec:
       containers:
         - name: main
           image: {{ include "headway.image" (list $ "valhalla") }}
-          imagePullPolicy: Always
           ports:
             - containerPort: 8002
           volumeMounts:

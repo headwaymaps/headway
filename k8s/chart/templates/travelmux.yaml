@@ -18,15 +18,10 @@ spec:
     metadata:
       labels:
         app: travelmux
-      {{- with $.Values.restartedAt }}
-      annotations:
-        kubectl.kubernetes.io/restartedAt: {{ . | quote }}
-      {{- end }}
     spec:
       containers:
         - name: main
           image: {{ include "headway.image" (list $ "travelmux") }}
-          imagePullPolicy: Always
           args: {{ $endpoints | toJson }}
           ports:
             - containerPort: 8000

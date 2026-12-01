@@ -13,16 +13,10 @@ spec:
       labels:
         app: pelias-api
         app-group: pelias-api
-      annotations:
-        image: pelias/api:master
-        {{- with $.Values.restartedAt }}
-        kubectl.kubernetes.io/restartedAt: {{ . | quote }}
-        {{- end }}
     spec:
       initContainers:
         - name: init
           image: {{ include "headway.image" (list $ "pelias-init") }}
-          imagePullPolicy: Always
           volumeMounts:
             - name: config-volume
               mountPath: /config
@@ -37,7 +31,7 @@ spec:
               memory: 100Mi
       containers:
         - name: main
-          image: pelias/api:master
+          image: {{ include "headway.pinned" (list $ "pelias/api:master") }}
           ports:
             - containerPort: 4000
           volumeMounts:

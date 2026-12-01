@@ -14,15 +14,10 @@ spec:
     metadata:
       labels:
         app: pelias-placeholder
-      {{- with $.Values.restartedAt }}
-      annotations:
-        kubectl.kubernetes.io/restartedAt: {{ . | quote }}
-      {{- end }}
     spec:
       initContainers:
         - name: init
           image: {{ include "headway.image" (list $ "pelias-init") }}
-          imagePullPolicy: Always
           volumeMounts:
             - name: placeholder-volume
               mountPath: /data
@@ -41,7 +36,7 @@ spec:
               memory: 200Mi
       containers:
         - name: main
-          image: pelias/placeholder:master
+          image: {{ include "headway.pinned" (list $ "pelias/placeholder:master") }}
           ports:
             - containerPort: 4100
           volumeMounts:

@@ -1,0 +1,69 @@
+#!/bin/bash -e
+# Print a JSON object mapping each image reference to the digest its tag points at now.
+
+set -o pipefail
+
+function usage() {
+    cat << EOF
+usage: $0 <image:tag>...
+
+example:
+    $0 ghcr.io/headwaymaps/headway:maps-earth-latest pelias/api:master
+EOF
+}
+
+if [ $# -eq 0 ]; then
+    usage >&2
+    exit 1
+fi
+
+MANIFEST_TYPES="application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
+
+function image_digest() {
+    local ref=$1 name tag registry repo url challenge realm service token
+    name=${ref%:*}
+    tag=${ref##*:}
+    if [[ $name == *.*/* ]]; then
+        registry=${name%%/*}
+        repo=${name#*/}
+    else
+        registry="registry-1.docker.io"
+        repo=$name
+    fi
+    url="https://${registry}/v2/${repo}/manifests/${tag}"
+
+    # Even public images need an anonymous token, from wherever the registry's challenge points.
+    challenge=$(curl -sS -o /dev/null -D - "$url" | tr -d '\r' | grep -i '^www-authenticate: bearer ')
+    realm=$(sed -E 's/.*realm="([^"]*)".*/\1/' <<< "$challenge")
+    service=$(sed -E 's/.*service="([^"]*)".*/\1/' <<< "$challenge")
+    token=$(curl -fsS -G "$realm" \
+        --data-urlencode "service=${service}" \
+        --data-urlencode "scope=repository:${repo}:pull" | jq -er .token)
+
+    curl -fsS -I "$url" -H "Authorization: Bearer ${token}" -H "Accept: ${MANIFEST_TYPES}" \
+        | tr -d '\r' | sed -nE 's/^docker-content-digest: *//Ip' | grep .
+}
+
+results=$(mktemp -d)
+trap 'rm -rf "$results"' EXIT
+
+pids=()
+for i in $(seq $#); do
+    ref=${!i}
+    (
+        if ! digest=$(image_digest "$ref"); then
+            echo "couldn't find the digest of ${ref}" >&2
+            exit 1
+        fi
+        printf '%s\t%s\n' "$ref" "$digest" > "$results/$i"
+    ) &
+    pids+=($!)
+done
+
+failed=false
+for pid in "${pids[@]}"; do
+    wait "$pid" || failed=true
+done
+[ "$failed" = false ] || exit 1
+
+cat "$results"/* | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add'

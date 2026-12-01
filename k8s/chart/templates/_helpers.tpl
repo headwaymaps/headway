@@ -17,9 +17,17 @@
 {{- printf "%s/%s/%s" (required "artifactRoot must be set" $root.Values.artifactRoot) $root.Values.dataTag $file -}}
 {{- end -}}
 
+{{/* An image pinned to the digest its tag pointed at when the values were rendered: (list $ "<image>:<tag>") */}}
+{{- define "headway.pinned" -}}
+{{- $ref := index . 1 -}}
+{{- $digest := index (index . 0).Values.imageDigests $ref | required (printf "no digest for %s; add it to bin/k8s/values" $ref) -}}
+{{- printf "%s@%s" $ref $digest -}}
+{{- end -}}
+
 {{/* A headway image: (list $ "<name>") */}}
 {{- define "headway.image" -}}
-ghcr.io/headwaymaps/{{ index . 1 }}:{{ (index . 0).Values.containerTag }}
+{{- $root := index . 0 -}}
+{{- include "headway.pinned" (list $root (printf "ghcr.io/headwaymaps/%s:%s" (index . 1) $root.Values.containerTag)) -}}
 {{- end -}}
 
 {{/*

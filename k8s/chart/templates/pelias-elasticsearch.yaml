@@ -14,10 +14,6 @@ spec:
     metadata:
       labels:
         app: pelias-elasticsearch
-      {{- with $.Values.restartedAt }}
-      annotations:
-        kubectl.kubernetes.io/restartedAt: {{ . | quote }}
-      {{- end }}
     spec:
       volumes:
         - name: elasticsearch-volume
@@ -30,7 +26,6 @@ spec:
       initContainers:
         - name: init
           image: {{ include "headway.image" (list $ "pelias-init") }}
-          imagePullPolicy: Always
           volumeMounts:
             - name: elasticsearch-volume
               mountPath: /index
@@ -50,7 +45,6 @@ spec:
       containers:
         - name: main
           image: {{ include "headway.image" (list $ "pelias-elasticsearch") }}
-          imagePullPolicy: Always
           # to mount the index image
           securityContext:
             privileged: true
