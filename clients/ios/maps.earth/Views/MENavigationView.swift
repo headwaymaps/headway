@@ -287,9 +287,22 @@ final class NavigationSession: ObservableObject {
   }
 }
 
+extension TravelMode {
+  /// The camera that follows the rider while navigating.
+  var navigationCamera: MapViewCamera {
+    let zoom: Double =
+      switch self {
+      case .car, .transit: 17
+      case .bike, .walk: 18
+      }
+    return .automotiveNavigation(zoom: zoom)
+  }
+}
+
 struct MENavigationView: View {
   let styleURL: URL
   let stopNavigation: (_ didComplete: Bool) -> Void
+  let navigationCamera: MapViewCamera
 
   @StateObject private var session: NavigationSession
   @State private var camera: MapViewCamera
@@ -303,6 +316,7 @@ struct MENavigationView: View {
   ) {
     self.stopNavigation = stopNavigation
     self.styleURL = Env.current.preferences.tileserverStyleUrl
+    self.navigationCamera = travelMode.navigationCamera
 
     _session = StateObject(
       wrappedValue: NavigationSession(
@@ -338,6 +352,7 @@ struct MENavigationView: View {
       // I'm not sure why this is a binding exactly, since we soon override it in onStyleLoaded.
       // I guess so that we can transition to/from the navigation mode?
       camera: $camera,
+      navigationCamera: navigationCamera,
       navigationState: session.navigationState,
       isMuted: ferrostarCore.spokenInstructionObserver.isMuted,
       onTapMute: { ferrostarCore.spokenInstructionObserver.toggleMute() },
