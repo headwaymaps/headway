@@ -34,6 +34,7 @@
     <div
       ref="autoCompleteMenu"
       class="auto-complete-menu"
+      @mousedown.prevent
       @before-hide="removeHoverMarkers"
     >
       <q-list>

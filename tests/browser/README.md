@@ -1,6 +1,6 @@
 # Browser Tests
 
-Playwright UI tests that drive the Headway frontend in real Google Chrome
+Playwright UI tests that drive the Headway frontend in real Google Chrome (and WebKit, for touch)
 against a running stack.
 
 These complement `tests/integration/*.sh`. Those assert that the services return
@@ -53,6 +53,7 @@ with `npx playwright show-trace test-results/<dir>/trace.zip`.
 | map can be dragged and zoomed | pointer-drag pans the camera, `+` control raises the zoom level |
 | geocoder autocompletes | typing a landmark populates the suggestion menu |
 | selecting a result | clicking a suggestion opens that place's page |
+| tapping a search result | on an emulated iPhone (WebKit), tapping a suggestion opens that place's page |
 | search deep link | `/search/:text` renders matching places |
 | driving directions | place -> Drive -> pick an origin -> Valhalla returns a route with a duration |
 | transit directions | place -> Transit -> pick an origin -> OpenTripPlanner returns an itinerary |

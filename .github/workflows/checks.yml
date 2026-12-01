@@ -278,11 +278,11 @@ jobs:
         with:
           node-version: 22
       - run: npm install --global yarn
-      - name: Install Playwright and Chrome
+      - name: Install Playwright, Chrome and WebKit
         working-directory: tests/browser
         run: |
           yarn install --frozen-lockfile
-          npx playwright install --with-deps chrome
+          npx playwright install --with-deps chrome webkit
       - name: Download data artifacts
         uses: actions/download-artifact@v8.0.2
         with:
