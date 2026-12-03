@@ -69,6 +69,7 @@ import DebugControl from 'src/ui/DebugControl';
 import LocationControl from 'src/ui/LocationControl';
 import MapDebugPanel from 'src/components/MapDebugPanel.vue';
 import { debugEnabled } from 'src/utils/debug';
+import { dropNextPin } from 'src/utils/Markers';
 
 export let map: MaplibreMap | null = null;
 const mapContainerId = 'map';
@@ -395,6 +396,8 @@ export default defineComponent({
     }).observe(mapElement);
 
     this.pushTouchHandler('longpress', (event) => {
+      dropNextPin();
+      navigator.vibrate?.(10);
       const id = PlaceId.location(event.lngLat);
       this.$router.push({
         name: 'place',

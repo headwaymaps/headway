@@ -9,14 +9,27 @@ import type { SteepSection } from 'src/services/TravelmuxClient';
 import { describeGrade, gradeColor } from 'src/utils/grade';
 import './SteepClimbBadge.scss';
 import './LegCallout.scss';
+import './PinDrop.scss';
 
 /// Every place pin's color, on the map and off it.
 export const PIN_COLOR = '#e0352b';
+
+/// When the map was last held to drop a pin, so the pin shown for it drops in.
+let pinDropRequestedAt = 0;
+
+export function dropNextPin() {
+  pinDropRequestedAt = Date.now();
+}
 
 const Markers = {
   active: (): Marker => {
     const marker = new Marker({ color: PIN_COLOR });
     marker.getElement().classList.add('cursor-pointer');
+    // Long enough to look up the place held on, not so long a later pin drops instead.
+    if (Date.now() - pinDropRequestedAt < 5000) {
+      marker.getElement().classList.add('pin-drop');
+      pinDropRequestedAt = 0;
+    }
     return marker;
   },
   inactive: (): Marker => {

@@ -1,0 +1,23 @@
+// A pin dropped by holding the map: it springs up from nothing, overshoots, wobbles, and settles.
+.pin-drop > svg {
+  transform-origin: 50% 100%;
+  animation: pin-drop 0.7s ease-out;
+}
+
+@keyframes pin-drop {
+  0% {
+    transform: scale(0.01);
+  }
+  35% {
+    transform: scale(1.6);
+  }
+  55% {
+    transform: scale(1.4) rotate(-10deg);
+  }
+  75% {
+    transform: scale(1.2) rotate(7deg);
+  }
+  100% {
+    transform: none;
+  }
+}
