@@ -125,6 +125,8 @@ export default defineComponent({
   overflow: hidden;
   border: 1.5px solid rgba(0, 0, 0, 0.55);
   line-height: 1;
+  // A name like "G Line" stays on one line, where the fixed height has room for it.
+  white-space: nowrap;
   cursor: pointer;
 }
 // Like the vehicle markers on the map - a white disc, ringed by the pill's color - but flat, as
