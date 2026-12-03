@@ -32,12 +32,22 @@
       </span>
     </span>
     <span v-if="realTime || hasAlerts" class="route-pill-badges">
-      <span v-if="hasAlerts" class="route-pill-badge route-pill-badge-alert"
-        ><q-icon name="warning"
-      /></span>
-      <span v-if="realTime" class="route-pill-badge route-pill-badge-live"
-        ><q-icon name="rss_feed"
-      /></span>
+      <img
+        v-if="hasAlerts"
+        class="route-pill-badge"
+        :src="alertBadge"
+        width="14"
+        height="14"
+        alt=""
+      />
+      <img
+        v-if="realTime"
+        class="route-pill-badge"
+        :src="liveBadge"
+        width="14"
+        height="14"
+        alt=""
+      />
     </span>
   </span>
 </template>
@@ -45,6 +55,8 @@
 <script lang="ts">
 import { defineComponent, PropType } from 'vue';
 import { LegBadge } from 'src/models/TripGroup';
+import alertBadge from 'src/assets/route-pill-alert.svg?inline';
+import liveBadge from 'src/assets/route-pill-live.svg?inline';
 
 /// A leg of a trip at a glance: the routes it rides, each in its own color, then the kind of
 /// vehicle - or how long the walker or cyclist takes getting themselves there.
@@ -58,6 +70,9 @@ export default defineComponent({
     /// Whether the leg's times come from live data.
     realTime: Boolean,
     hasAlerts: Boolean,
+  },
+  setup() {
+    return { alertBadge, liveBadge };
   },
   methods: {
     /// The "/" before route `idx`: where the routes' colors differ, it straddles the seam between
@@ -94,25 +109,9 @@ export default defineComponent({
   gap: 1px;
   pointer-events: none;
 }
+// Each one drawing, so its sign can't snap to a different pixel than its disc.
 .route-pill-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #ffffff;
-  border: 1px solid rgba(0, 0, 0, 0.35);
-  font-size: 9px;
-  color: $hw-dark-gray;
-}
-.route-pill-badge-live .q-icon {
-  // The glyph's weight sits in its lower left corner, so centered in a disc it looks low and left.
-  transform: translate(0.5px, -0.5px);
-}
-.route-pill-badge-alert {
-  background: #ffd54f;
-  color: #000000;
+  display: block;
 }
 .route-pill {
   display: inline-flex;
