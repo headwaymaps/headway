@@ -556,6 +556,8 @@ extension MapViewWrapper: UIViewRepresentable {
     }
 
     private var stopCandidateAnnotation: MLNPointAnnotation?
+    /// Whether the next pin shown is the one a long press just dropped, which lands with a flourish.
+    var dropsNextPin = false
 
     @MainActor
     func updateStopCandidate(mapView: MLNMapView) {
@@ -769,6 +771,8 @@ extension MapViewWrapper: UIViewRepresentable {
       guard gesture.state == .began else {
         return
       }
+      UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+      dropsNextPin = true
       let point = gesture.location(in: mapView)
       pickPlace(at: LngLat(coord: mapView.convert(point, toCoordinateFrom: mapView)))
     }
@@ -884,6 +888,18 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
   }
 
   @MainActor
+  private func pinView() -> PinMarkerView {
+    let view = PinMarkerView()
+    if dropsNextPin {
+      dropsNextPin = false
+      view.prepareToDrop()
+      // Once it's on the map, so it animates from where it lands.
+      DispatchQueue.main.async { view.drop() }
+    }
+    return view
+  }
+
+  @MainActor
   func mapView(_ mapView: MLNMapView, viewFor annotation: MLNAnnotation)
     -> MLNAnnotationView?
   {
@@ -910,6 +926,9 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
       return view
     }
 
+    if let stopCandidateAnnotation, annotation === stopCandidateAnnotation {
+      return pinView()
+    }
     guard let pointAnnotation = annotation as? MLNPointAnnotation,
       let marker = PlaceMarker.markerLookup[pointAnnotation]
     else {
@@ -917,7 +936,7 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
     }
     switch marker.style {
     case .pin:
-      return nil
+      return pinView()
     case .start:
       let view = MLNAnnotationView()
       view.addSubview(StartMarkerView())

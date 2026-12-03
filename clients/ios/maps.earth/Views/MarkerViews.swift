@@ -183,3 +183,49 @@ extension UIImage {
   static let mapPin = UIImage(
     named: "default_marker", in: Bundle(for: MLNMapView.self), compatibleWith: nil)!
 }
+
+/// A place's pin, which can drop in with a flourish.
+class PinMarkerView: MLNAnnotationView {
+  private let imageView = UIImageView(image: .mapPin)
+
+  init() {
+    super.init(reuseIdentifier: nil)
+    frame = CGRect(origin: .zero, size: UIImage.mapPin.size)
+    // Its tip, rather than its middle, on the place.
+    centerOffset = CGVector(dx: 0, dy: -frame.height / 2)
+    // Grows and wiggles about its tip.
+    imageView.layer.anchorPoint = CGPoint(x: 0.5, y: 1)
+    imageView.frame = bounds
+    addSubview(imageView)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  /// Hidden away until `drop` grows it, so it isn't seen at full size first.
+  func prepareToDrop() {
+    imageView.transform = CGAffineTransform(scaleX: 0.01, y: 0.01)
+  }
+
+  /// Grows from nothing to a little too big, wiggles, and settles.
+  func drop() {
+    let pose = { (scale: CGFloat, degrees: CGFloat) in
+      CGAffineTransform(scaleX: scale, y: scale).rotated(by: degrees * .pi / 180)
+    }
+    UIView.animateKeyframes(withDuration: 0.7, delay: 0, options: [.calculationModeCubic]) {
+      UIView.addKeyframe(withRelativeStartTime: 0, relativeDuration: 0.3) {
+        self.imageView.transform = pose(1.6, 0)
+      }
+      UIView.addKeyframe(withRelativeStartTime: 0.3, relativeDuration: 0.2) {
+        self.imageView.transform = pose(1.4, -10)
+      }
+      UIView.addKeyframe(withRelativeStartTime: 0.5, relativeDuration: 0.2) {
+        self.imageView.transform = pose(1.2, 7)
+      }
+      UIView.addKeyframe(withRelativeStartTime: 0.7, relativeDuration: 0.3) {
+        self.imageView.transform = .identity
+      }
+    }
+  }
+}
