@@ -1,4 +1,5 @@
 import { LocationQuery } from 'vue-router';
+import Place, { PlaceId, PlaceStorage } from 'src/models/Place';
 
 export type TransitQueryParams = {
   searchTime?: string;
@@ -8,9 +9,18 @@ export type TransitQueryParams = {
 };
 
 export default class TransitQuery {
-  params: TransitQueryParams;
-  constructor(params: TransitQueryParams) {
-    this.params = params;
+  constructor(
+    readonly params: TransitQueryParams,
+    /// The stops between the trip's start and end, in order.
+    readonly vias: PlaceId[] = [],
+  ) {}
+
+  withParams(params: TransitQueryParams): TransitQuery {
+    return new TransitQuery(params, this.vias);
+  }
+
+  withVias(vias: PlaceId[]): TransitQuery {
+    return new TransitQuery(this.params, vias);
   }
 
   static parseFromQuery(query: LocationQuery): TransitQuery {
@@ -28,9 +38,21 @@ export default class TransitQuery {
     if (typeof query.transitWithBicycle == 'string') {
       params.transitWithBicycle = query.transitWithBicycle === 'true';
     }
+    const vias =
+      typeof query.via == 'string'
+        ? query.via
+            .split(';')
+            .filter((id) => id.length > 0)
+            .map(PlaceId.deserialize)
+        : [];
 
-    return new TransitQuery(params);
+    return new TransitQuery(params, vias);
   }
+  /// The stops between the trip's start and end.
+  async viaPlaces(): Promise<Place[]> {
+    return Promise.all(this.vias.map((id) => PlaceStorage.fetchFromId(id)));
+  }
+
   searchQuery(): Record<string, string> {
     const query: Record<string, string> = {};
     if (this.params.searchDate) {
@@ -44,6 +66,9 @@ export default class TransitQuery {
     }
     if (this.params.transitWithBicycle) {
       query['transitWithBicycle'] = this.params.transitWithBicycle.toString();
+    }
+    if (this.vias.length) {
+      query['via'] = this.vias.map((id) => id.serialized()).join(';');
     }
     return query;
   }

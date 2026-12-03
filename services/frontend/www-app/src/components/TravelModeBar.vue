@@ -10,7 +10,7 @@
       unelevated
       :ripple="false"
       size="sm"
-      :to="linkPath(option.mode)"
+      :to="{ path: linkPath(option.mode), query }"
       class="travel-mode"
       :class="{ 'travel-mode--selected': currentMode === option.mode }"
     >
@@ -20,7 +20,8 @@
 </template>
 
 <script lang="ts">
-import { defineComponent } from 'vue';
+import { defineComponent, PropType } from 'vue';
+import type { LocationQueryRaw } from 'vue-router';
 import { TravelMode } from 'src/utils/models';
 import Config from 'src/utils/Config';
 import Place from 'src/models/Place';
@@ -43,6 +44,11 @@ export default defineComponent({
     directionsPath: {
       type: String,
       default: '/directions',
+    },
+    /// Carried over to the other modes, like the trip's stops along the way.
+    query: {
+      type: Object as PropType<LocationQueryRaw>,
+      default: () => ({}),
     },
   },
   computed: {

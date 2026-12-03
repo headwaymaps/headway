@@ -15,7 +15,9 @@
     </div>
   </q-card-section>
   <q-card-section>
-    <travel-mode-bar :to-place="place" />
+    <slot name="actions">
+      <travel-mode-bar :to-place="place" />
+    </slot>
   </q-card-section>
   <q-card-section>
     <place-field

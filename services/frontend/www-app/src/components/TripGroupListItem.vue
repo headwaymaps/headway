@@ -17,6 +17,7 @@
       :active="active === shownTrip"
       :leg-badges="group.legBadges"
       @focus-leg="(legIdx: number) => $emit('focusLeg', shownTrip, legIdx)"
+      @focus-stop="(legIdx: number) => $emit('focusStop', shownTrip, legIdx)"
     />
     <single-mode-list-item
       v-else
@@ -84,6 +85,8 @@ export default defineComponent({
     select: (trip: Trip) => trip instanceof Trip,
     steps: (trip: Trip) => trip instanceof Trip,
     focusLeg: (trip: Trip, legIdx: number) =>
+      trip instanceof Trip && Number.isInteger(legIdx),
+    focusStop: (trip: Trip, legIdx: number) =>
       trip instanceof Trip && Number.isInteger(legIdx),
   },
   setup() {

@@ -26,7 +26,9 @@
         <slot name="action" />
       </div>
       <slot name="lead" />
-      <q-item-label class="hw-secondary">{{ summaryFormatted }}</q-item-label>
+      <q-item-label class="hw-secondary">{{
+        trip.summaryFormatted
+      }}</q-item-label>
       <slot />
     </q-item-section>
   </q-item>
@@ -36,8 +38,6 @@
 import { defineComponent, PropType } from 'vue';
 import { QItemProps } from 'quasar';
 import Trip from 'src/models/Trip';
-import { TravelMode } from 'src/utils/models';
-import { formatTime } from 'src/utils/format';
 
 export default defineComponent({
   name: 'TripListItem',
@@ -50,17 +50,6 @@ export default defineComponent({
     clickHandler: {
       type: Function as PropType<QItemProps['onClick']>,
       default: () => {},
-    },
-  },
-  computed: {
-    /// "5:13 PM ETA · 3.1 mi". A transit trip's distance says little about it, so it goes without.
-    summaryFormatted(): string {
-      const eta = this.$t('trip_eta_$time', {
-        time: formatTime(this.trip.endTime),
-      });
-      return this.trip.mode == TravelMode.Transit
-        ? eta
-        : `${eta} · ${this.trip.distanceFormatted}`;
     },
   },
 });

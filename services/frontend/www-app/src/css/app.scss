@@ -75,3 +75,18 @@ $first-list-item-glow:
   font-size: 0.75rem;
   font-weight: 600;
 }
+
+// What's drawn over what among the map's markers and popups, bottom to top. Anything else stacks
+// in the order it was added, beneath these.
+.steep-climb-badge--focused {
+  z-index: 1;
+}
+// So a stop can always be grabbed, even over the route's other markers.
+.route-stop-marker {
+  z-index: 2;
+}
+// Every popover, over every marker.
+.maplibregl-popup,
+.leg-callout {
+  z-index: 3;
+}

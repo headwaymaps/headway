@@ -83,6 +83,18 @@
         </text>
       </g>
 
+      <!-- Drawn like the stops' markers on the map -->
+      <circle
+        v-for="([x, y], idx) in stopPoints"
+        :key="`stop-${idx}`"
+        :cx="x"
+        :cy="y"
+        r="4"
+        fill="white"
+        :stroke="ROUTE_COLOR"
+        stroke-width="2"
+      />
+
       <circle
         v-if="scrubPoint"
         class="scrubber"
@@ -126,6 +138,11 @@ export default defineComponent({
     },
     steepSections: {
       type: Array as PropType<SteepSection[]>,
+      default: () => [],
+    },
+    /// Where the traveler stops on the way, in meters along the profile.
+    stops: {
+      type: Array as PropType<number[]>,
       default: () => [],
     },
     /// Where the traveler is scrubbing, as a fraction of the way along the profile.
@@ -251,16 +268,12 @@ export default defineComponent({
       if (this.scrubFraction === null) {
         return undefined;
       }
-      const x = this.scrubFraction * this.width;
-      const points = this.chartPoints;
-      const after = points.findIndex(([pointX]) => pointX >= x);
-      if (after <= 0) {
-        return points[Math.max(after, 0)];
-      }
-      const [x0, y0] = points[after - 1]!;
-      const [x1, y1] = points[after]!;
-      const t = x1 === x0 ? 0 : (x - x0) / (x1 - x0);
-      return [x, y0 + t * (y1 - y0)];
+      return this.pointAt(this.scrubFraction);
+    },
+    stopPoints(): [number, number][] {
+      return this.stops.map((meters) =>
+        this.pointAt((meters - this.profile[0]![0]) / this.totalDistance),
+      );
     },
     linePath(): string {
       const points = this.chartPoints.map(([x, y]) => `${x},${y}`);
@@ -273,6 +286,18 @@ export default defineComponent({
     },
   },
   methods: {
+    /// The point on the line `fraction` of the way along the chart.
+    pointAt(fraction: number): [number, number] {
+      const x = fraction * this.width;
+      const points = this.chartPoints;
+      const after = points.findIndex(([pointX]) => pointX >= x);
+      if (after === -1) return points[points.length - 1]!;
+      if (after === 0) return points[0]!;
+      const [x0, y0] = points[after - 1]!;
+      const [x1, y1] = points[after]!;
+      const t = x1 === x0 ? 0 : (x - x0) / (x1 - x0);
+      return [x, y0 + t * (y1 - y0)];
+    },
     /// The chart points along `section`.
     pointsIn(section: SteepSection): [number, number][] {
       return this.chartPoints.filter((_, idx) => {

@@ -1,5 +1,5 @@
 <template>
-  <div class="search-box">
+  <div class="search-box" :class="{ 'search-box--removable': removable }">
     <div class="input-field">
       <input
         ref="autoCompleteInput"
@@ -21,7 +21,7 @@
         :icon="clearIcon"
         color="transparent"
         text-color="black"
-        @click="clear()"
+        @click="removable ? $emit('didRemove') : clear()"
       />
       <q-spinner
         v-if="loading"
@@ -111,8 +111,11 @@ export default defineComponent({
       type: Place,
       default: undefined,
     },
+    /// Its clear button removes the field rather than emptying it.
+    removable: Boolean,
     /// Lists the traveler's own location first, until they start typing.
     offersCurrentLocation: Boolean,
+    autofocus: Boolean,
     hint: {
       type: String,
       default: undefined,
@@ -121,7 +124,7 @@ export default defineComponent({
     /// While the place is being looked up, e.g. from an id in the URL.
     loading: Boolean,
   },
-  emits: ['didSelectPlace', 'didSubmitSearch'],
+  emits: ['didSelectPlace', 'didSubmitSearch', 'didRemove'],
   setup: function (props, ctx) {
     const inputText: Ref<string | undefined> = ref(
       props.initialInputText ||
@@ -285,6 +288,9 @@ export default defineComponent({
         this.inputText = newValue ? placeDisplayName(newValue) : undefined;
       },
     },
+  },
+  mounted() {
+    if (this.autofocus) this.autoCompleteInput().focus();
   },
   methods: {
     highlightNext(): void {
@@ -463,6 +469,10 @@ export default defineComponent({
   &:has(input[readonly]) {
     box-shadow: none;
     border: dashed #aaa 1px;
+    cursor: pointer;
+    input {
+      cursor: pointer;
+    }
   }
   .input-field {
     font-size: 16px;
@@ -502,6 +512,12 @@ export default defineComponent({
     &:not(:has(input:placeholder-shown)) .settings-button {
       display: none;
     }
+  }
+
+  // Shown even when empty, since it removes the field rather than emptying it. `:has(input)` is
+  // only there to outrank the rule above that hides it on an empty field.
+  &.search-box--removable .input-field:has(input) .clear-button {
+    display: inline-flex;
   }
 }
 </style>
