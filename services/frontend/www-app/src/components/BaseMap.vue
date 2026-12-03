@@ -195,8 +195,14 @@ export interface BaseMapInterface {
   // overlays that have to track the map as it moves - see TransitZonePage.
   project: (lngLat: LngLatLike) => { x: number; y: number };
   unproject: (point: [number, number]) => LngLat;
-  onMapEvent: (type: 'move' | 'moveend', listener: () => void) => void;
-  offMapEvent: (type: 'move' | 'moveend', listener: () => void) => void;
+  onMapEvent: (
+    type: 'move' | 'moveend' | 'click',
+    listener: () => void,
+  ) => void;
+  offMapEvent: (
+    type: 'move' | 'moveend' | 'click',
+    listener: () => void,
+  ) => void;
   // Dragging the map and dragging a box on top of it are the same gesture, so
   // a page that wants the latter has to turn the former off.
   setDragPan: (enabled: boolean) => void;

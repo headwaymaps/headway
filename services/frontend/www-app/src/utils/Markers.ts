@@ -157,10 +157,15 @@ export function focusTripStep(position: LngLat, callout: StepCallout) {
     Markers.legCallout(callout).setLngLat(position),
   );
   map?.flyTo(position, { zoom: 16 });
+  // Clicking elsewhere on the map dismisses it.
+  map?.offMapEvent('click', hideTripStepCallout);
+  map?.onMapEvent('click', hideTripStepCallout);
 }
 
 export function hideTripStepCallout() {
-  getBaseMap()?.removeMarker(TRIP_STEP_CALLOUT_KEY);
+  const map = getBaseMap();
+  map?.removeMarker(TRIP_STEP_CALLOUT_KEY);
+  map?.offMapEvent('click', hideTripStepCallout);
 }
 
 export function hideElevationScrubber() {
