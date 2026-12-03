@@ -12,15 +12,17 @@
         name="trip-search-stop"
         class="trip-search-stops"
         @before-leave="fixHeight"
+        @enter="growIn"
+        @after-enter="unfixHeight"
       >
         <div
           v-for="(row, index) in rows"
-          :key="row === ADD_STOP || isNewStop(row) ? ADD_STOP : row.key"
+          :key="rowKey(row)"
           class="trip-search-stop"
         >
           <div
             class="trip-search-rail"
-            :class="{ 'trip-search-rail--stop': row !== ADD_STOP }"
+            :class="{ 'trip-search-rail--stop': isStop(row) }"
             role="button"
             :aria-label="$t('trip_search_reorder_stop')"
             @pointerdown="startReorder($event, index)"
@@ -31,6 +33,12 @@
             @click="clickedRail(row)"
           >
             <q-icon v-if="row === ADD_STOP" :name="addIcon" size="20px" />
+            <q-icon
+              v-else-if="row === COLLAPSED"
+              name="chevron_right"
+              size="20px"
+              class="trip-search-rail-expand"
+            />
             <!-- eslint-disable vue/no-v-html -->
             <span
               v-else-if="railMarker(row) === 'end'"
@@ -51,6 +59,15 @@
             :label="$t('add_stop')"
             class="trip-search-add-stop"
             @click="addStop"
+          />
+          <q-btn
+            v-else-if="row === COLLAPSED"
+            flat
+            no-caps
+            dense
+            :label="$t('$count_more_stops', { count: stops.length - 2 })"
+            class="trip-search-add-stop"
+            @click="$emit('expandStops')"
           />
           <search-box
             v-else
@@ -153,7 +170,9 @@ const ADD_ICON =
 
 /// The "Add stop" row, which can be dragged to where the new stop should go.
 const ADD_STOP = 'addStop';
-type Row = TripStop | typeof ADD_STOP;
+/// The stops between the first and last, folded away.
+const COLLAPSED = 'collapsedStops';
+type Row = TripStop | typeof ADD_STOP | typeof COLLAPSED;
 
 /// A row being dragged by its handle to another place in the list. Laid out straight on the
 /// rows' elements, so the list doesn't re-render, and animate, under the pointer.
@@ -181,6 +200,8 @@ export default defineComponent({
     },
     /// While the stops' places are being looked up, e.g. from ids in the URL.
     loading: Boolean,
+    /// Folds the stops between the first and last away, to make room for the trips.
+    collapsesStops: Boolean,
     currentMode: { type: String as () => TravelMode, required: true },
     directionsPath: {
       type: String,
@@ -216,6 +237,7 @@ export default defineComponent({
       required: true,
     },
   },
+  emits: ['expandStops'],
   data(): {
     searchTime?: string;
     searchDate?: string;
@@ -223,6 +245,7 @@ export default defineComponent({
     transitWithBicycle: boolean;
     addIcon: string;
     ADD_STOP: typeof ADD_STOP;
+    COLLAPSED: typeof COLLAPSED;
     reorder?: Reorder;
     /// Where the rail's line runs, from the first stop's marker to the last's.
     railLine?: { top: number; height: number };
@@ -238,6 +261,7 @@ export default defineComponent({
     return {
       addIcon: ADD_ICON,
       ADD_STOP,
+      COLLAPSED,
       reorder: undefined,
       railLine: undefined,
       railObserver: undefined,
@@ -252,10 +276,22 @@ export default defineComponent({
   },
   computed: {
     rows(): Row[] {
+      // Folding saves room only with two or more stops in between.
+      const stopRows: Row[] =
+        this.collapsesStops && this.stops.length >= 4
+          ? [this.stops[0]!, COLLAPSED, this.stops[this.stops.length - 1]!]
+          : this.stops;
       const newRow =
         this.newStop ?? (this.fromPlace && this.toPlace && ADD_STOP);
-      if (!newRow) return this.stops;
-      return inserted<Row>(this.stops, this.newStopIndex, newRow);
+      if (!newRow) return stopRows;
+      const before = stopRows.findIndex(
+        (row) => this.isStop(row) && row.key === this.newStopBefore,
+      );
+      return inserted(
+        stopRows,
+        before === -1 ? stopRows.length : before,
+        newRow,
+      );
     },
     /// Where a stop added with "Add stop" goes.
     newStopIndex(): number {
@@ -334,8 +370,22 @@ export default defineComponent({
     },
     /// Gives a leaving stop a height to collapse from.
     fixHeight(el: Element) {
+      this.setHeight(el as HTMLElement, (el as HTMLElement).offsetHeight);
+    },
+    /// The height an added row opens to from nothing, so the rows below slide down to make
+    /// room rather than jump.
+    growIn(el: Element) {
       const row = el as HTMLElement;
-      row.style.height = `${row.offsetHeight}px`;
+      row.classList.remove('trip-search-stop-enter-from');
+      this.setHeight(row, row.offsetHeight);
+      row.classList.add('trip-search-stop-enter-from');
+    },
+    setHeight(row: HTMLElement, height: number) {
+      row.style.height = `${height}px`;
+      row.style.setProperty('--row-height', `${height}px`);
+    },
+    unfixHeight(el: Element) {
+      (el as HTMLElement).style.height = '';
     },
     /// Lays the rail's line from the first stop's marker to the last's, where the rows sit
     /// untransformed: a row being dragged doesn't move it.
@@ -377,7 +427,23 @@ export default defineComponent({
       if (index === this.stops.length - 1) return 'end';
       return 'via';
     },
-    /// A click, rather than a drag, adds a stop at "Add stop", or shows a stop on the map.
+    isStop(row: Row): row is TripStop {
+      return row !== ADD_STOP && row !== COLLAPSED;
+    },
+    rowKey(row: Row): string | number {
+      if (row === COLLAPSED) return COLLAPSED;
+      return row === ADD_STOP || this.isNewStop(row) ? ADD_STOP : row.key;
+    },
+    /// The stops the rows stand for, in order.
+    stopsIn(rows: Row[]): TripStop[] {
+      return rows.flatMap((row) => {
+        if (row === ADD_STOP) return [];
+        if (row === COLLAPSED) return this.stops.slice(1, -1);
+        return [row];
+      });
+    },
+    /// A click, rather than a drag, adds a stop at "Add stop", unfolds the stops, or shows a
+    /// stop on the map.
     clickedRail(row: Row) {
       if (this.railDragged) {
         this.railDragged = false;
@@ -385,6 +451,8 @@ export default defineComponent({
       }
       if (row === ADD_STOP) {
         this.addStop();
+      } else if (row === COLLAPSED) {
+        this.$emit('expandStops');
       } else if (row.place) {
         focusTripStep(row.place.point, [placeDisplayName(row.place)]);
       }
@@ -400,7 +468,7 @@ export default defineComponent({
       this.newStop = new TripStop();
     },
     isNewStop(row: Row): boolean {
-      return row !== ADD_STOP && row.key === this.newStop?.key;
+      return this.isStop(row) && row.key === this.newStop?.key;
     },
     didSelectStop(row: TripStop, place?: Place) {
       if (this.isNewStop(row)) {
@@ -426,7 +494,7 @@ export default defineComponent({
     startReorder(event: PointerEvent, index: number) {
       event.preventDefault();
       this.railDragged = false;
-      if (this.newStop) return;
+      if (this.newStop || this.rows[index] === COLLAPSED) return;
       (event.currentTarget as Element).setPointerCapture(event.pointerId);
       const rows = [
         ...(this.$el as HTMLElement).querySelectorAll<HTMLElement>(
@@ -499,9 +567,11 @@ export default defineComponent({
       const rows = [...this.rows];
       const [moved] = rows.splice(reorder.index, 1);
       rows.splice(reorder.target, 0, moved!);
-      const stops = rows.filter((row): row is TripStop => row !== ADD_STOP);
-      const after = rows[rows.indexOf(ADD_STOP) + 1];
-      this.newStopBefore = after && after !== ADD_STOP ? after.key : undefined;
+      const stops = this.stopsIn(rows);
+      const addAt = rows.indexOf(ADD_STOP);
+      if (addAt !== -1) {
+        this.newStopBefore = this.stopsIn(rows.slice(addAt))[0]?.key;
+      }
       if (stops.some((stop, i) => stop !== this.stops[i])) {
         this.didChangeStops(stops);
       }
@@ -608,6 +678,8 @@ $stops-gap: 8px;
 }
 
 // A removed stop fades as it collapses, gap and all, so what's below it slides up with it.
+// An added one does the reverse.
+.trip-search-stop-enter-active,
 .trip-search-stop-leave-active {
   overflow: hidden;
   transition:
@@ -616,10 +688,17 @@ $stops-gap: 8px;
     margin-bottom 200ms ease-out;
 }
 
+.trip-search-stop-enter-from,
 .trip-search-stop-leave-to {
   height: 0 !important;
   margin-bottom: -$stops-gap;
   opacity: 0;
+}
+
+// Clipped as the row opens or closes, rather than squashed.
+.trip-search-stop-enter-active > *,
+.trip-search-stop-leave-active > * {
+  min-height: var(--row-height);
 }
 
 .trip-search-add-stop {
@@ -670,6 +749,12 @@ $stops-gap: 8px;
 // Above the line, which would otherwise draw over rows that aren't positioned.
 .trip-search-stops {
   position: relative;
+}
+
+.trip-search-rail-expand {
+  border-radius: 50%;
+  background: white;
+  border: solid 1.25px black;
 }
 
 .trip-search-rail-dot {

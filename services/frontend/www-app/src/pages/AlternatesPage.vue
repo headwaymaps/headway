@@ -3,11 +3,13 @@
     <trip-search
       :stops="stops"
       :loading="isLoadingStops"
+      :collapses-stops="collapsesStops"
       :current-mode="mode"
       :initial-search="transitQuery.params"
       :mode-query="modeQuery"
       :did-change-stops="didChangeStops"
       :search-did-change="searchDidChange"
+      @expand-stops="collapsesStops = false"
     />
   </div>
   <div v-if="shownPlace" class="bottom-card">
@@ -34,7 +36,7 @@
       </template>
     </place-card>
   </div>
-  <div v-else class="bottom-card">
+  <div v-else class="bottom-card" @scroll="scrolledTrips">
     <trip-corpus
       v-if="debugEnabled"
       url="/compare-routes/corpus.json"
@@ -205,6 +207,8 @@ export default defineComponent({
     vehicleOverlay?: VehicleOverlay;
     TravelMode: typeof TravelMode;
     TripFetchErrorCode: typeof TripFetchErrorCode;
+    /// Whether the stops between the ends are folded away, to make room for the trips.
+    collapsesStops: boolean;
   } {
     return {
       trips: [],
@@ -216,6 +220,7 @@ export default defineComponent({
       vehicleOverlay: undefined,
       TravelMode: TravelMode,
       TripFetchErrorCode: TripFetchErrorCode,
+      collapsesStops: false,
     };
   },
   computed: {
@@ -299,6 +304,13 @@ export default defineComponent({
     await this.rewriteUrl();
   },
   methods: {
+    /// On a narrow screen, scrolling the trips says there isn't room to see them.
+    scrolledTrips(event: Event) {
+      const narrow = window.matchMedia('(max-width: 799px)').matches;
+      if (narrow && (event.target as HTMLElement).scrollTop > 8) {
+        this.collapsesStops = true;
+      }
+    },
     errorText(error: TripFetchError): string {
       if (error.errorCode == TripFetchErrorCode.UnsupportedNonTransitArea) {
         return this.$t('routing_area_not_supported');
