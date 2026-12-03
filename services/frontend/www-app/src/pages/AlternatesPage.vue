@@ -40,7 +40,7 @@
       </div>
     </div>
     <q-linear-progress v-if="isLoading" indeterminate />
-    <q-list v-if="trips.length > 0">
+    <q-list v-if="trips.length > 0" class="trip-list">
       <trip-group-list-item
         v-for="(group, idx) in tripGroups"
         :key="group.first.raw.startTime + (group.first.raw.tripKey ?? idx)"
@@ -485,5 +485,10 @@ export default defineComponent({
 <style lang="scss">
 .search-error {
   padding: 16px;
+}
+
+// Room for the last row's glow inside the scroll container.
+.trip-list {
+  margin-bottom: 5px;
 }
 </style>

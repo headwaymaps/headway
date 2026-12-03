@@ -41,7 +41,6 @@
     <template #action>
       <q-btn
         class="trip-list-item-action"
-        :class="{ 'trip-list-item-action--unselected': active !== shownTrip }"
         unelevated
         no-caps
         padding="3px 10px"

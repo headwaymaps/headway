@@ -57,14 +57,14 @@ body.mobile {
 .top-card {
   border-bottom: solid #ccc 1px;
   padding: 16px;
+  // needs z-index for:
+  //   - casting shadow onto map
+  //   - search results autocomplete menu rendered above .bottom-card
+  z-index: 2;
   @media screen and (max-width: 799px) {
     order: 1;
 
     box-shadow: 0px 0px 5px #00000088;
-    // needs z-index for:
-    //   - casting shadow onto map
-    //   - search results autocomplete menu rendered above .bottom-card
-    z-index: 2;
   }
   @media screen and (min-width: 800px) {
     order: 1;
