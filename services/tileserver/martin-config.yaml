@@ -1,5 +1,5 @@
 base_path: "/tileserver"
-cache_size_mb: 1024
+cache_size_mb: 512
 pmtiles:
   sources:
     areamap-mlt:
