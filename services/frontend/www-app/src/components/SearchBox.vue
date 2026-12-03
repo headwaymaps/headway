@@ -18,9 +18,9 @@
         padding="0"
         style="margin-right: 8px"
         class="clear-button"
-        icon="cancel"
+        :icon="clearIcon"
         color="transparent"
-        text-color="grey"
+        text-color="black"
         @click="clear()"
       />
       <q-spinner
@@ -71,6 +71,15 @@ import Place, { PlaceId } from 'src/models/Place';
 import PeliasClient from 'src/services/PeliasClient';
 import Markers from 'src/utils/Markers';
 import { placeDisplayName } from 'src/i18n/utils';
+
+/// An X in a circle, drawn finer than the icon font's.
+const CLEAR_ICON =
+  'img:data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" ' +
+      'stroke="black" stroke-width="1.25" stroke-linecap="round">' +
+      '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>',
+  );
 
 export default defineComponent({
   name: 'SearchBox',
@@ -244,9 +253,10 @@ export default defineComponent({
   },
   data(): {
     isAndroid: boolean;
+    clearIcon: string;
   } {
     const isAndroid = /(android)/i.test(navigator.userAgent);
-    return { isAndroid };
+    return { isAndroid, clearIcon: CLEAR_ICON };
   },
   watch: {
     initialPlace: {
