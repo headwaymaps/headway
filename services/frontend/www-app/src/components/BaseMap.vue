@@ -69,6 +69,7 @@ import DebugControl from 'src/ui/DebugControl';
 import LocationControl from 'src/ui/LocationControl';
 import MapDebugPanel from 'src/components/MapDebugPanel.vue';
 import { debugEnabled } from 'src/utils/debug';
+import { supportsHover } from 'src/utils/misc';
 import { dropNextPin } from 'src/utils/Markers';
 
 export let map: MaplibreMap | null = null;
@@ -355,6 +356,8 @@ export default defineComponent({
     });
     map.on('contextmenu', (event: MapMouseEvent) => {
       event.preventDefault();
+      // A touchscreen sends this for a long press, which already opens the place held on.
+      if (!supportsHover()) return;
       const { lat, lng } = event.lngLat;
       const zoom = Math.round(map.getZoom()) + 1;
       this.contextMenu = {
