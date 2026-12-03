@@ -100,6 +100,8 @@ class TripPlan: ObservableObject {
 
   @Published
   var mode: TravelMode
+  /// Whether the stops between the first and last are folded away, to make room for the trips.
+  @Published var collapsesStops = false
 
   @Published var transitWithBike: Bool = false
   /// The rider only brings a bike on transit, though the option outlives a switch to another mode.

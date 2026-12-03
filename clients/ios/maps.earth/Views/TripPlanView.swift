@@ -96,6 +96,8 @@ struct StopFieldSet: View {
     case stop(TripStop.ID)
     /// "Add stop", which can be dragged to where the new stop should go.
     case newStop
+    /// The stops between the first and last, folded away.
+    case collapsedStops
   }
 
   private struct Reorder {
@@ -108,13 +110,33 @@ struct StopFieldSet: View {
   /// Like the route on the map.
   private let railColor = Color.hw_activeRoute
 
+  /// Folding saves room only with two or more stops in between.
+  private var isCollapsed: Bool {
+    tripPlan.collapsesStops && tripPlan.stops.count >= 4
+  }
+
   private var rows: [Row] {
-    var rows = tripPlan.stops.map { Row.stop($0.id) }
+    let stops = tripPlan.stops
+    var rows =
+      isCollapsed
+      ? [.stop(stops.first!.id), .collapsedStops, .stop(stops.last!.id)]
+      : stops.map { Row.stop($0.id) }
     if tripPlan.navigateFrom != nil && tripPlan.navigateTo != nil {
-      let slot = newStopBefore.flatMap { id in tripPlan.stops.firstIndex { $0.id == id } }
+      let slot = newStopBefore.flatMap { rows.firstIndex(of: .stop($0)) }
       rows.insert(.newStop, at: slot ?? rows.count)
     }
     return rows
+  }
+
+  /// The stops the rows stand for, in order.
+  private func stopIds(_ rows: some Sequence<Row>) -> [TripStop.ID] {
+    rows.flatMap { row -> [TripStop.ID] in
+      switch row {
+      case .stop(let id): [id]
+      case .collapsedStops: tripPlan.stops.dropFirst().dropLast().map(\.id)
+      case .newStop: []
+      }
+    }
   }
 
   var body: some View {
@@ -132,6 +154,8 @@ struct StopFieldSet: View {
             stopRow(index: tripPlan.stops.firstIndex { $0.id == id }!, position: position)
           case .newStop:
             addStopRow(position: position)
+          case .collapsedStops:
+            collapsedStopsRow
           }
         }
         .background { rowBackground }
@@ -254,12 +278,32 @@ struct StopFieldSet: View {
       .accessibilityIdentifier(row == .newStop ? "reorder-new-stop" : "reorder-stop")
   }
 
+  private var collapsedStopsRow: some View {
+    Button {
+      withAnimation(.easeOut(duration: 0.15)) { tripPlan.collapsesStops = false }
+    } label: {
+      HStack(spacing: 0) {
+        Image(systemName: "chevron.right.circle.fill")
+          .font(.body)
+          .foregroundStyle(Color.hw_fieldLabel)
+          .background(Circle().fill(Color.white))
+          .frame(width: railWidth)
+        Text("\(tripPlan.stops.count - 2) more stops").foregroundColor(.black)
+          .padding(.leading, Space.xs)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .frame(height: rowHeight)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+
   private func addStopRow(position: Int) -> some View {
     HStack(spacing: 0) {
       // A tap adds a stop, like the row beside it.
       reorderHandle(
         .newStop, from: position,
-        onTap: { insertingAt = position }
+        onTap: { insertingAt = stopIds(rows[..<position]).count }
       ) {
         Image(systemName: "plus.circle.fill")
           .font(.body)
@@ -267,7 +311,7 @@ struct StopFieldSet: View {
           .background(Circle().fill(Color.white))
       }
       Button {
-        insertingAt = position
+        insertingAt = stopIds(rows[..<position]).count
       } label: {
         HStack(spacing: Space.m) {
           Text("Add stop").foregroundColor(.black)
@@ -307,15 +351,12 @@ struct StopFieldSet: View {
     guard let reorder, let target = reorderTarget else { return }
     var newRows = rows
     newRows.move(fromOffsets: [reorder.from], toOffset: target > reorder.from ? target + 1 : target)
-    let newStopIds = newRows.compactMap { row -> TripStop.ID? in
-      guard case .stop(let id) = row else { return nil }
-      return id
-    }
+    let newStopIds = stopIds(newRows)
     withAnimation(.easeOut(duration: 0.15)) {
       self.reorder = nil
       // "Add stop" is only listed once both ends are set.
       if let slot = newRows.firstIndex(of: .newStop) {
-        newStopBefore = slot < newStopIds.count ? newStopIds[slot] : nil
+        newStopBefore = stopIds(newRows[slot...]).first
       }
       if case .stop(let id) = reorder.row {
         let from = tripPlan.stops.firstIndex { $0.id == id }!
@@ -737,6 +778,12 @@ struct TripPlanSheetContents: View {
     }
     .sheet(item: $tripPlan.stopCandidate) { place in
       StopCandidateSheet(place: place, tripPlan: tripPlan)
+    }
+    // Pulled to full height, the sheet is short of room for the trips.
+    .onChange(of: detent) { detent in
+      if detent == .large {
+        withAnimation(.easeOut(duration: 0.15)) { tripPlan.collapsesStops = true }
+      }
     }
     .onChange(of: tripPlan.isShowingSteps) { isShowingSteps in
       if isShowingSteps && detent == .large {
