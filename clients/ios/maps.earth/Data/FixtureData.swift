@@ -101,7 +101,8 @@ struct FixtureData {
   static func loadTrips(filename: String) -> [Trip] {
     let response: TripPlanResponse = loadTravelmux(filename)
     let trips = response.itineraries.map { itinerary in
-      Trip(itinerary: itinerary, from: self.places[.realfine], to: self.places[.zeitgeist])
+      Trip(
+        itinerary: itinerary, from: self.places[.realfine], vias: [], to: self.places[.zeitgeist])
     }
     return trips
   }

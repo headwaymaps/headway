@@ -136,3 +136,96 @@ struct StepCallout: View {
     }
   }
 }
+
+/// A stop the trip passes through on its way.
+class ViaAnnotation: MLNPointAnnotation {
+  init(location: LngLat) {
+    super.init()
+    self.coordinate = location.asCoordinate
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+}
+
+/// A stop along the way, as drawn on the map.
+struct ViaDot: View {
+  static let size: CGFloat = 14
+
+  var body: some View {
+    Circle()
+      .strokeBorder(Color.hw_activeRoute, lineWidth: 3)
+      .background(Circle().fill(.white))
+      .frame(width: Self.size, height: Self.size)
+  }
+}
+
+/// A via's dot.
+class ViaMarkerView: MLNAnnotationView {
+  init() {
+    super.init(reuseIdentifier: nil)
+    self.frame = CGRect(x: 0, y: 0, width: ViaDot.size, height: ViaDot.size)
+    let dot = UIHostingController(rootView: ViaDot()).view!
+    dot.backgroundColor = .clear
+    dot.frame = bounds
+    addSubview(dot)
+    isUserInteractionEnabled = false
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+}
+
+extension UIImage {
+  /// The pin MapLibre draws a place with.
+  static let mapPin = UIImage(
+    named: "default_marker", in: Bundle(for: MLNMapView.self), compatibleWith: nil)!
+}
+
+/// A place's pin, which can drop in with a flourish.
+class PinMarkerView: MLNAnnotationView {
+  private let imageView = UIImageView(image: .mapPin)
+
+  init() {
+    super.init(reuseIdentifier: nil)
+    frame = CGRect(origin: .zero, size: UIImage.mapPin.size)
+    // Its tip, rather than its middle, on the place.
+    centerOffset = CGVector(dx: 0, dy: -frame.height / 2)
+    // Grows and wiggles about its tip.
+    imageView.layer.anchorPoint = CGPoint(x: 0.5, y: 1)
+    imageView.frame = bounds
+    addSubview(imageView)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  /// Hidden away until `drop` grows it, so it isn't seen at full size first.
+  func prepareToDrop() {
+    imageView.transform = CGAffineTransform(scaleX: 0.01, y: 0.01)
+  }
+
+  /// Grows from nothing to a little too big, wiggles, and settles.
+  func drop() {
+    let pose = { (scale: CGFloat, degrees: CGFloat) in
+      CGAffineTransform(scaleX: scale, y: scale).rotated(by: degrees * .pi / 180)
+    }
+    UIView.animateKeyframes(withDuration: 0.7, delay: 0, options: [.calculationModeCubic]) {
+      UIView.addKeyframe(withRelativeStartTime: 0, relativeDuration: 0.3) {
+        self.imageView.transform = pose(1.6, 0)
+      }
+      UIView.addKeyframe(withRelativeStartTime: 0.3, relativeDuration: 0.2) {
+        self.imageView.transform = pose(1.4, -10)
+      }
+      UIView.addKeyframe(withRelativeStartTime: 0.5, relativeDuration: 0.2) {
+        self.imageView.transform = pose(1.2, 7)
+      }
+      UIView.addKeyframe(withRelativeStartTime: 0.7, relativeDuration: 0.3) {
+        self.imageView.transform = .identity
+      }
+    }
+  }
+}

@@ -60,7 +60,7 @@ final class GradeTest: XCTestCase {
       modeLeg: .nonTransit(
         NonTransitLeg(
           maneuvers: [], substantialStreetNames: [],
-          elevation: elevation([section(400, 600, 0.1)]))),
+          elevation: elevation([section(400, 600, 0.1)]), stops: [])),
       tripMode: tripMode)
   }
 

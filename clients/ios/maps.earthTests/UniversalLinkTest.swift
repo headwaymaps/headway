@@ -85,6 +85,24 @@ final class UniversalLinkTest: XCTestCase {
     XCTAssertEqual(UniversalLink(url: url)!, expected)
   }
 
+  func testDirectionsThroughStops() throws {
+    let url = URL(
+      string:
+        "https://maps.earth/directions/bicycle/openstreetmap%3Avenue%3Anode%2F2485251324/47.6,-122.1?via=47.61,-122.34;openstreetmap:venue:way/12903132"
+    )!
+    let expected = UniversalLink.directions(
+      travelMode: .bike,
+      from: .lngLat(LngLat(lng: -122.1, lat: 47.6)),
+      vias: [
+        .lngLat(LngLat(lng: -122.34, lat: 47.61)),
+        .venue(gid: "openstreetmap:venue:way/12903132"),
+      ],
+      to: .venue(gid: "openstreetmap:venue:node/2485251324")
+    )
+    XCTAssertEqual(UniversalLink(url: url)!, expected)
+    XCTAssertEqual(UniversalLink(url: expected.url)!, expected)
+  }
+
   func testDirectionsNoOrigin() throws {
     // Directions (unspecified place to Fremont Troll):
     let url = URL(

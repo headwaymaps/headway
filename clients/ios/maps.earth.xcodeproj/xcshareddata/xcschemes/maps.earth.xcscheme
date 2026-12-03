@@ -36,6 +36,9 @@
          <TestPlanReference
             reference = "container:maps.earth-screenshots.xctestplan">
          </TestPlanReference>
+         <TestPlanReference
+            reference = "container:maps.earth-ui-tests.xctestplan">
+         </TestPlanReference>
       </TestPlans>
       <Testables>
          <TestableReference

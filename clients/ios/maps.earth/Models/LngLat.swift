@@ -18,6 +18,10 @@ struct LngLat: Hashable, Equatable {
   var asCLLocation: CLLocation {
     CLLocation(latitude: self.lat, longitude: self.lng)
   }
+  /// Meters to `other`.
+  func distance(to other: LngLat) -> CLLocationDistance {
+    asCLLocation.distance(from: other.asCLLocation)
+  }
 }
 
 extension LngLat: Decodable {

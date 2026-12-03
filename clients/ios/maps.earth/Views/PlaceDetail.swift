@@ -199,6 +199,30 @@ struct PlaceDetail: View {
         }
       }.scenePadding(.bottom)
 
+      PlaceDetailsSection(place: place, isLoadingDetails: isLoadingDetails)
+    }.scenePadding(.leading)
+      .scenePadding(.trailing)
+      .alert("Save as Favorite", isPresented: $showingCustomNameAlert) {
+        TextField("Name", text: $customName)
+        Button("Save") {
+          Task {
+            await preferences.addFavoritePlace(place: place, as: .other(customName))
+          }
+        }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("Enter a custom name for this favorite place.")
+      }
+  }
+}
+
+/// How to reach a place, and where it is.
+struct PlaceDetailsSection: View {
+  var place: Place
+  var isLoadingDetails: Bool = false
+
+  var body: some View {
+    VStack(alignment: .leading) {
       Text("Details").hwText(.heading)
       VStack(alignment: .leading) {
         if isLoadingDetails {
@@ -230,19 +254,39 @@ struct PlaceDetail: View {
           }
         }
       }.padding().background(Color.white).cornerRadius(8)
-    }.scenePadding(.leading)
-      .scenePadding(.trailing)
-      .alert("Save as Favorite", isPresented: $showingCustomNameAlert) {
-        TextField("Name", text: $customName)
-        Button("Save") {
-          Task {
-            await preferences.addFavoritePlace(place: place, as: .other(customName))
+    }
+  }
+}
+
+/// A place picked on the map while planning a trip, which can be added to it as a stop.
+struct StopCandidateSheet: View {
+  var place: Place
+  @ObservedObject var tripPlan: TripPlan
+  @State private var detent: PresentationDetent = .medium
+
+  var body: some View {
+    SheetContents(
+      title: place.name, onClose: { tripPlan.stopCandidate = nil }, currentDetent: $detent
+    ) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: Space.l) {
+          Button {
+            tripPlan.stopCandidate = nil
+            tripPlan.addStop(place)
+          } label: {
+            Label("Add a stop", systemImage: "mappin.and.ellipse")
+              .font(.body.weight(.medium))
+              .foregroundStyle(.black)
+              .padding(.horizontal, Space.m)
+              .padding(.vertical, Space.s)
+              .background(Color.hw_searchFieldBackground, in: RoundedRectangle(cornerRadius: 7))
           }
+          PlaceDetailsSection(place: place)
         }
-        Button("Cancel", role: .cancel) {}
-      } message: {
-        Text("Enter a custom name for this favorite place.")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .scenePadding(.horizontal)
       }
+    }
   }
 }
 
