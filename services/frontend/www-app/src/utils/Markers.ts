@@ -10,14 +10,17 @@ import { describeGrade, gradeColor } from 'src/utils/grade';
 import './SteepClimbBadge.scss';
 import './LegCallout.scss';
 
+/// Every place pin's color, on the map and off it.
+export const PIN_COLOR = '#e0352b';
+
 const Markers = {
   active: (): Marker => {
-    const marker = new Marker({ color: '#111111' });
+    const marker = new Marker({ color: PIN_COLOR });
     marker.getElement().classList.add('cursor-pointer');
     return marker;
   },
   inactive: (): Marker => {
-    const marker = new Marker({ color: '#11111155' });
+    const marker = new Marker({ color: `${PIN_COLOR}55` });
     marker.getElement().classList.add('cursor-pointer');
     return marker;
   },
@@ -72,7 +75,7 @@ const Markers = {
     return new Marker({ element, anchor: 'bottom', offset: [0, -10] });
   },
   tripEnd: (): Marker => {
-    return new Marker({ color: '#111111' });
+    return new Marker({ color: PIN_COLOR });
   },
   maneuver: (icon: string, rotation: number = 0): Marker => {
     const element = document.createElement('div');

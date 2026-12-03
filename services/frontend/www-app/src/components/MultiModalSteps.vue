@@ -41,7 +41,7 @@
         >
           <svg display="block" height="41px" width="27px" viewBox="0 0 27 41">
             <g fill-rule="nonzero">
-              <g fill="#111111">
+              <g :fill="PIN_COLOR">
                 <path
                   d="M27,13.5 C27,19.074644 20.250001,27.000002 14.75,34.500002 C14.016665,35.500004 12.983335,35.500004 12.25,34.500002 C6.7499993,27.000002 0,19.222562 0,13.5 C0,6.0441559 6.0441559,0 13.5,0 C20.955844,0 27,6.0441559 27,13.5 Z"
                 ></path>
@@ -89,7 +89,11 @@
 import { defineComponent, PropType } from 'vue';
 import { formatDistance, formatDuration, formatTime } from 'src/utils/format';
 import { LngLat } from 'maplibre-gl';
-import { focusTripStep, hideTripStepCallout } from 'src/utils/Markers';
+import {
+  focusTripStep,
+  hideTripStepCallout,
+  PIN_COLOR,
+} from 'src/utils/Markers';
 import { i18n } from 'src/i18n/lang';
 import Trip, { StepCallout, TransitAlertGroup, TripLeg } from 'src/models/Trip';
 import Place from 'src/models/Place';
@@ -115,6 +119,9 @@ export default defineComponent({
       type: Object as PropType<Place>,
       required: true,
     },
+  },
+  setup() {
+    return { PIN_COLOR };
   },
   data(): { steps: Step[] } {
     return {
@@ -329,7 +336,8 @@ function buildSteps(trip: Trip, from: Place, to: Place): Step[] {
 
 .timeline-node.timeline-destination {
   border: none;
-  left: calc(50% - 15px);
+  // Its point on the line.
+  left: calc(50% - 16.5px);
 }
 
 .timeline-time-mode.timeline-destination,
