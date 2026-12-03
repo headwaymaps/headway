@@ -730,12 +730,9 @@ struct TripPlanSheetContents: View {
     SheetContents(
       title: "Directions", onClose: { tripPlan.clear() }, currentDetent: $detent
     ) {
-      GeometryReader { geometry in
-        ScrollView {
-          TripPlanView(tripPlan: tripPlan, didCompleteTrip: didCompleteTrip)
-            .padding(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-            .frame(minHeight: geometry.size.height)
-        }
+      ScrollView {
+        TripPlanView(tripPlan: tripPlan, didCompleteTrip: didCompleteTrip)
+          .padding(.horizontal, 16)
       }
     }
     .sheet(item: $tripPlan.stopCandidate) { place in
