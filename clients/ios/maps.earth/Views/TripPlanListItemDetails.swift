@@ -277,6 +277,8 @@ struct RoutePill: View {
   /// Like the vehicle markers on the map - a white disc, ringed by the pill's color - but flat.
   private func vehicleDisc(_ emoji: String) -> some View {
     Text(emoji).font(.system(size: 11))
+      // The bike sits low in its glyph.
+      .offset(y: emoji == TravelMode.bike.emoji ? -1 : 0)
       .frame(width: 18, height: 18)
       .background(.white, in: Circle())
       .padding(.leading, 1).padding(.trailing, 3)
