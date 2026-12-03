@@ -210,9 +210,10 @@ extension MapViewWrapper: UIViewRepresentable {
     mlnMapView.gestureRecognizers?.forEach(tapGesture.require(toFail:))
     mlnMapView.addGestureRecognizer(tapGesture)
 
+    // Not waiting for the map's gestures to fail: a pan only fails once the finger lifts. A finger
+    // that moves fails the press instead, and one that recognizes keeps the others from it.
     let longPressGesture = UILongPressGestureRecognizer(
       target: context.coordinator, action: #selector(context.coordinator.mapView(didLongPress:)))
-    mlnMapView.gestureRecognizers?.forEach(longPressGesture.require(toFail:))
     mlnMapView.addGestureRecognizer(longPressGesture)
 
     Env.current.getMapFocus = { LngLat(coord: mlnMapView.centerCoordinate) }
