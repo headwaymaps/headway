@@ -65,6 +65,12 @@ export default {
   punctuation_route_preference_seperator: ' · ',
   route_preference_quieter: 'Comfier',
   route_preference_faster: 'Faster',
+  trip_search_reorder_stop: 'Drag to reorder',
+  add_stop: 'Add stop',
+  $count_more_stops: '{count} more stops',
+  add_place_as_stop: 'Add a stop',
+  route_edit_drag_route: 'Drag to change route',
+  route_edit_remove_via: 'Remove stop',
   steep_section_$length_$street_$steepest:
     '{length} on {street}, steepest {steepest}',
   steep_section_$length_$steepest: '{length}, steepest {steepest}',

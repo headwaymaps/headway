@@ -5,6 +5,7 @@
         v-model:scrub-fraction="scrubFraction"
         :profile="elevation.profile"
         :steep-sections="elevation.steepSections"
+        :stops="trip.legs[0]!.stopMeters"
         :width="300"
         :height="100"
         @select-steep-section="selectSteepClimb"

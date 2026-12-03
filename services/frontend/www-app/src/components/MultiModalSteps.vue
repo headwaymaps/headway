@@ -4,6 +4,7 @@
       v-for="step in steps"
       :key="JSON.stringify(step)"
       :style="step.isDestination ? 'padding-bottom: 20px;' : ''"
+      :data-stop-idx="step.stopIdx"
       clickable
       @click="clickedStep(step)"
     >
@@ -129,13 +130,18 @@ export default defineComponent({
       type: Object as PropType<Place>,
       required: true,
     },
+    /// The stops on the way, which name the places the trip stops at.
+    vias: {
+      type: Array as PropType<Place[]>,
+      required: true,
+    },
   },
   setup() {
     return { PIN_COLOR };
   },
   data(): { steps: Step[] } {
     return {
-      steps: buildSteps(this.trip, this.from, this.to),
+      steps: buildSteps(this.trip, this.from, this.to, this.vias),
     };
   },
   unmounted() {
@@ -168,6 +174,8 @@ type Step = {
   badge?: LegBadge;
   alertGroups: TransitAlertGroup[];
   isDestination: boolean;
+  /// Which of the trip's stops, from the start, the step is at, if any.
+  stopIdx?: number;
   position: LngLat;
   realTime: boolean;
   waitTimeSeconds: number;
@@ -229,7 +237,7 @@ function movementDescription(
   };
 }
 
-function buildSteps(trip: Trip, from: Place, to: Place): Step[] {
+function buildSteps(trip: Trip, from: Place, to: Place, vias: Place[]): Step[] {
   const firstLeg = trip.legs[0];
   if (!firstLeg) {
     console.error('Trip has no legs');
@@ -250,6 +258,7 @@ function buildSteps(trip: Trip, from: Place, to: Place): Step[] {
     timeline: '',
     timelineClasses: ['timeline-node', 'timeline-origin'],
     lineBelow: legLine(firstLeg),
+    stopIdx: 0,
     description: placeDisplayName(from),
     callout: firstLeg.stepCallout,
     isMovement: false,
@@ -286,14 +295,26 @@ function buildSteps(trip: Trip, from: Place, to: Place): Step[] {
     });
 
     if (currentLeg) {
+      const atStop = trip.stopLegIndices.includes(
+        trip.legs.indexOf(currentLeg),
+      );
+      const description = atStop
+        ? currentLeg.stopName(vias)
+        : currentLeg.sourceName;
       steps.push({
         leftColumn: formatTime(currentLeg.startTime),
         timeline: '',
-        timelineClasses: ['timeline-node', 'timeline-transit-stop'],
+        timelineClasses: atStop
+          ? ['timeline-node', 'timeline-stop']
+          : ['timeline-node', 'timeline-transit-stop'],
         lineAbove: legLine(prevLeg),
         lineBelow: legLine(currentLeg),
-        description: currentLeg.sourceName,
-        callout: currentLeg.stepCallout,
+        description,
+        // A stop names itself, rather than what sets off from it.
+        callout: atStop ? [description] : currentLeg.stepCallout,
+        stopIdx: atStop
+          ? trip.stopLegIndices.indexOf(trip.legs.indexOf(currentLeg)) + 1
+          : undefined,
         position: currentLeg.sourceLngLat,
         isMovement: false,
         alertGroups: [],
@@ -307,6 +328,7 @@ function buildSteps(trip: Trip, from: Place, to: Place): Step[] {
         timeline: '',
         timelineClasses: ['timeline-node', 'timeline-destination'],
         lineAbove: legLine(prevLeg),
+        stopIdx: vias.length + 1,
         description: placeDisplayName(to),
         callout: [i18n.global.t('leg_step_arrive')],
         position: prevLeg.destinationLngLat,
@@ -394,7 +416,12 @@ function buildSteps(trip: Trip, from: Place, to: Place): Step[] {
   border-color: black;
 }
 
-// A little smaller than the trip's ends, centered where they'd be.
+// Drawn like the stops' markers on the map.
+.timeline-node.timeline-stop {
+  border-color: $hw-active-route;
+}
+
+// A little smaller than the stops the rider named, centered where they'd be.
 .timeline-node.timeline-transit-stop {
   width: 12px;
   height: 12px;

@@ -1,14 +1,13 @@
 <template>
   <div class="top-card">
     <trip-search
-      :from-place="fromPlace"
-      :to-place="toPlace"
+      :stops="stops"
+      :loading="isLoadingStops"
+      :mode-query="modeQuery"
       :current-mode="mode"
       directions-path="/compare-directions"
       :initial-search="transitQuery.params"
-      :did-select-from-place="searchBoxDidSelectFromPlace"
-      :did-select-to-place="searchBoxDidSelectToPlace"
-      :did-swap-places="clickedSwap"
+      :did-change-stops="didChangeStops"
       :search-did-change="searchDidChange"
     />
   </div>
@@ -59,12 +58,13 @@
 <script lang="ts">
 import { getBaseMap, map as rawMap } from 'src/components/BaseMap.vue';
 import { Component, defineComponent, markRaw, Ref, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, type LocationQueryRaw } from 'vue-router';
 import { LngLat } from 'maplibre-gl';
 import Place, { PlaceId, PlaceStorage } from 'src/models/Place';
 import { TravelMode } from 'src/utils/models';
 import TripListItem from 'src/components/TripListItem.vue';
 import Trip from 'src/models/Trip';
+import TripStop from 'src/models/TripStop';
 import TripSearch from 'src/components/TripSearch.vue';
 import RouteComparisonCard from 'src/components/RouteComparisonCard.vue';
 import TripCorpus from 'src/components/TripCorpus.vue';
@@ -107,12 +107,14 @@ export default defineComponent({
     },
   },
   setup: function () {
-    const toPlace: Ref<Place | undefined> = ref(undefined);
-    const fromPlace: Ref<Place | undefined> = ref(undefined);
     const transitQuery: Ref<TransitQuery> = ref(
       TransitQuery.parseFromQuery(useRoute().query),
     );
-    return { toPlace, fromPlace, transitQuery };
+    // A row for each stop in the URL from the start, so the list keeps its shape as their
+    // places load.
+    const stopCount = 2 + transitQuery.value.vias.length;
+    const stops = ref(Array.from({ length: stopCount }, () => new TripStop()));
+    return { stops, transitQuery };
   },
   data(): {
     config?: CompareConfig;
@@ -121,6 +123,7 @@ export default defineComponent({
     selectedIdx: number;
     error?: TripFetchError | Error;
     isLoading: boolean;
+    isLoadingStops: boolean;
     /// Keeps stepping through routes on their differences rather than the whole trips.
     fittingDifferences: boolean;
     /// Counts route requests, so a slow one doesn't replace the routes of a later one.
@@ -133,11 +136,26 @@ export default defineComponent({
       selectedIdx: 0,
       error: undefined,
       isLoading: false,
+      isLoadingStops: false,
       fittingDifferences: true,
       latestRequest: 0,
     };
   },
   computed: {
+    fromPlace(): Place | undefined {
+      return this.stops[0]!.place;
+    },
+    toPlace(): Place | undefined {
+      return this.stops[this.stops.length - 1]!.place;
+    },
+    /// The stops between the ends, which always have a place.
+    vias(): Place[] {
+      return this.stops.slice(1, -1).map((stop) => stop.place!);
+    },
+    modeQuery(): LocationQueryRaw {
+      const { via } = this.transitQuery.searchQuery();
+      return via ? { via } : {};
+    },
     /// Reactive unwrapping loses the class's private members, so the template can't pass it as is.
     routeTrips(): Trip[] {
       return this.routes.map((route) => route.trip as Trip);
@@ -153,11 +171,16 @@ export default defineComponent({
     const config = fetch('/compare.json')
       .then((r) => r.json())
       .then((config: CompareConfig) => (this.config = config));
-    [this.fromPlace, this.toPlace] = await Promise.all(
-      [this.from, this.to].map((id) =>
-        id == '_' ? undefined : PlaceStorage.fetchFromSerializedId(id),
-      ),
-    );
+    this.isLoadingStops = true;
+    const fetchPlace = async (id: string) =>
+      id == '_' ? undefined : PlaceStorage.fetchFromSerializedId(id);
+    const [from, to, vias] = await Promise.all([
+      fetchPlace(this.from),
+      fetchPlace(this.to),
+      this.transitQuery.viaPlaces(),
+    ]).finally(() => (this.isLoadingStops = false));
+    const places = [from, ...vias, to];
+    this.stops = this.stops.map((stop, i) => stop.withPlace(places[i]));
     await config;
     await this.rewriteUrl();
   },
@@ -182,26 +205,33 @@ export default defineComponent({
             : [TravelmuxMode.Transit];
       }
     },
-    searchBoxDidSelectFromPlace(place?: Place) {
-      this.fromPlace = place;
+    didChangeStops(stops: TripStop[]) {
+      this.setStops(stops);
       this.rewriteUrl();
     },
-    searchBoxDidSelectToPlace(place?: Place) {
-      this.toPlace = place;
-      this.rewriteUrl();
+    /// Only the ends can be blank; a blank stop between them is dropped.
+    setStops(stops: TripStop[]) {
+      this.stops = stops.filter(
+        (stop, i) => i === 0 || i === stops.length - 1 || stop.place,
+      );
+      this.transitQuery = this.transitQuery.withVias(
+        this.vias.map((via) => via.id),
+      );
     },
-    clickedSwap(newFromValue?: Place, newToValue?: Place) {
-      this.fromPlace = newFromValue;
-      this.toPlace = newToValue;
-      this.rewriteUrl();
+    /// Replaces the trip with one between `from` and `to`.
+    setEnds(from: Place, to: Place) {
+      this.setStops([
+        this.stops[0]!.withPlace(from),
+        this.stops[this.stops.length - 1]!.withPlace(to),
+      ]);
     },
     searchDidChange(newValue: TransitQueryParams) {
-      this.transitQuery = new TransitQuery(newValue);
+      this.transitQuery = this.transitQuery.withParams(newValue);
       this.rewriteUrl();
     },
     /// Routes between the bare points right away, then names them once the geocoder answers.
     async selectCorpusTrip(from: LngLat, to: LngLat) {
-      [this.fromPlace, this.toPlace] = [from, to].map(Place.bareLocation);
+      this.setEnds(Place.bareLocation(from), Place.bareLocation(to));
       const named = Promise.all(
         [from, to].map((p) => PlaceStorage.fetchFromId(PlaceId.location(p))),
       );
@@ -213,7 +243,7 @@ export default defineComponent({
         unchanged(this.fromPlace, namedFrom) &&
         unchanged(this.toPlace, namedTo)
       ) {
-        [this.fromPlace, this.toPlace] = [namedFrom, namedTo];
+        this.setEnds(namedFrom!, namedTo!);
       }
     },
     async rewriteUrl() {
@@ -251,6 +281,12 @@ export default defineComponent({
           Markers.tripEnd().setLngLat(this.toPlace.point),
         );
       }
+      this.vias.forEach((via, i) =>
+        map.pushMarker(
+          `via_marker_${i}`,
+          Markers.via(false).setLngLat(via.point),
+        ),
+      );
 
       if (this.fromPlace && this.toPlace) {
         const [from, to] = [this.fromPlace, this.toPlace];
@@ -259,6 +295,7 @@ export default defineComponent({
         const routers = this.config.routers;
         const result = await TravelmuxClient.fetchComparedPlans(
           from.point,
+          this.vias.map((via) => via.point),
           to.point,
           this.travelmuxModes(),
           5,

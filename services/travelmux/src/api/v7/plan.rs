@@ -70,6 +70,7 @@ impl<'a> From<(&'a PlanQuery, Option<chrono_tz::Tz>)> for gtfs_graphql::PlanPara
         Self {
             from: query.from_place,
             to: query.to_place,
+            via: &[],
             modes: query.mode.as_slice(),
             num_itineraries: query.num_itineraries,
             date_time: query.date_time,
@@ -842,6 +843,7 @@ async fn valhalla_plan(
         .valhalla_router(query.from_place, query.to_place)?
         .plan_url(
             query.from_place,
+            &[],
             query.to_place,
             mode.into(),
             query.num_itineraries,
@@ -1085,6 +1087,7 @@ mod tests {
             let url = router
                 .plan_url(
                     query.from_place,
+                    &[],
                     query.to_place,
                     valhalla_api::ModeCosting::Pedestrian.into(),
                     query.num_itineraries,

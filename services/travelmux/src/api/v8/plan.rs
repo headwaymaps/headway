@@ -21,7 +21,7 @@ use crate::util::format::format_meters;
 use crate::util::haversine_segmenter::HaversineSegmenter;
 use crate::util::rgb_color::RgbColor;
 use crate::util::serde_util::{
-    deserialize_comma_separated, deserialize_point_from_lon_lat,
+    deserialize_comma_separated, deserialize_point_from_lon_lat, deserialize_points_from_lon_lats,
     serialize_line_string_as_polyline6, serialize_optional_line_string_as_polyline6,
     serialize_point_as_lon_lat_pair, serialize_rect_to_lng_lat,
 };
@@ -43,6 +43,10 @@ pub struct PlanQuery {
 
     #[serde(deserialize_with = "deserialize_point_from_lon_lat")]
     from_place: Point,
+
+    /// Places the trip must pass through on its way, in order, as `lon,lat;lon,lat`.
+    #[serde(default, deserialize_with = "deserialize_points_from_lon_lats")]
+    via_places: Vec<Point>,
 
     num_itineraries: u32,
 
@@ -86,6 +90,7 @@ impl<'a> From<(&'a PlanQuery, Option<chrono_tz::Tz>)> for gtfs_graphql::PlanPara
         Self {
             from: query.from_place,
             to: query.to_place,
+            via: &query.via_places,
             modes: query.mode.as_slice(),
             num_itineraries: query.num_itineraries,
             date_time: query.date_time,
@@ -174,24 +179,15 @@ impl Itinerary {
         );
 
         let itinerary_start_time = Utc::now().fixed_offset();
-        let mut leg_start_time = itinerary_start_time;
-        let legs = valhalla
-            .legs
-            .iter()
-            .zip(valhalla.locations.windows(2))
-            .map(|(v_leg, locations)| {
-                let leg = Leg::from_valhalla(
-                    v_leg,
-                    mode,
-                    leg_start_time,
-                    locations[0],
-                    locations[1],
-                    valhalla.units,
-                );
-                leg_start_time = leg.end_time;
-                leg
-            })
-            .collect::<Vec<_>>();
+        // Valhalla breaks the trip at each stop on the way; it's one ride, like OTP's.
+        let legs = vec![Leg::from_valhalla(
+            &valhalla.legs,
+            mode,
+            itinerary_start_time,
+            *valhalla.locations.first().expect("a start"),
+            *valhalla.locations.last().expect("an end"),
+            valhalla.units,
+        )];
 
         Self {
             mode,
@@ -603,10 +599,35 @@ pub struct NonTransitLeg {
     /// Only for walking and cycling.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) elevation: Option<LegElevation>,
+
+    /// Where the traveler stops on the way, in order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) stops: Vec<LegStop>,
+}
+
+/// A stop on the way, measured from the start of its leg.
+#[derive(Debug, Serialize, Clone, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LegStop {
+    distance_meters: f64,
+    duration_seconds: f64,
 }
 
 impl NonTransitLeg {
     fn new(maneuvers: Vec<Maneuver>, elevation: Option<LegElevation>) -> Self {
+        let mut stops = vec![];
+        let (mut distance_meters, mut duration_seconds) = (0.0, 0.0);
+        for (i, maneuver) in maneuvers.iter().enumerate() {
+            if maneuver.r#type.is_arrival() && i + 1 < maneuvers.len() {
+                stops.push(LegStop {
+                    distance_meters,
+                    duration_seconds,
+                });
+            }
+            distance_meters += maneuver.distance_meters;
+            duration_seconds += maneuver.duration_seconds;
+        }
+
         let mut street_distances = HashMap::new();
         for maneuver in &maneuvers {
             if let Some(street_names) = &maneuver.street_names {
@@ -643,6 +664,7 @@ impl NonTransitLeg {
             maneuvers,
             substantial_street_names,
             elevation,
+            stops,
         }
     }
 }
@@ -805,6 +827,26 @@ pub struct Maneuver {
 }
 
 impl Maneuver {
+    /// Arriving at `at`, after `before`.
+    fn arrival(instruction: &str, at: Point, before: &[Maneuver]) -> Self {
+        let bearing = before
+            .last()
+            .and_then(|maneuver| bearing_at_end(&maneuver.geometry))
+            .unwrap_or(0);
+        Self {
+            instruction: Some(instruction.to_string()),
+            distance_meters: 0.0,
+            street_names: None,
+            duration_seconds: 0.0,
+            r#type: ManeuverType::Destination,
+            verbal_post_transition_instruction: None,
+            start_point: at,
+            geometry: LineString::new(vec![at.into()]),
+            bearing_before: bearing,
+            bearing_after: bearing,
+        }
+    }
+
     fn from_valhalla(
         valhalla: valhalla_api::Maneuver,
         leg_geometry: &LineString,
@@ -1012,6 +1054,13 @@ impl Leg {
             // +1 for the arrival maneuver we may synthesize below
             let mut maneuvers: Vec<Maneuver> = Vec::with_capacity(steps.len() + 1);
             for otp_step in steps.iter().flatten() {
+                // A trip planned stop to stop departs again from each stop on the way.
+                let departs =
+                    otp_step.relative_direction == Some(gtfs_graphql::RelativeDirection::Depart);
+                if departs && !maneuvers.is_empty() {
+                    let at = Point::new(otp_step.lon.unwrap_or(0.0), otp_step.lat.unwrap_or(0.0));
+                    maneuvers.push(Maneuver::arrival("Arrive at your stop.", at, &maneuvers));
+                }
                 let step_geometry = segmenter
                     .next_segment(otp_step.distance.unwrap_or(0.0))
                     .unwrap_or_else(|| {
@@ -1033,23 +1082,11 @@ impl Leg {
 
             // OTP doesn't include an arrival step like valhalla, so we synthesize one
             if is_destination_leg {
-                let bearing_after = bearing_at_end(&geometry).unwrap_or(0);
-                let bearing_before = maneuvers
-                    .last()
-                    .and_then(|maneuver| bearing_at_end(&maneuver.geometry))
-                    .unwrap_or(bearing_after);
-                maneuvers.push(Maneuver {
-                    instruction: Some("Arrive at your destination.".to_string()),
-                    distance_meters: 0.0,
-                    street_names: None,
-                    duration_seconds: 0.0,
-                    r#type: ManeuverType::Destination,
-                    verbal_post_transition_instruction: None,
-                    start_point: to_place.location,
-                    geometry: LineString::new(vec![to_place.location.into()]),
-                    bearing_before,
-                    bearing_after,
-                });
+                maneuvers.push(Maneuver::arrival(
+                    "Arrive at your destination.",
+                    to_place.location,
+                    &maneuvers,
+                ));
             }
 
             let elevation = ElevationProfile::from_otp_steps(steps.iter().flatten())
@@ -1074,66 +1111,87 @@ impl Leg {
         })
     }
 
+    /// The elevation along each of `valhalla` in turn, or none if any leg lacks it.
     fn valhalla_elevation(
-        valhalla: &valhalla_api::Leg,
+        valhalla: &[valhalla_api::Leg],
         units: DistanceUnit,
     ) -> Option<ElevationProfile> {
         let to_meters = match units {
             DistanceUnit::Miles => METERS_PER_FOOT,
             DistanceUnit::Meters | DistanceUnit::Kilometers => 1.0,
         };
-        let points = valhalla
-            .elevation
-            .as_ref()?
-            .iter()
-            .enumerate()
-            .map(|(i, elevation)| {
-                (
-                    i as f64 * valhalla_api::ELEVATION_INTERVAL_METERS,
-                    elevation * to_meters,
-                )
-            });
+        let mut points = vec![];
+        let mut leg_start_meters = 0.0;
+        for leg in valhalla {
+            points.extend(
+                leg.elevation
+                    .as_ref()?
+                    .iter()
+                    .enumerate()
+                    .map(|(i, elevation)| {
+                        (
+                            leg_start_meters + i as f64 * valhalla_api::ELEVATION_INTERVAL_METERS,
+                            elevation * to_meters,
+                        )
+                    }),
+            );
+            leg_start_meters += convert_to_meters(leg.summary.length, units);
+        }
         ElevationProfile::from_points(points)
     }
 
+    /// One leg along each of `valhalla` in turn, which Valhalla breaks at each stop on the way.
     fn from_valhalla(
-        valhalla: &valhalla_api::Leg,
+        valhalla: &[valhalla_api::Leg],
         travel_mode: TravelMode,
         start_time: DateTime<FixedOffset>,
         from_place: LonLat,
         to_place: LonLat,
         units: DistanceUnit,
     ) -> Self {
-        let geometry = decode_polyline(&valhalla.shape, Self::VALHALLA_GEOMETRY_PRECISION)
-            .expect("valid polyline from valhalla");
-
-        let mut maneuvers: Vec<Maneuver> = Vec::with_capacity(valhalla.maneuvers.len());
-        for valhalla_maneuver in valhalla.maneuvers.iter().cloned() {
-            let prev_maneuver_geometry = maneuvers
-                .last()
-                .map(|prev_maneuver| &prev_maneuver.geometry);
-            let maneuver = Maneuver::from_valhalla(
-                valhalla_maneuver,
-                &geometry,
-                prev_maneuver_geometry,
-                units,
-            );
-            maneuvers.push(maneuver);
+        let mut coords: Vec<geo::Coord> = vec![];
+        let mut maneuvers: Vec<Maneuver> = vec![];
+        for (leg_idx, leg) in valhalla.iter().enumerate() {
+            let geometry = decode_polyline(&leg.shape, Self::VALHALLA_GEOMETRY_PRECISION)
+                .expect("valid polyline from valhalla");
+            let is_stop_on_the_way = leg_idx + 1 < valhalla.len();
+            for mut valhalla_maneuver in leg.maneuvers.iter().cloned() {
+                if is_stop_on_the_way && valhalla_maneuver.r#type.is_arrival() {
+                    valhalla_maneuver.instruction =
+                        valhalla_maneuver.instruction.replace("destination", "stop");
+                }
+                let prev_maneuver_geometry = maneuvers
+                    .last()
+                    .map(|prev_maneuver| &prev_maneuver.geometry);
+                let maneuver = Maneuver::from_valhalla(
+                    valhalla_maneuver,
+                    &geometry,
+                    prev_maneuver_geometry,
+                    units,
+                );
+                maneuvers.push(maneuver);
+            }
+            // Each leg starts where the one before it ends.
+            let skip = usize::from(!coords.is_empty());
+            coords.extend(geometry.0.into_iter().skip(skip));
         }
+        let geometry = LineString::from(coords);
 
         let elevation = Self::valhalla_elevation(valhalla, units)
             .map(|profile| LegElevation::new(profile, &geometry, &maneuvers));
         let leg = NonTransitLeg::new(maneuvers, elevation);
+        let duration_seconds = valhalla.iter().map(|leg| leg.summary.time).sum();
+        let length: f64 = valhalla.iter().map(|leg| leg.summary.length).sum();
         Self {
             start_time,
-            end_time: start_time + seconds(valhalla.summary.time),
+            end_time: start_time + seconds(duration_seconds),
             from_place: from_place.into(),
             to_place: to_place.into(),
             geometry,
             mode: travel_mode,
             mode_leg: ModeLeg::NonTransit(Box::new(leg)),
-            distance_meters: convert_to_meters(valhalla.summary.length, units),
-            duration_seconds: valhalla.summary.time,
+            distance_meters: convert_to_meters(length, units),
+            duration_seconds,
         }
     }
 }
@@ -1351,6 +1409,7 @@ async fn valhalla_route(
     // units matter to the request. We convert its distances to meters on the way out.
     let router_url = valhalla.plan_url(
         query.from_place,
+        &query.via_places,
         query.to_place,
         costing,
         alternates,
@@ -1706,11 +1765,77 @@ mod tests {
         let mut leg = response.trip.legs[0].clone();
         leg.elevation = Some(vec![328.084; 11]);
 
-        let profile = Leg::valhalla_elevation(&leg, DistanceUnit::Miles).unwrap();
+        let profile = Leg::valhalla_elevation(&[leg], DistanceUnit::Miles).unwrap();
         let points: Vec<_> = profile.smoothed_points().collect();
         assert_eq!(points.len(), 11);
         assert_relative_eq!(points[10].0, 100.0);
         assert_relative_eq!(points[10].1, 100.0, epsilon = 0.001);
+    }
+
+    #[test]
+    fn a_valhalla_trip_through_a_stop_is_one_leg() {
+        let valhalla_api::ValhallaRouteResponseResult::Ok(mut response) =
+            valhalla_response("pedestrian")
+        else {
+            panic!("expected a route");
+        };
+        let mut leg = response.trip.legs[0].clone();
+        leg.elevation = Some(vec![10.0; 3]);
+        let stop = response.trip.locations[0];
+        response.trip.locations.insert(1, stop);
+        response.trip.legs = vec![leg.clone(), leg.clone()];
+        response.alternates = None;
+
+        let plan = PlanResponseOk::from_valhalla(
+            "valhalla",
+            TravelMode::Walk,
+            valhalla_api::ValhallaRouteResponseResult::Ok(response),
+        )
+        .unwrap();
+        let legs = &plan.itineraries[0].legs;
+        assert_eq!(legs.len(), 1);
+        let one_leg = Leg::from_valhalla(
+            std::slice::from_ref(&leg),
+            TravelMode::Walk,
+            legs[0].start_time,
+            stop,
+            stop,
+            DistanceUnit::Miles,
+        );
+        assert_relative_eq!(legs[0].distance_meters, 2.0 * one_leg.distance_meters);
+        assert_relative_eq!(legs[0].duration_seconds, 2.0 * one_leg.duration_seconds);
+        // The stop is where one ends and the next begins, so it's drawn once.
+        assert_eq!(legs[0].geometry.0.len(), 2 * one_leg.geometry.0.len() - 1);
+        let (ModeLeg::NonTransit(joined), ModeLeg::NonTransit(one)) =
+            (&legs[0].mode_leg, &one_leg.mode_leg)
+        else {
+            panic!("expected non-transit legs");
+        };
+        assert_eq!(joined.maneuvers.len(), 2 * one.maneuvers.len());
+        // Summed from the maneuvers, whose lengths Valhalla rounds.
+        assert_eq!(joined.stops.len(), 1);
+        assert_relative_eq!(
+            joined.stops[0].distance_meters,
+            one_leg.distance_meters,
+            max_relative = 0.01
+        );
+        assert_relative_eq!(
+            joined.stops[0].duration_seconds,
+            one_leg.duration_seconds,
+            max_relative = 0.01
+        );
+        let arrivals: Vec<_> = joined
+            .maneuvers
+            .iter()
+            .filter(|maneuver| maneuver.r#type.is_arrival())
+            .filter_map(|maneuver| maneuver.instruction.as_deref())
+            .collect();
+        assert!(arrivals[0].contains("stop"), "{arrivals:?}");
+        assert!(arrivals[1].contains("destination"), "{arrivals:?}");
+        // The second leg's elevation carries on from where the first leg ends.
+        let profile = Leg::valhalla_elevation(&[leg.clone(), leg], DistanceUnit::Miles).unwrap();
+        let last = profile.smoothed_points().last().unwrap();
+        assert!(last.0 > one_leg.distance_meters, "{last:?}");
     }
 
     #[test]
@@ -1885,6 +2010,7 @@ mod tests {
             let url = router
                 .plan_url(
                     query.from_place,
+                    &query.via_places,
                     query.to_place,
                     valhalla_api::Costing::Pedestrian,
                     query.num_itineraries,

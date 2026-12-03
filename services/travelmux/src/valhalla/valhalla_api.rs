@@ -105,12 +105,12 @@ impl BicycleCostingOptions {
     };
 }
 
-/// A place to route from or to.
+/// A place the trip stops: its start, its end, or a stop on the way.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RouteLocation {
     #[serde(flatten)]
     pub lon_lat: LonLat,
-    /// Absent to start or end on the road nearest the place.
+    /// Absent to snap to the road nearest the place.
     #[serde(flatten, skip_serializing_if = "Option::is_none")]
     pub snap: Option<SnapToAnyRoad>,
 }
@@ -288,6 +288,15 @@ pub enum ManeuverType {
     EscalatorEnter = 41,
     BuildingEnter = 42,
     BuildingExit = 43,
+}
+
+impl ManeuverType {
+    pub fn is_arrival(self) -> bool {
+        matches!(
+            self,
+            Self::Destination | Self::DestinationRight | Self::DestinationLeft
+        )
+    }
 }
 
 impl From<Point> for LonLat {

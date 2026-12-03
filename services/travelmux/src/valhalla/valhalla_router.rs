@@ -80,6 +80,7 @@ impl ValhallaRouter {
     pub fn plan_url(
         &self,
         source: Point,
+        via: &[Point],
         destination: Point,
         costing: Costing,
         num_itineraries: u32,
@@ -87,8 +88,8 @@ impl ValhallaRouter {
     ) -> Result<Url> {
         let mut url = self.endpoint.clone();
 
-        // A rider's start or end is often closest to a sidewalk, which is mapped as its own way
-        // beside the street. Snapping to it routes them along the sidewalk to the nearest
+        // A rider's start, end, or stop is often closest to a sidewalk, which is mapped as its own
+        // way beside the street. Snapping to it routes them along the sidewalk to the nearest
         // crossing and back, which incurs a large penalty, where a real rider would just set off
         // from (or stop at) the curb. Ranking candidates would still favor the sidewalk for being
         // nearest, so let Valhalla pick any road nearby by cost.
@@ -103,13 +104,17 @@ impl ValhallaRouter {
             ),
             Costing::Auto | Costing::Pedestrian => (None, None),
         };
-        let location = |point: Point| RouteLocation {
-            lon_lat: point.into(),
-            snap: snap.clone(),
-        };
+        let locations = std::iter::once(source)
+            .chain(via.iter().copied())
+            .chain(std::iter::once(destination))
+            .map(|point| RouteLocation {
+                lon_lat: point.into(),
+                snap: snap.clone(),
+            })
+            .collect();
 
         let query = ValhallaRouteQuery {
-            locations: vec![location(source), location(destination)],
+            locations,
             elevation_interval: mode.elevation_interval(),
             costing: mode,
             alternates: num_itineraries,
@@ -138,6 +143,10 @@ mod tests {
     }
 
     fn requested_costing(costing: Costing) -> Value {
+        requested_trip(&[], costing)
+    }
+
+    fn requested_trip(via: &[Point], costing: Costing) -> Value {
         let router = ValhallaRouter::new(
             "valhalla".to_string(),
             "http://valhalla:8002".parse().unwrap(),
@@ -146,6 +155,7 @@ mod tests {
         let url = router
             .plan_url(
                 Point::new(-122.3, 47.6),
+                via,
                 Point::new(-122.4, 47.7),
                 costing,
                 1,
@@ -190,6 +200,22 @@ mod tests {
         assert_eq!(
             requested_locations(ModeCosting::Pedestrian),
             json!([{ "lon": -122.3, "lat": 47.6 }, { "lon": -122.4, "lat": 47.7 }])
+        );
+    }
+
+    #[test]
+    fn trips_stop_at_their_vias() {
+        let trip = requested_trip(
+            &[Point::new(-122.35, 47.65)],
+            Costing::Bicycle(BicycleCostingOptions::FASTER),
+        );
+        assert_eq!(
+            trip["locations"],
+            json!([
+                { "lon": -122.3, "lat": 47.6, "radius": 15, "rank_candidates": false },
+                { "lon": -122.35, "lat": 47.65, "radius": 15, "rank_candidates": false },
+                { "lon": -122.4, "lat": 47.7, "radius": 15, "rank_candidates": false },
+            ])
         );
     }
 }

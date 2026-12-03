@@ -210,6 +210,14 @@ export interface NonTransitLeg {
   substantialStreetNames?: string[];
   /// Absent where travelmux has no elevation data.
   elevation?: LegElevation;
+  /// Where the traveler stops on the way, in order.
+  stops?: LegStop[];
+}
+
+/// A stop on the way, measured from the start of its leg.
+export interface LegStop {
+  distanceMeters: number;
+  durationSeconds: number;
 }
 
 export interface LegElevation {
@@ -269,6 +277,8 @@ export type TripEnd = 'from' | 'to';
 export type TravelmuxPlanRequest = {
   fromPlace: string;
   toPlace: string;
+  /// `lon,lat;lon,lat` - places the trip must pass through, in order.
+  viaPlaces: string;
   // It'd be nice to typecheck this as numeric, but it would require some
   // additional type juggling elsewhere
   //numItineraries?: number,
@@ -371,6 +381,7 @@ export class TravelmuxClient {
   public static async fetchPlans(
     from: LngLat,
     to: LngLat,
+    vias: LngLat[],
     modes: TravelmuxMode[],
     numItineraries: number,
     preferredDistanceUnits: DistanceUnits,
@@ -381,6 +392,7 @@ export class TravelmuxClient {
     const params = this.planParams(
       from,
       to,
+      vias,
       modes,
       numItineraries,
       preferredDistanceUnits,
@@ -396,6 +408,7 @@ export class TravelmuxClient {
   /// Plans with each of `routerIds`, comparing their routes.
   public static async fetchComparedPlans(
     from: LngLat,
+    vias: LngLat[],
     to: LngLat,
     modes: TravelmuxMode[],
     numItineraries: number,
@@ -413,6 +426,7 @@ export class TravelmuxClient {
     const params = this.planParams(
       from,
       to,
+      vias,
       modes,
       numItineraries,
       preferredDistanceUnits,
@@ -436,6 +450,7 @@ export class TravelmuxClient {
   private static planParams(
     from: LngLat,
     to: LngLat,
+    vias: LngLat[],
     modes: TravelmuxMode[],
     numItineraries: number,
     preferredDistanceUnits: DistanceUnits,
@@ -444,8 +459,9 @@ export class TravelmuxClient {
     arriveBy?: boolean,
   ): TravelmuxPlanRequest {
     const params: TravelmuxPlanRequest = {
-      fromPlace: `${from.lng},${from.lat}`,
-      toPlace: `${to.lng},${to.lat}`,
+      fromPlace: lonLat(from),
+      toPlace: lonLat(to),
+      viaPlaces: vias.map(lonLat).join(';'),
       numItineraries: `${numItineraries}`,
       mode: modes.join(','),
       preferredDistanceUnits,
@@ -504,4 +520,9 @@ export function travelModeFromTravelmuxMode(mode: TravelmuxMode): TravelMode {
     case TravelmuxMode.Transit:
       return TravelMode.Transit;
   }
+}
+
+/// A place as travelmux reads it from a query string.
+function lonLat(place: LngLat): string {
+  return `${place.lng},${place.lat}`;
 }

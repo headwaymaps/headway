@@ -7,6 +7,7 @@ import RoutePill from 'src/components/RoutePill.vue';
 import { h, render } from 'vue';
 import type { SteepSection } from 'src/services/TravelmuxClient';
 import { describeGrade, gradeColor } from 'src/utils/grade';
+import { Palette } from 'src/utils/palette';
 import './SteepClimbBadge.scss';
 import './LegCallout.scss';
 import './PinDrop.scss';
@@ -48,6 +49,14 @@ const Markers = {
     element.innerHTML =
       '<svg display="block" height="20" width="20"><circle cx="10" cy="10" r="7" stroke="#111" stroke-width="2" fill="white" /></svg>';
     return new Marker({ element });
+  },
+  /// A stop on the way, which the traveler can drag if `draggable`.
+  via: (draggable: boolean): Marker => {
+    const element = document.createElement('div');
+    element.innerHTML = `<svg display="block" height="18" width="18"><circle cx="9" cy="9" r="6" stroke="${Palette.activeRoute}" stroke-width="3" fill="white" /></svg>`;
+    element.className = 'route-stop-marker';
+    if (draggable) element.style.cursor = 'grab';
+    return new Marker({ element, draggable });
   },
   elevationScrubber: (): Marker => {
     const element = document.createElement('div');
@@ -228,7 +237,6 @@ export function focusSteepClimb(section: SteepSection) {
   steepClimbBadges.forEach((marker, key) => {
     const isFocused = key === focusedKey;
     const element = marker.getElement();
-    element.style.zIndex = isFocused ? '1' : '';
     element.classList.toggle('steep-climb-badge--focused', isFocused);
   });
   const [west, south, east, north] = bbox(

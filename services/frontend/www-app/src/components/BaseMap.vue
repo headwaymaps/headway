@@ -208,6 +208,9 @@ export interface BaseMapInterface {
   // Dragging the map and dragging a box on top of it are the same gesture, so
   // a page that wants the latter has to turn the former off.
   setDragPan: (enabled: boolean) => void;
+  // Holding the map, or clicking a place's label, opens that place's page. A handler shows the
+  // place on the current page instead.
+  setPlaceSelectionHandler: (handler?: (id: PlaceId) => void) => void;
 }
 
 let baseMapMethods: BaseMapInterface | undefined = undefined;
@@ -243,6 +246,7 @@ export default defineComponent({
     mapReady: boolean;
     touchHandlers: Map<BaseMapEventType, Array<BaseMapEventHandler>>;
     touchHandlerIdx: number;
+    placeSelectionHandler?: (id: PlaceId) => void;
     contextMenu: {
       x: number;
       y: number;
@@ -258,6 +262,7 @@ export default defineComponent({
       mapReady: false,
       touchHandlers: new Map(),
       touchHandlerIdx: 0,
+      placeSelectionHandler: undefined,
       contextMenu: null,
     };
   },
@@ -297,6 +302,8 @@ export default defineComponent({
       offMapEvent: (type, listener) => map.off(type, listener),
       setDragPan: (enabled) =>
         enabled ? map.dragPan.enable() : map.dragPan.disable(),
+      setPlaceSelectionHandler: (handler) =>
+        (this.placeSelectionHandler = handler),
     };
 
     // Ironically the "compact" representation takes up a lot more vertical space, since we have other
@@ -401,11 +408,7 @@ export default defineComponent({
     this.pushTouchHandler('longpress', (event) => {
       dropNextPin();
       navigator.vibrate?.(10);
-      const id = PlaceId.location(event.lngLat);
-      this.$router.push({
-        name: 'place',
-        params: { placeId: id.serialized() },
-      });
+      this.selectPlace(PlaceId.location(event.lngLat));
     });
     this.pushTouchHandler('poi_click', async (event) => {
       if (!event.features || event.features.length === 0) {
@@ -414,11 +417,7 @@ export default defineComponent({
       }
       const place = await mapFeatureToPlace(event.features[0]!);
       if (place?.id.gid) {
-        const id = PlaceId.gid(place.id.gid);
-        this.$router.push({
-          name: 'place',
-          params: { placeId: id.serialized() },
-        });
+        this.selectPlace(PlaceId.gid(place.id.gid));
       } else {
         // There are certain OSM features that fail to reverse-geocode - maybe OSM
         // entities which aren't in pelias? In that case, we just use the lng/lat
@@ -426,11 +425,7 @@ export default defineComponent({
         console.warn(
           'Could not canonicalize map feature, falling back to lon/lat',
         );
-        const id = PlaceId.location(event.lngLat);
-        this.$router.push({
-          name: 'place',
-          params: { placeId: id.serialized() },
-        });
+        this.selectPlace(PlaceId.location(event.lngLat));
       }
     });
 
@@ -667,6 +662,16 @@ export default defineComponent({
         }
       });
       this.layers = newLayers;
+    },
+    selectPlace(id: PlaceId) {
+      if (this.placeSelectionHandler) {
+        this.placeSelectionHandler(id);
+      } else {
+        this.$router.push({
+          name: 'place',
+          params: { placeId: id.serialized() },
+        });
+      }
     },
     setCursor(value: string): void {
       this.ensureMapLoaded((map) => {

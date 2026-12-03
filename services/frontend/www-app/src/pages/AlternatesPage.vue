@@ -1,19 +1,42 @@
 <template>
   <div class="top-card">
     <trip-search
-      :from-place="fromPlace"
-      :to-place="toPlace"
-      :from-loading="isLoadingFromPlace"
-      :to-loading="isLoadingToPlace"
+      :stops="stops"
+      :loading="isLoadingStops"
+      :collapses-stops="collapsesStops"
       :current-mode="mode"
       :initial-search="transitQuery.params"
-      :did-select-from-place="searchBoxDidSelectFromPlace"
-      :did-select-to-place="searchBoxDidSelectToPlace"
-      :did-swap-places="clickedSwap"
+      :mode-query="modeQuery"
+      :did-change-stops="didChangeStops"
       :search-did-change="searchDidChange"
+      @expand-stops="collapsesStops = false"
     />
   </div>
-  <div class="bottom-card">
+  <div v-if="shownPlace" class="bottom-card">
+    <place-card :place="shownPlace" :did-press-close="closePlace">
+      <template #actions>
+        <button
+          class="stop-action-button add-stop-button"
+          @click="addStop(shownPlace)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 8v8M8 12h8" />
+          </svg>
+          {{ $t('add_place_as_stop') }}
+        </button>
+      </template>
+    </place-card>
+  </div>
+  <div v-else class="bottom-card" @scroll="scrolledTrips">
     <trip-corpus
       v-if="debugEnabled"
       url="/compare-routes/corpus.json"
@@ -34,7 +57,11 @@
       </p>
       <div v-if="error && mode == TravelMode.Transit">
         <router-link
-          :to="{ name: 'alternates', params: { mode: 'car', to, from } }"
+          :to="{
+            name: 'alternates',
+            params: { mode: 'car', to, from },
+            query: modeQuery,
+          }"
           >{{ $t('try_driving_directions') }}</router-link
         >
       </div>
@@ -49,17 +76,25 @@
         @select="clickTrip"
         @steps="showTripSteps"
         @focus-leg="focusLeg"
+        @focus-stop="focusStop"
       />
     </q-list>
   </div>
 </template>
 <script lang="ts">
-import { getBaseMap, type BaseMapInterface } from 'src/components/BaseMap.vue';
+import {
+  baseMapPromise,
+  getBaseMap,
+  map as rawMap,
+  type BaseMapInterface,
+} from 'src/components/BaseMap.vue';
 import { defineComponent, markRaw, Ref, ref } from 'vue';
 import Place, { PlaceId, PlaceStorage } from 'src/models/Place';
 import { TravelMode } from 'src/utils/models';
 import TripGroupListItem from 'src/components/TripGroupListItem.vue';
 import TripSearch from 'src/components/TripSearch.vue';
+import PlaceCard from 'src/components/PlaceCard.vue';
+import TripStop from 'src/models/TripStop';
 import TripCorpus from 'src/components/TripCorpus.vue';
 import { debugEnabled } from 'src/utils/debug';
 import TransitUnsupportedNotice from 'src/components/TransitUnsupportedNotice.vue';
@@ -80,7 +115,20 @@ import Markers, {
 } from 'src/utils/Markers';
 import { useRoute, type LocationQueryRaw } from 'vue-router';
 import TransitQuery, { TransitQueryParams } from 'src/models/TransitQuery';
-import { LngLat } from 'maplibre-gl';
+import { LngLat, Marker, Popup } from 'maplibre-gl';
+import type { MapMouseEvent, Point } from 'maplibre-gl';
+import { throttle } from 'lodash';
+import { supportsHover } from 'src/utils/misc';
+import { placeDisplayName } from 'src/i18n/utils';
+
+/// An X in a circle, like the stop fields' clear buttons.
+const REMOVE_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" ' +
+  'stroke-width="1.5" stroke-linecap="round">' +
+  '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg>';
+
+/// How near, in pixels, a press has to land to a route to drag it.
+const ROUTE_GRAB_PIXELS = 5;
 
 export default defineComponent({
   name: 'AlternatesPage',
@@ -88,6 +136,7 @@ export default defineComponent({
     TripGroupListItem,
     TripSearch,
     TripCorpus,
+    PlaceCard,
     TransitUnsupportedNotice,
   },
   props: {
@@ -105,18 +154,47 @@ export default defineComponent({
     },
   },
   setup: function () {
-    const toPlace: Ref<Place | undefined> = ref(undefined);
-    const fromPlace: Ref<Place | undefined> = ref(undefined);
-
     const route = useRoute();
     const transitQuery: Ref<TransitQuery> = ref(
       TransitQuery.parseFromQuery(route.query),
     );
+    // A row for each stop in the URL from the start, so the list keeps its shape as their
+    // places load.
+    const stopCount = 2 + transitQuery.value.vias.length;
+    const stops = ref(Array.from({ length: stopCount }, () => new TripStop()));
 
     return {
-      toPlace,
-      fromPlace,
+      stops,
+      /// A place picked on the map, which can be added as a stop.
+      placeDetails: ref<Place | undefined>(undefined),
       transitQuery,
+      viaMarkers: [] as Marker[],
+      editSeq: 0,
+      /// Dragging the route and its stops is only for a mouse. On a touchscreen a drag is the
+      /// map's pan, so stops are added from a place's details and reordered in the list.
+      editsByMouse: supportsHover(),
+      /// Says what dragging or clicking what's under the mouse will do.
+      editTooltip: new Popup({
+        closeButton: false,
+        closeOnClick: false,
+        className: 'route-edit-tooltip',
+        offset: 14,
+      }),
+      /// A stop's name and a button to remove it, shown while the stop or the popup is hovered.
+      stopPopup: new Popup({
+        closeButton: false,
+        focusAfterOpen: false,
+        className: 'route-stop-popup',
+        offset: 14,
+      }),
+      /// Clicking a stop keeps its popup open until the map is clicked or Esc pressed.
+      stopPopupPinned: false,
+      stopPopupCloseTimer: undefined as
+        ReturnType<typeof setTimeout> | undefined,
+      /// Whether a route or via is being dragged, which the tooltip would only get in the way of.
+      dragging: false,
+      /// Replans as a via is dragged, at most every so often.
+      replanWhileDragging: throttle((replan: () => void) => replan(), 500),
     };
   },
   data(): {
@@ -125,11 +203,12 @@ export default defineComponent({
     error?: TripFetchError;
     activeTrip?: Trip;
     isLoading: boolean;
-    isLoadingFromPlace: boolean;
-    isLoadingToPlace: boolean;
+    isLoadingStops: boolean;
     vehicleOverlay?: VehicleOverlay;
     TravelMode: typeof TravelMode;
     TripFetchErrorCode: typeof TripFetchErrorCode;
+    /// Whether the stops between the ends are folded away, to make room for the trips.
+    collapsesStops: boolean;
   } {
     return {
       trips: [],
@@ -137,14 +216,35 @@ export default defineComponent({
       error: undefined,
       activeTrip: undefined,
       isLoading: false,
-      isLoadingFromPlace: false,
-      isLoadingToPlace: false,
+      isLoadingStops: false,
       vehicleOverlay: undefined,
       TravelMode: TravelMode,
       TripFetchErrorCode: TripFetchErrorCode,
+      collapsesStops: false,
     };
   },
   computed: {
+    fromPlace(): Place | undefined {
+      return this.stops[0]!.place;
+    },
+    toPlace(): Place | undefined {
+      return this.stops[this.stops.length - 1]!.place;
+    },
+    /// The stops between the ends, which always have a place.
+    viaStops(): TripStop[] {
+      return this.stops.slice(1, -1);
+    },
+    vias(): LngLat[] {
+      return this.viaStops.map((via) => via.place!.point);
+    },
+    modeQuery(): LocationQueryRaw {
+      const { via } = this.transitQuery.searchQuery();
+      return via ? { via } : {};
+    },
+    // Reactive unwrapping loses the class's private members, so the template can't pass it as is.
+    shownPlace(): Place | undefined {
+      return this.placeDetails as Place | undefined;
+    },
     debugEnabled: () => debugEnabled.value,
     // Reactive unwrapping loses the class's private members, so the template can't pass it as is.
     selectedTrip(): Trip | undefined {
@@ -156,6 +256,8 @@ export default defineComponent({
   },
   watch: {
     mode: async function (): Promise<void> {
+      // A new mode starts over from the trip's stops, leaving behind a place picked on the map.
+      this.closePlace();
       await this.updateTrips();
     },
   },
@@ -163,19 +265,52 @@ export default defineComponent({
     this.stopVehicleOverlay();
     showSteepClimbBadges([]);
     hideTripStepCallout();
+    this.replanWhileDragging.cancel();
+    rawMap?.off('mousedown', this.startViaDrag);
+    rawMap?.off('mousemove', this.hoverRoute);
+    rawMap?.getCanvas().removeEventListener('mouseleave', this.hideTooltip);
+    getBaseMap()?.setPlaceSelectionHandler(undefined);
+    getBaseMap()?.removeMarker('active_marker');
+    this.hideTooltip();
+    this.stopPopup.remove();
+    for (const marker of this.viaMarkers) marker.remove();
   },
   mounted: async function () {
-    this.isLoadingFromPlace = this.from != '_';
-    this.isLoadingToPlace = this.to != '_';
+    // A place picked on the map is shown alongside the trip, to add as a stop.
+    (await baseMapPromise).setPlaceSelectionHandler(this.showPlace);
+    const map = rawMap!;
+    this.stopPopup.on('open', () =>
+      document.addEventListener('keydown', this.closeStopPopupOnEscape),
+    );
+    this.stopPopup.on('close', () => {
+      this.stopPopupPinned = false;
+      document.removeEventListener('keydown', this.closeStopPopupOnEscape);
+    });
+    if (this.editsByMouse) {
+      map.on('mousedown', this.startViaDrag);
+      map.on('mousemove', this.hoverRoute);
+      map.getCanvas().addEventListener('mouseleave', this.hideTooltip);
+    }
+    this.isLoadingStops = true;
     const fetchPlace = async (id: string) =>
       id == '_' ? undefined : PlaceStorage.fetchFromSerializedId(id);
-    [this.fromPlace, this.toPlace] = await Promise.all([
-      fetchPlace(this.from).finally(() => (this.isLoadingFromPlace = false)),
-      fetchPlace(this.to).finally(() => (this.isLoadingToPlace = false)),
-    ]);
+    const [from, to, vias] = await Promise.all([
+      fetchPlace(this.from),
+      fetchPlace(this.to),
+      this.transitQuery.viaPlaces(),
+    ]).finally(() => (this.isLoadingStops = false));
+    const places = [from, ...vias, to];
+    this.stops = this.stops.map((stop, i) => stop.withPlace(places[i]));
     await this.rewriteUrl();
   },
   methods: {
+    /// On a narrow screen, scrolling the trips says there isn't room to see them.
+    scrolledTrips(event: Event) {
+      const narrow = window.matchMedia('(max-width: 799px)').matches;
+      if (narrow && (event.target as HTMLElement).scrollTop > 8) {
+        this.collapsesStops = true;
+      }
+    },
     errorText(error: TripFetchError): string {
       if (error.errorCode == TripFetchErrorCode.UnsupportedNonTransitArea) {
         return this.$t('routing_area_not_supported');
@@ -217,24 +352,308 @@ export default defineComponent({
       const leg = trip.legs[legIdx]!;
       focusTripStep(leg.sourceLngLat, leg.stepCallout);
     },
+    /// Zooms to the stop leg `legIdx` sets off from.
+    focusStop(trip: Trip, legIdx: number) {
+      if (this.activeTrip !== trip) {
+        this.clickTrip(trip);
+        return;
+      }
+      const leg = trip.legs[legIdx]!;
+      const vias = this.viaStops.map((stop) => stop.place!);
+      focusTripStep(leg.sourceLngLat, [leg.stopName(vias)]);
+    },
     clickTrip(trip: Trip) {
       hideTripStepCallout();
       this.$data.activeTrip = trip;
       this.renderTrips(trip);
     },
-    searchBoxDidSelectFromPlace(place?: Place) {
-      this.fromPlace = place;
-      this.rewriteUrl();
-    },
-    searchBoxDidSelectToPlace(place?: Place) {
-      this.toPlace = place;
+    didChangeStops(stops: TripStop[]) {
+      this.setStops(stops);
       this.rewriteUrl();
     },
     async selectCorpusTrip(from: LngLat, to: LngLat) {
-      [this.fromPlace, this.toPlace] = await Promise.all(
+      const [fromPlace, toPlace] = await Promise.all(
         [from, to].map((p) => PlaceStorage.fetchFromId(PlaceId.location(p))),
       );
+      this.setStops([
+        this.stops[0]!.withPlace(fromPlace),
+        this.stops[this.stops.length - 1]!.withPlace(toPlace),
+      ]);
       await this.rewriteUrl();
+    },
+    /// Only the ends can be blank; a blank stop between them is dropped.
+    setStops(stops: TripStop[]) {
+      this.stops = stops.filter(
+        (stop, i) => i === 0 || i === stops.length - 1 || stop.place,
+      );
+      this.transitQuery = this.transitQuery.withVias(
+        this.viaStops.map((via) => via.place!.id),
+      );
+    },
+    async showPlace(id: PlaceId) {
+      const place = await PlaceStorage.fetchFromId(id);
+      this.placeDetails = place;
+      getBaseMap()?.pushMarker(
+        'active_marker',
+        Markers.active().setLngLat(place.point),
+      );
+    },
+    closePlace() {
+      this.placeDetails = undefined;
+      getBaseMap()?.removeMarker('active_marker');
+    },
+    /// Fills a blank end with `place`, or else adds it between the stops it detours least from.
+    addStop(place: Place) {
+      this.closePlace();
+      const first = this.stops[0]!;
+      const last = this.stops[this.stops.length - 1]!;
+      if (!first.place || !last.place) {
+        this.didChangeStops([
+          first.place ? first : first.withPlace(place),
+          ...this.viaStops,
+          first.place ? last.withPlace(place) : last,
+        ]);
+        return;
+      }
+      const index = this.viaIndex(
+        first.place.point,
+        last.place.point,
+        place.point,
+        this.vias,
+      );
+      this.setVias(inserted(this.viaStops, index, new TripStop(place)));
+    },
+    isOnMarker(e: MapMouseEvent): boolean {
+      return !!(e.originalEvent.target as Element).closest(
+        '.maplibregl-marker',
+      );
+    },
+    /// Where among `vias` adding `via` lengthens the straight path through them least.
+    viaIndex(from: LngLat, to: LngLat, via: LngLat, vias: LngLat[]): number {
+      const stops = [from, ...vias, to];
+      const detours = stops
+        .slice(1)
+        .map(
+          (next, i) =>
+            stops[i]!.distanceTo(via) +
+            via.distanceTo(next) -
+            stops[i]!.distanceTo(next),
+        );
+      return detours.indexOf(Math.min(...detours));
+    },
+    /// The route lines on the map, which can be dragged to add a via.
+    routeLayerIds(): string[] {
+      return (this.tripGroups as TripGroup[]).flatMap((group, groupIdx) =>
+        group.first.legs.flatMap((_, legIdx) =>
+          [
+            TripLayerId.selectedLeg(groupIdx, legIdx),
+            TripLayerId.unselectedLeg(groupIdx, legIdx),
+          ]
+            .map((id) => id.toString())
+            .filter((id) => rawMap?.getLayer(id)),
+        ),
+      );
+    },
+    /// Whether a route is within `r` pixels of `point`.
+    isNearRoute({ x, y }: Point, r = ROUTE_GRAB_PIXELS): boolean {
+      return (
+        rawMap!.queryRenderedFeatures(
+          [
+            [x - r, y - r],
+            [x + r, y + r],
+          ],
+          { layers: this.routeLayerIds() },
+        ).length > 0
+      );
+    },
+    showTooltip(at: LngLat, text: string) {
+      this.editTooltip.setLngLat(at).setText(text).addTo(rawMap!);
+    },
+    hideTooltip() {
+      this.editTooltip.remove();
+    },
+    hoverRoute(e: MapMouseEvent) {
+      if (this.dragging) return;
+      // A stop's marker has its own popup, which this would show under as it closes.
+      if (this.isOnMarker(e) || this.stopPopup.isOpen()) {
+        this.hideTooltip();
+        return;
+      }
+      if (this.isNearRoute(e.point)) {
+        this.showTooltip(e.lngLat, this.$t('route_edit_drag_route'));
+      } else {
+        this.hideTooltip();
+      }
+    },
+    /// Dragging any route adds a via where it's let go, between the stops it detours least from.
+    startViaDrag(e: MapMouseEvent) {
+      const map = rawMap!;
+      const from = this.fromPlace?.point;
+      const to = this.toPlace?.point;
+      if (!from || !to) return;
+      // The right button opens the map's menu.
+      if (e.originalEvent.button !== 0) return;
+      // A via's own marker drags that via.
+      if (this.isOnMarker(e)) return;
+      if (!this.isNearRoute(e.point)) return;
+      e.preventDefault();
+      this.dragging = true;
+      this.hideTooltip();
+      this.stopPopup.remove();
+      const r = ROUTE_GRAB_PIXELS;
+
+      const marker = Markers.via(false).setLngLat(e.lngLat).addTo(map);
+      marker.getElement().style.pointerEvents = 'none';
+      const before = this.vias;
+      const follow = (move: MapMouseEvent) => {
+        marker.setLngLat(move.lngLat);
+        const index = this.viaIndex(from, to, move.lngLat, before);
+        this.previewVias(inserted(before, index, move.lngLat));
+      };
+      map.on('mousemove', follow);
+      map.once('mouseup', async (up: MapMouseEvent) => {
+        this.dragging = false;
+        map.off('mousemove', follow);
+        if (up.point.dist(e.point) < r) {
+          marker.remove();
+          this.replanWhileDragging.cancel();
+          return;
+        }
+        const index = this.viaIndex(from, to, up.lngLat, before);
+        const place = await PlaceStorage.fetchFromId(
+          PlaceId.location(up.lngLat),
+        );
+        marker.remove();
+        this.setVias(inserted(this.viaStops, index, new TripStop(place)));
+      });
+    },
+    removeVia(index: number) {
+      this.setVias(this.viaStops.filter((_, i) => i !== index));
+    },
+    previewVias(vias: LngLat[]) {
+      this.replanWhileDragging(() => this.replan(vias));
+    },
+    /// Replans through `vias`, keeping the map where the stops are being edited.
+    setVias(vias: TripStop[]) {
+      this.replanWhileDragging.cancel();
+      this.setStops([
+        this.stops[0]!,
+        ...vias,
+        this.stops[this.stops.length - 1]!,
+      ]);
+      this.$router.replace({ query: this.urlQuery() });
+      this.drawViaMarkers();
+      void this.replan(this.vias);
+    },
+    /// Names the stop at `marker`, with a button to remove it.
+    showStopPopup(index: number, marker: Marker, pinned: boolean) {
+      this.keepStopPopup();
+      if (this.stopPopupPinned && !pinned) return;
+      const name = document.createElement('div');
+      name.className = 'route-stop-popup-name';
+      name.textContent = placeDisplayName(this.viaStops[index]!.place!);
+      const remove = document.createElement('button');
+      remove.className = 'stop-action-button route-stop-popup-remove';
+      remove.innerHTML = REMOVE_ICON;
+      remove.append(this.$t('route_edit_remove_via'));
+      remove.addEventListener('click', () => this.removeVia(index));
+      const content = document.createElement('div');
+      content.append(name, remove);
+      // Crossing from the stop to the popup leaves one before entering the other.
+      content.addEventListener('mouseenter', this.keepStopPopup);
+      content.addEventListener('mouseleave', this.hideStopPopupSoon);
+      this.hideTooltip();
+      this.stopPopup
+        .setLngLat(marker.getLngLat())
+        .setDOMContent(content)
+        .addTo(rawMap!);
+      this.stopPopupPinned = pinned;
+    },
+    keepStopPopup() {
+      clearTimeout(this.stopPopupCloseTimer);
+    },
+    hideStopPopupSoon() {
+      if (this.stopPopupPinned) return;
+      this.stopPopupCloseTimer = setTimeout(() => this.stopPopup.remove(), 300);
+    },
+    closeStopPopupOnEscape(e: KeyboardEvent) {
+      if (e.key === 'Escape') this.stopPopup.remove();
+    },
+    drawViaMarkers() {
+      this.stopPopup.remove();
+      for (const marker of this.viaMarkers) marker.remove();
+      this.viaMarkers = this.vias.map((via, i) => {
+        const marker = Markers.via(this.editsByMouse)
+          .setLngLat(via)
+          .addTo(rawMap!);
+        const element = marker.getElement();
+        // A drag ends in a click too, which shouldn't also open the popup.
+        let dragged = false;
+        element.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (dragged) {
+            dragged = false;
+            return;
+          }
+          this.showStopPopup(i, marker, true);
+        });
+        if (!this.editsByMouse) return marker;
+        const moved = () =>
+          this.vias.map((v, j) => (j === i ? marker.getLngLat() : v));
+        marker.on('dragstart', () => {
+          dragged = true;
+          this.dragging = true;
+          this.hideTooltip();
+          this.stopPopup.remove();
+        });
+        marker.on('drag', () => this.previewVias(moved()));
+        marker.on('dragend', async () => {
+          this.dragging = false;
+          const place = await PlaceStorage.fetchFromId(
+            PlaceId.location(marker.getLngLat()),
+          );
+          this.setVias(
+            this.viaStops.map((via, j) =>
+              j === i ? via.withPlace(place) : via,
+            ),
+          );
+        });
+        element.addEventListener('mousedown', () => (dragged = false));
+        element.addEventListener('mouseenter', () => {
+          if (!this.dragging) this.showStopPopup(i, marker, false);
+        });
+        element.addEventListener('mouseleave', this.hideStopPopupSoon);
+        return marker;
+      });
+    },
+    /// Replaces the trips with ones through `vias`, keeping the map's view as it is.
+    async replan(vias: LngLat[]) {
+      const map = getBaseMap();
+      if (!map || !this.fromPlace || !this.toPlace) return;
+      const from = this.fromPlace.point;
+      const to = this.toPlace.point;
+      const seq = ++this.editSeq;
+      const result = await fetchBestTrips(
+        from,
+        vias,
+        to,
+        this.mode,
+        Prefs.stored.distanceUnits(this.fromPlace, this.toPlace),
+        this.transitQuery.params,
+      );
+      if (seq !== this.editSeq) return;
+      if (!result.ok) {
+        this.error = result.error;
+        return;
+      }
+      this.error = undefined;
+      const trips = result.value;
+      if (trips.length === 0) return;
+      map.removeAllLayers();
+      map.removeMarkersExcept(['source_marker', 'destination_marker']);
+      this.trips = trips;
+      this.renderTrips(this.trips[0] as Trip, false);
+      this.startVehicleOverlay(map, from, to, trips, trips[0]!);
     },
     showTripSteps(trip: Trip) {
       const index = this.$data.trips.indexOf(trip);
@@ -246,13 +665,8 @@ export default defineComponent({
         this.$router.push({ path, query });
       }
     },
-    clickedSwap(newFromValue?: Place, newToValue?: Place) {
-      this.fromPlace = newFromValue;
-      this.toPlace = newToValue;
-      this.rewriteUrl();
-    },
     searchDidChange(newValue: TransitQueryParams) {
-      this.transitQuery = new TransitQuery(newValue);
+      this.transitQuery = this.transitQuery.withParams(newValue);
       this.rewriteUrl();
     },
 
@@ -267,11 +681,14 @@ export default defineComponent({
 
       const path = `/directions/${this.mode}/${toEncoded}/${fromEncoded}`;
 
+      this.$router.push({ path, query: this.urlQuery() });
+      await this.updateTrips();
+    },
+    urlQuery(): LocationQueryRaw {
       const query: LocationQueryRaw = this.transitQuery.searchQuery();
       // Keeps a debugging session's links shareable with the tools still on.
       if (debugEnabled.value) query.debug = null;
-      this.$router.push({ path, query });
-      await this.updateTrips();
+      return query;
     },
     async updateTrips(): Promise<void> {
       const map = getBaseMap();
@@ -283,6 +700,9 @@ export default defineComponent({
       map.removeAllLayers();
       map.removeAllMarkers();
       this.stopVehicleOverlay();
+      this.drawViaMarkers();
+      // Supersedes any replan still in flight.
+      const seq = ++this.editSeq;
 
       if (this.fromPlace && this.toPlace) {
         this.isLoading = true;
@@ -292,16 +712,15 @@ export default defineComponent({
 
         const result = await fetchBestTrips(
           this.fromPlace.point,
+          this.vias,
           this.toPlace.point,
           this.mode,
           Prefs.stored.distanceUnits(this.fromPlace, this.toPlace),
-          this.transitQuery.params.searchTime,
-          this.transitQuery.params.searchDate,
-          this.transitQuery.params.arriveBy,
-          this.transitQuery.params.transitWithBicycle,
+          this.transitQuery.params,
         ).finally(() => {
           this.isLoading = false;
         });
+        if (seq !== this.editSeq) return;
 
         if (result.ok) {
           const trips = result.value;
@@ -342,7 +761,7 @@ export default defineComponent({
     },
     /// Draws one line per group of departures, the selected trip's on top. Layers are keyed by
     /// group, so picking another departure of the same group redraws its line in place.
-    renderTrips(selectedTrip: Trip) {
+    renderTrips(selectedTrip: Trip, refit = true) {
       const map = getBaseMap();
       if (!map) {
         console.error('basemap was unexpectedly empty');
@@ -474,12 +893,16 @@ export default defineComponent({
           );
         }
       }
-      getBaseMap()?.fitBounds(selectedTrip.bounds);
+      if (refit) getBaseMap()?.fitBounds(selectedTrip.bounds);
 
       this.vehicleOverlay?.selectTrip(selectedTrip);
     },
   },
 });
+
+function inserted<T>(list: T[], index: number, item: T): T[] {
+  return [...list.slice(0, index), item, ...list.slice(index)];
+}
 </script>
 
 <style lang="scss">
@@ -490,5 +913,75 @@ export default defineComponent({
 // Room for the last row's glow inside the scroll container.
 .trip-list {
   margin-bottom: 5px;
+}
+
+.route-stop-popup {
+  .maplibregl-popup-content {
+    padding: 8px 10px;
+  }
+}
+
+.route-stop-popup-name {
+  font-weight: 500;
+}
+
+// Adding a place as a stop, or removing one.
+.stop-action-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 8px 10px;
+  border: none;
+  border-radius: 7px;
+  background: $dark;
+  color: white;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    background: lighten($dark, 12%);
+  }
+}
+
+// Sized for the popup's small type.
+.stop-action-button.route-stop-popup-remove {
+  margin-top: 6px;
+  padding: 4px 10px 4px 6px;
+  gap: 4px;
+  border-radius: 5px;
+  font-size: 12px;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+// A fingertip needs more to aim at than a mouse does.
+@media (pointer: coarse) {
+  .route-stop-marker::before {
+    content: '';
+    position: absolute;
+    inset: -13px;
+  }
+
+  .stop-action-button {
+    padding: 12px 18px 12px 14px;
+  }
+
+  .stop-action-button.route-stop-popup-remove {
+    padding: 8px 12px 8px 8px;
+  }
+}
+
+.route-edit-tooltip {
+  pointer-events: none;
+
+  .maplibregl-popup-content {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
 }
 </style>

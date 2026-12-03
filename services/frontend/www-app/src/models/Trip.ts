@@ -6,6 +6,7 @@ import {
 } from 'maplibre-gl';
 import { DistanceUnits, TravelMode } from 'src/utils/models';
 import { Ok, Result } from 'src/utils/Result';
+import type { TransitQueryParams } from 'src/models/TransitQuery';
 import {
   TravelmuxMode,
   TravelmuxClient,
@@ -22,6 +23,8 @@ import {
 import { formatDistance, formatDuration, formatTime } from 'src/utils/format';
 import { GradeShade, gradeShade, gradeShadeColor } from 'src/utils/grade';
 import { i18n } from 'src/i18n/lang';
+import type Place from 'src/models/Place';
+import { placeDisplayName } from 'src/i18n/utils';
 import type { LegBadge } from 'src/models/TripGroup';
 import { Palette } from 'src/utils/palette';
 import polyline from '@mapbox/polyline';
@@ -93,6 +96,16 @@ export default class Trip {
       .join(i18n.global.t('punctuation_route_preference_seperator'));
   }
 
+  /// "5:13 PM ETA · 3.1 mi". A transit trip's distance says little about it, so it goes without.
+  get summaryFormatted(): string {
+    const eta = i18n.global.t('trip_eta_$time', {
+      time: formatTime(this.endTime),
+    });
+    return this.mode == TravelMode.Transit
+      ? eta
+      : `${eta} · ${this.distanceFormatted}`;
+  }
+
   get distanceFormatted(): string {
     return formatDistance(
       this.raw.distanceMeters,
@@ -140,6 +153,20 @@ export default class Trip {
   /// The patterns this trip's transit legs ride, which is what live vehicles are keyed by.
   get patternCodes(): string[] {
     return this.legs.flatMap((leg) => leg.raw.transitLeg?.patternCode ?? []);
+  }
+
+  /// The legs setting off from a stop on the way. OTP only splits a stretch of the same
+  /// self-powered mode at a stop.
+  get stopLegIndices(): number[] {
+    return this.legs.flatMap((leg, idx) => {
+      const before = this.legs[idx - 1];
+      const atStop =
+        before !== undefined &&
+        !before.transitLeg &&
+        !leg.transitLeg &&
+        before.mode === leg.mode;
+      return atStop ? [idx] : [];
+    });
   }
 
   get firstTransitLeg(): TripLeg | undefined {
@@ -333,6 +360,13 @@ export class TripLeg {
   }
 
   /// How far this leg travels, in meters
+  /// Where the traveler stops on the way, in meters along this leg.
+  get stopMeters(): number[] {
+    return (this.raw.nonTransitLeg?.stops ?? []).map(
+      (stop) => stop.distanceMeters,
+    );
+  }
+
   get distanceMeters(): number {
     return this.raw.distanceMeters;
   }
@@ -418,6 +452,20 @@ export class TripLeg {
 
   get routeBadge(): RouteBadge {
     return routeBadge(this.routeName, this.raw.transitLeg?.route);
+  }
+
+  /// The name of the stop on the way this leg sets off from: whichever of `vias` is nearest.
+  stopName(vias: Place[]): string {
+    const nearest = vias.reduce<Place | undefined>(
+      (a, b) =>
+        a &&
+        a.point.distanceTo(this.sourceLngLat) <=
+          b.point.distanceTo(this.sourceLngLat)
+          ? a
+          : b,
+      undefined,
+    );
+    return nearest ? placeDisplayName(nearest) : this.sourceName;
   }
 
   get sourceName(): string {
@@ -616,23 +664,22 @@ let lastTrips: { search: string; fetchedAt: number; trips: Trip[] } | undefined;
 
 export async function fetchBestTrips(
   from: LngLat,
+  vias: LngLat[],
   to: LngLat,
   mode: TravelMode,
   distanceUnits: DistanceUnits,
-  departureTime?: string,
-  departureDate?: string,
-  arriveBy?: boolean,
-  transitWithBicycle?: boolean,
+  params: TransitQueryParams,
 ): Promise<Result<Trip[], TripFetchError>> {
   const search = JSON.stringify([
     from.toArray(),
+    vias.map((via) => via.toArray()),
     to.toArray(),
     mode,
     distanceUnits,
-    departureTime,
-    departureDate,
-    arriveBy,
-    transitWithBicycle,
+    params.searchTime,
+    params.searchDate,
+    params.arriveBy,
+    params.transitWithBicycle,
   ]);
   if (
     lastTrips?.search == search &&
@@ -641,16 +688,7 @@ export async function fetchBestTrips(
     return Ok(lastTrips.trips);
   }
 
-  const result = await fetchTrips(
-    from,
-    to,
-    mode,
-    distanceUnits,
-    departureTime,
-    departureDate,
-    arriveBy,
-    transitWithBicycle,
-  );
+  const result = await fetchTrips(from, vias, to, mode, distanceUnits, params);
   if (result.ok) {
     lastTrips = { search, fetchedAt: Date.now(), trips: result.value };
   }
@@ -659,13 +697,11 @@ export async function fetchBestTrips(
 
 async function fetchTrips(
   from: LngLat,
+  vias: LngLat[],
   to: LngLat,
   mode: TravelMode,
   distanceUnits: DistanceUnits,
-  departureTime?: string,
-  departureDate?: string,
-  arriveBy?: boolean,
-  transitWithBicycle?: boolean,
+  { searchTime, searchDate, arriveBy, transitWithBicycle }: TransitQueryParams,
 ): Promise<Result<Trip[], TripFetchError>> {
   const modes = [mode];
   if (mode == TravelMode.Transit && transitWithBicycle) {
@@ -687,13 +723,14 @@ async function fetchTrips(
   return await TravelmuxClient.fetchPlans(
     from,
     to,
+    vias,
     travelmuxModes,
     // Repeat departures of the same trip are collapsed into one row, so ask for enough that
     // several genuinely different trips survive.
     mode == TravelMode.Transit ? 10 : 5,
     distanceUnits,
-    departureTime,
-    departureDate,
+    searchTime,
+    searchDate,
     arriveBy,
   );
 }
