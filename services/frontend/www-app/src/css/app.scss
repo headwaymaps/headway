@@ -3,11 +3,40 @@
   padding: 16px;
 }
 
+$list-item-glow: 0 0 5px rgba($accent, 0.6);
+// Nothing above the first row to glow over, so its top glows inward.
+$first-list-item-glow:
+  $list-item-glow,
+  inset 0 5px 5px -5px rgba($accent, 0.6);
+
 .q-item.list-item--selected {
   border-left: solid $accent 8px;
   padding-left: 8px;
   // the bar alone marks the selection
   color: inherit;
+}
+
+.list-item.list-item--selected {
+  box-shadow: $list-item-glow;
+  // Above its neighbors, which would otherwise cover the glow.
+  z-index: 1;
+}
+.q-list > .list-item:first-child.list-item--selected {
+  box-shadow: $first-list-item-glow;
+}
+
+// Glowing rather than shaded on hover: a gray fill would swallow a trip's gray walking pills.
+@media (any-hover: hover) {
+  .list-item.q-hoverable:hover {
+    box-shadow: $list-item-glow;
+    z-index: 1;
+  }
+  .q-list > .list-item:first-child.q-hoverable:hover {
+    box-shadow: $first-list-item-glow;
+  }
+  .list-item.q-hoverable:hover > .q-focus-helper {
+    opacity: 0;
+  }
 }
 
 // Text roles, as docs/style-guide.html in the ios-maps repo describes them.

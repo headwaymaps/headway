@@ -85,12 +85,6 @@ export default defineComponent({
   font-weight: 600;
   border-radius: 6px;
 }
-// Quieter on the rows not picked, so the durations read first.
-.trip-list-item-action--unselected {
-  background: transparent;
-  color: $hw-go;
-  box-shadow: inset 0 0 0 1px $hw-go;
-}
 .route-preference {
   padding: 5px 10px;
 }
@@ -107,14 +101,5 @@ export default defineComponent({
 .route-preference--faster {
   background: $hw-amber-100;
   color: $hw-amber-700;
-}
-// Outlined rather than shaded on hover: a gray fill would swallow the gray walking pills.
-@media (any-hover: hover) {
-  .trip-list-item.q-hoverable:hover {
-    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.2);
-  }
-  .trip-list-item.q-hoverable:hover > .q-focus-helper {
-    opacity: 0;
-  }
 }
 </style>

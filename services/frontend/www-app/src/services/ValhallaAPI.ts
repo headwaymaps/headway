@@ -62,6 +62,11 @@ export interface ValhallaRoute {
   units: string;
 }
 
+/// Whether a maneuver of `type` arrives somewhere, as opposed to a turning maneuver.
+export function isArrivalType(type: number): boolean {
+  return type === 4 || type === 5 || type === 6;
+}
+
 export function valhallaTypeToIcon(type: number) {
   switch (type) {
     case 1:

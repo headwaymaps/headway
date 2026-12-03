@@ -31,6 +31,8 @@ import length from '@turf/length';
 import lineSliceAlong from '@turf/line-slice-along';
 import nearestPointOnLine from '@turf/nearest-point-on-line';
 
+export const BIKE_EMOJI = '🚲';
+
 /// The emoji standing in for a kind of transit vehicle.
 export function transitVehicleEmoji(mode: TransitVehicleMode): string {
   switch (mode) {
@@ -366,7 +368,7 @@ export class TripLeg {
     // not a transit leg - the traveler gets there themselves
     switch (this.raw.mode) {
       case TravelmuxMode.Bike:
-        return '🚲';
+        return BIKE_EMOJI;
       case TravelmuxMode.Drive:
         return '🚙';
       default:

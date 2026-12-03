@@ -7,6 +7,7 @@
         :initial-place="fromPlace"
         :loading="fromLoading"
         :tabindex="1"
+        offers-current-location
         @did-select-place="didSelectFromPlace"
       />
       <q-btn
@@ -26,6 +27,7 @@
         :initial-place="toPlace"
         :loading="toLoading"
         :tabindex="2"
+        offers-current-location
         @did-select-place="didSelectToPlace"
       />
       <q-btn

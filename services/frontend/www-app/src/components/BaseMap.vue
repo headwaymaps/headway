@@ -69,6 +69,8 @@ import DebugControl from 'src/ui/DebugControl';
 import LocationControl from 'src/ui/LocationControl';
 import MapDebugPanel from 'src/components/MapDebugPanel.vue';
 import { debugEnabled } from 'src/utils/debug';
+import { supportsHover } from 'src/utils/misc';
+import { dropNextPin } from 'src/utils/Markers';
 
 export let map: MaplibreMap | null = null;
 const mapContainerId = 'map';
@@ -195,8 +197,14 @@ export interface BaseMapInterface {
   // overlays that have to track the map as it moves - see TransitZonePage.
   project: (lngLat: LngLatLike) => { x: number; y: number };
   unproject: (point: [number, number]) => LngLat;
-  onMapEvent: (type: 'move' | 'moveend', listener: () => void) => void;
-  offMapEvent: (type: 'move' | 'moveend', listener: () => void) => void;
+  onMapEvent: (
+    type: 'move' | 'moveend' | 'click',
+    listener: () => void,
+  ) => void;
+  offMapEvent: (
+    type: 'move' | 'moveend' | 'click',
+    listener: () => void,
+  ) => void;
   // Dragging the map and dragging a box on top of it are the same gesture, so
   // a page that wants the latter has to turn the former off.
   setDragPan: (enabled: boolean) => void;
@@ -348,6 +356,8 @@ export default defineComponent({
     });
     map.on('contextmenu', (event: MapMouseEvent) => {
       event.preventDefault();
+      // A touchscreen sends this for a long press, which already opens the place held on.
+      if (!supportsHover()) return;
       const { lat, lng } = event.lngLat;
       const zoom = Math.round(map.getZoom()) + 1;
       this.contextMenu = {
@@ -389,6 +399,8 @@ export default defineComponent({
     }).observe(mapElement);
 
     this.pushTouchHandler('longpress', (event) => {
+      dropNextPin();
+      navigator.vibrate?.(10);
       const id = PlaceId.location(event.lngLat);
       this.$router.push({
         name: 'place',

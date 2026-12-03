@@ -26,7 +26,17 @@
           {{ step.leftColumn }}
         </span>
       </q-item-section>
-      <q-item-section class="col-1">
+      <q-item-section class="col-1 timeline-column">
+        <div
+          v-if="step.lineAbove"
+          :class="[...step.lineAbove.classes, 'timeline-line--above']"
+          :style="{ borderLeftColor: step.lineAbove.color }"
+        />
+        <div
+          v-if="step.lineBelow"
+          :class="[...step.lineBelow.classes, 'timeline-line--below']"
+          :style="{ borderLeftColor: step.lineBelow.color }"
+        />
         <div
           v-if="!step.isDestination"
           :class="step.timelineClasses"
@@ -41,7 +51,7 @@
         >
           <svg display="block" height="41px" width="27px" viewBox="0 0 27 41">
             <g fill-rule="nonzero">
-              <g fill="#111111">
+              <g :fill="PIN_COLOR">
                 <path
                   d="M27,13.5 C27,19.074644 20.250001,27.000002 14.75,34.500002 C14.016665,35.500004 12.983335,35.500004 12.25,34.500002 C6.7499993,27.000002 0,19.222562 0,13.5 C0,6.0441559 6.0441559,0 13.5,0 C20.955844,0 27,6.0441559 27,13.5 Z"
                 ></path>
@@ -89,7 +99,11 @@
 import { defineComponent, PropType } from 'vue';
 import { formatDistance, formatDuration, formatTime } from 'src/utils/format';
 import { LngLat } from 'maplibre-gl';
-import { focusTripStep, hideTripStepCallout } from 'src/utils/Markers';
+import {
+  focusTripStep,
+  hideTripStepCallout,
+  PIN_COLOR,
+} from 'src/utils/Markers';
 import { i18n } from 'src/i18n/lang';
 import Trip, { StepCallout, TransitAlertGroup, TripLeg } from 'src/models/Trip';
 import Place from 'src/models/Place';
@@ -116,6 +130,9 @@ export default defineComponent({
       required: true,
     },
   },
+  setup() {
+    return { PIN_COLOR };
+  },
   data(): { steps: Step[] } {
     return {
       steps: buildSteps(this.trip, this.from, this.to),
@@ -138,6 +155,9 @@ type Step = {
   timeline: string;
   timelineClasses: string[];
   timelineColor?: string;
+  /// A node's piece of the legs either side, from the edge of its row to its middle.
+  lineAbove?: LegLine;
+  lineBelow?: LegLine;
   description: string;
   /// A quieter second line under the description.
   detail?: string;
@@ -152,6 +172,15 @@ type Step = {
   realTime: boolean;
   waitTimeSeconds: number;
 };
+
+type LegLine = { classes: string[]; color?: string };
+
+function legLine(leg: TripLeg): LegLine {
+  return {
+    classes: ['timeline-line', `timeline-edge-${leg.mode}`],
+    color: leg.transitLeg ? leg.routeColor : undefined,
+  };
+}
 
 /// What riding or walking a leg involves, beyond the pill beside it: "toward Lynnwood" over
 /// "25 min · 9 stops", or for a walk, how far.
@@ -220,6 +249,7 @@ function buildSteps(trip: Trip, from: Place, to: Place): Step[] {
     leftColumn: formatTime(firstLeg.startTime),
     timeline: '',
     timelineClasses: ['timeline-node', 'timeline-origin'],
+    lineBelow: legLine(firstLeg),
     description: placeDisplayName(from),
     callout: firstLeg.stepCallout,
     isMovement: false,
@@ -259,7 +289,9 @@ function buildSteps(trip: Trip, from: Place, to: Place): Step[] {
       steps.push({
         leftColumn: formatTime(currentLeg.startTime),
         timeline: '',
-        timelineClasses: ['timeline-node'],
+        timelineClasses: ['timeline-node', 'timeline-transit-stop'],
+        lineAbove: legLine(prevLeg),
+        lineBelow: legLine(currentLeg),
         description: currentLeg.sourceName,
         callout: currentLeg.stepCallout,
         position: currentLeg.sourceLngLat,
@@ -274,6 +306,7 @@ function buildSteps(trip: Trip, from: Place, to: Place): Step[] {
         leftColumn: formatTime(prevLeg.endTime),
         timeline: '',
         timelineClasses: ['timeline-node', 'timeline-destination'],
+        lineAbove: legLine(prevLeg),
         description: placeDisplayName(to),
         callout: [i18n.global.t('leg_step_arrive')],
         position: prevLeg.destinationLngLat,
@@ -299,15 +332,47 @@ function buildSteps(trip: Trip, from: Place, to: Place): Step[] {
 .timeline-edge {
   position: relative;
   width: 100%;
-  height: calc(100% + 20px);
+  // To its row's edges, where the nodes' rows take over, so dashes don't double up.
+  height: calc(100% + 16px);
   left: calc(50% - 6px);
-  margin-top: -10px;
-  margin-bottom: -10px;
+  margin-top: -8px;
+  margin-bottom: -8px;
 }
 
+// A node's rows carry the legs on to its middle, however tall the row, and the node draws over
+// them, as stops do over the route on the map.
+.timeline-column {
+  position: relative;
+}
+
+.timeline-line {
+  position: absolute;
+  left: calc(50% - 6px);
+  width: 0;
+
+  &--above {
+    top: -8px;
+    bottom: 50%;
+  }
+  &--below {
+    top: 50%;
+    bottom: -8px;
+  }
+}
+
+.timeline-line:not(.timeline-edge-walk):not(.timeline-edge-bicycle) {
+  border-left: solid 6px;
+}
+
+// Dashes of one size however short the piece, where a dashed border would stretch them to fit.
 .timeline-edge-walk,
 .timeline-edge-bicycle {
-  border-left: dashed $walkColor 6px;
+  width: 6px;
+  background: repeating-linear-gradient(
+    to bottom,
+    $walkColor 0 10px,
+    transparent 10px 16px
+  );
 }
 
 .timeline-edge:not(.timeline-edge-walk):not(.timeline-edge-bicycle) {
@@ -316,6 +381,8 @@ function buildSteps(trip: Trip, from: Place, to: Place): Step[] {
 
 .timeline-node {
   position: relative;
+  z-index: 1;
+  background: white;
   width: 16px;
   height: 16px;
   border-radius: 8px;
@@ -327,9 +394,20 @@ function buildSteps(trip: Trip, from: Place, to: Place): Step[] {
   border-color: black;
 }
 
+// A little smaller than the trip's ends, centered where they'd be.
+.timeline-node.timeline-transit-stop {
+  width: 12px;
+  height: 12px;
+  margin: 2px 0;
+  left: calc(50% - 9px);
+  border-width: 2px;
+}
+
 .timeline-node.timeline-destination {
   border: none;
-  left: calc(50% - 15px);
+  background: none;
+  // Its point on the line.
+  left: calc(50% - 16.5px);
 }
 
 .timeline-time-mode.timeline-destination,

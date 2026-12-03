@@ -9,15 +9,31 @@ import type { SteepSection } from 'src/services/TravelmuxClient';
 import { describeGrade, gradeColor } from 'src/utils/grade';
 import './SteepClimbBadge.scss';
 import './LegCallout.scss';
+import './PinDrop.scss';
+
+/// Every place pin's color, on the map and off it.
+export const PIN_COLOR = '#e0352b';
+
+/// When the map was last held to drop a pin, so the pin shown for it drops in.
+let pinDropRequestedAt = 0;
+
+export function dropNextPin() {
+  pinDropRequestedAt = Date.now();
+}
 
 const Markers = {
   active: (): Marker => {
-    const marker = new Marker({ color: '#111111' });
+    const marker = new Marker({ color: PIN_COLOR });
     marker.getElement().classList.add('cursor-pointer');
+    // Long enough to look up the place held on, not so long a later pin drops instead.
+    if (Date.now() - pinDropRequestedAt < 5000) {
+      marker.getElement().classList.add('pin-drop');
+      pinDropRequestedAt = 0;
+    }
     return marker;
   },
   inactive: (): Marker => {
-    const marker = new Marker({ color: '#11111155' });
+    const marker = new Marker({ color: `${PIN_COLOR}55` });
     marker.getElement().classList.add('cursor-pointer');
     return marker;
   },
@@ -72,7 +88,7 @@ const Markers = {
     return new Marker({ element, anchor: 'bottom', offset: [0, -10] });
   },
   tripEnd: (): Marker => {
-    return new Marker({ color: '#111111' });
+    return new Marker({ color: PIN_COLOR });
   },
   maneuver: (icon: string, rotation: number = 0): Marker => {
     const element = document.createElement('div');
@@ -154,10 +170,15 @@ export function focusTripStep(position: LngLat, callout: StepCallout) {
     Markers.legCallout(callout).setLngLat(position),
   );
   map?.flyTo(position, { zoom: 16 });
+  // Clicking elsewhere on the map dismisses it.
+  map?.offMapEvent('click', hideTripStepCallout);
+  map?.onMapEvent('click', hideTripStepCallout);
 }
 
 export function hideTripStepCallout() {
-  getBaseMap()?.removeMarker(TRIP_STEP_CALLOUT_KEY);
+  const map = getBaseMap();
+  map?.removeMarker(TRIP_STEP_CALLOUT_KEY);
+  map?.offMapEvent('click', hideTripStepCallout);
 }
 
 export function hideElevationScrubber() {
