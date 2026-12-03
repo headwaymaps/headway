@@ -4,6 +4,8 @@ import SwiftUI
 /// scrubber shared with the map.
 struct ElevationChart: View {
   let elevation: LegElevation
+  /// How far along the leg each stop on the way is.
+  let stopMeters: [Double]
   /// How far along the leg the scrubber is, as a fraction, or nil when it's hidden.
   @Binding var scrubFraction: Double?
   /// Whether the rider can scrub the chart and pick its climbs.
@@ -34,6 +36,16 @@ struct ElevationChart: View {
 
         ForEach(elevation.annotatedClimbs, id: \.self) { climb in
           climbLabel(climb, layout: layout)
+        }
+
+        // Drawn like the stops' markers on the map.
+        ForEach(stopMeters, id: \.self) { meters in
+          if let point = layout.point(atMeters: meters) {
+            Circle().fill(.white).overlay(Circle().stroke(Color.hw_activeRoute, lineWidth: 2))
+              .frame(width: 8, height: 8)
+              .position(point)
+              .allowsHitTesting(false)
+          }
         }
 
         if let scrubPoint = layout.point(atFraction: scrubFraction) {
@@ -139,6 +151,13 @@ struct ElevationChartLayout {
     return Path { path in path.addLines(along) }
   }
 
+  /// The point on the line `meters` along the leg.
+  func point(atMeters meters: Double) -> CGPoint? {
+    let profile = elevation.profile
+    let start = profile.first!.distance
+    return point(atFraction: (meters - start) / (profile.last!.distance - start))
+  }
+
   /// The point on the line `fraction` of the way across.
   func point(atFraction fraction: Double?) -> CGPoint? {
     guard let fraction else {
@@ -183,7 +202,9 @@ struct ElevationTotals: View {
 #Preview("Elevation chart") {
   let trip = FixtureData.bikeGradeTrips[0]
   return VStack(alignment: .leading, spacing: 0) {
-    ElevationChart(elevation: trip.elevation!, scrubFraction: .constant(0.3)).frame(height: 100)
+    ElevationChart(
+      elevation: trip.elevation!, stopMeters: trip.stopMeters, scrubFraction: .constant(0.3)
+    ).frame(height: 100)
     ElevationTotals(trip: trip, elevation: trip.elevation!).hwText(.secondary)
   }.padding()
 }

@@ -38,7 +38,7 @@ struct TripList: View {
                     TransitPlanItem(
                       group: group, trip: trip,
                       onSelect: { tripPlan.selectedTrip = $0 },
-                      onFocusLeg: { focus(legIdx: $0, of: trip) }
+                      onFocus: { focus($0, of: trip) }
                     ) {
                       tripPlan.selectedTrip = trip
                       tripPlan.isShowingSteps = true
@@ -107,12 +107,12 @@ struct TripList: View {
   }
 
   /// Picks `trip`, or once it's picked, zooms to where its leg at `legIdx` starts.
-  private func focus(legIdx: Int, of trip: Trip) {
+  private func focus(_ step: TripPlan.FocusedStep, of trip: Trip) {
     guard tripPlan.selectedTrip == trip else {
       tripPlan.selectedTrip = trip
       return
     }
-    tripPlan.focusedStep = trip.legs[legIdx].focusedStep
+    tripPlan.focusedStep = step
   }
 
   /// Rounds the list's outer corners, like the From/To field above it.
@@ -134,7 +134,7 @@ struct TripList: View {
       do {
         self.tripPlan.selectedRoute = .success(
           try await DirectionsService().route(
-            from: trip.from, to: trip.to, mode: tripPlan.mode,
+            from: trip.from, vias: tripPlan.vias.map(\.location), to: trip.to, mode: tripPlan.mode,
             transitWithBike: tripPlan.bringsBike, tripIdx: tripIdx))
       } catch {
         self.tripPlan.selectedRoute = .failure(error)

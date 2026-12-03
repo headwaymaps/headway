@@ -127,7 +127,7 @@ final class TripTest: XCTestCase {
     func keyed(_ key: String) -> Trip {
       var itinerary = original.raw
       itinerary.tripKey = key
-      return Trip(itinerary: itinerary, from: original.from, to: original.to)
+      return Trip(itinerary: itinerary, from: original.from, vias: [], to: original.to)
     }
     XCTAssertEqual(TripGroup.group([keyed("a"), keyed("a")]).count, 1)
     XCTAssertEqual(TripGroup.group([keyed("a"), keyed("b")]).count, 2)
@@ -216,7 +216,7 @@ final class TripTest: XCTestCase {
       leg.modeLeg = .transit(transitLeg)
       return leg
     }
-    return Trip(itinerary: itinerary, from: trip.from, to: trip.to)
+    return Trip(itinerary: itinerary, from: trip.from, vias: [], to: trip.to)
   }
 
   func testErrorResponse() {
@@ -230,6 +230,7 @@ final class TripTest: XCTestCase {
       from: DateComponents(year: 2024, month: 12, day: 30, hour: 12))!
     let params = TripPlanNetworkClient.QueryParams(
       from: LngLat(lng: -122.378248, lat: 47.563412),
+      vias: [],
       to: LngLat(lng: -122.331856, lat: 47.599091),
       modes: [.transit],
       measurementSystem: .imperial,
@@ -237,5 +238,26 @@ final class TripTest: XCTestCase {
 
     let dateTime = params.asQueryItems.first { $0.name == "dateTime" }?.value
     XCTAssertEqual(dateTime, "2024-12-30T12:00")
+  }
+
+  func testViasAreSentInOrder() {
+    let params = TripPlanNetworkClient.QueryParams(
+      from: LngLat(lng: -122.3, lat: 47.6),
+      vias: [LngLat(lng: -122.31, lat: 47.61), LngLat(lng: -122.32, lat: 47.62)],
+      to: LngLat(lng: -122.4, lat: 47.7),
+      modes: [.bike],
+      measurementSystem: .imperial,
+      tripDate: .departNow)
+
+    let viaPlaces = params.asQueryItems.first { $0.name == "viaPlaces" }?.value
+    XCTAssertEqual(viaPlaces, "-122.31,47.61;-122.32,47.62")
+  }
+
+  func testNoViasSendsNone() {
+    let params = TripPlanNetworkClient.QueryParams(
+      from: LngLat(lng: -122.3, lat: 47.6), vias: [], to: LngLat(lng: -122.4, lat: 47.7),
+      modes: [.bike], measurementSystem: .imperial, tripDate: .departNow)
+
+    XCTAssertNil(params.asQueryItems.first { $0.name == "viaPlaces" })
   }
 }

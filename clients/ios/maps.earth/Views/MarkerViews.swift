@@ -136,3 +136,50 @@ struct StepCallout: View {
     }
   }
 }
+
+/// A stop the trip passes through on its way.
+class ViaAnnotation: MLNPointAnnotation {
+  init(location: LngLat) {
+    super.init()
+    self.coordinate = location.asCoordinate
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+}
+
+/// A stop along the way, as drawn on the map.
+struct ViaDot: View {
+  static let size: CGFloat = 14
+
+  var body: some View {
+    Circle()
+      .strokeBorder(Color.hw_activeRoute, lineWidth: 3)
+      .background(Circle().fill(.white))
+      .frame(width: Self.size, height: Self.size)
+  }
+}
+
+/// A via's dot.
+class ViaMarkerView: MLNAnnotationView {
+  init() {
+    super.init(reuseIdentifier: nil)
+    self.frame = CGRect(x: 0, y: 0, width: ViaDot.size, height: ViaDot.size)
+    let dot = UIHostingController(rootView: ViaDot()).view!
+    dot.backgroundColor = .clear
+    dot.frame = bounds
+    addSubview(dot)
+    isUserInteractionEnabled = false
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+}
+
+extension UIImage {
+  /// The pin MapLibre draws a place with.
+  static let mapPin = UIImage(
+    named: "default_marker", in: Bundle(for: MLNMapView.self), compatibleWith: nil)!
+}

@@ -130,31 +130,46 @@ struct ManeuverList: View {
     }
 
     VStack(alignment: .leading) {
-      HStack {
-        Text("\(trip.durationFormatted) (\(trip.distanceFormatted))").hwText(.heading)
+      HStack(alignment: .top) {
+        StepsSummary(trip: trip)
         Spacer()
         if let onGo {
           GoButton(action: onGo).scenePadding(.trailing)
         }
       }.scenePadding(.leading)
-      List {
-        if let elevation = trip.elevation {
-          ElevationChart(
-            elevation: elevation, scrubFraction: $tripPlan.scrubFraction,
-            onSelectClimb: { tripPlan.select(climb: $0, of: elevation) }
-          ).frame(height: 100)
-          steepSections(elevation)
-        }
-        ForEach(maneuversElements) { el in
-          let maneuver = el.maneuver
-          Button {
-            tripPlan.focusedStep = TripPlan.FocusedStep(
-              location: maneuver.startPoint.lngLat, label: .text(maneuver.instruction ?? ""))
-          } label: {
-            maneuverRow(maneuver)
-          }.buttonStyle(.plain)
-        }
-      }.hwListStyle()
+      ScrollViewReader { scroller in
+        List {
+          StepsStopList(trip: trip) { idx in
+            let stop = trip.stops[idx]
+            tripPlan.focusedStep = stop.focusedStep
+            // A walk, ride, or drive lists no stops, so the turn nearest one stands in for it.
+            let nearest = maneuversElements.min {
+              $0.maneuver.startPoint.lngLat.distance(to: stop.location)
+                < $1.maneuver.startPoint.lngLat.distance(to: stop.location)
+            }
+            if let nearest {
+              withAnimation { scroller.scrollTo(nearest.id, anchor: .center) }
+            }
+          }
+          if let elevation = trip.elevation {
+            ElevationChart(
+              elevation: elevation, stopMeters: trip.stopMeters,
+              scrubFraction: $tripPlan.scrubFraction,
+              onSelectClimb: { tripPlan.select(climb: $0, of: elevation) }
+            ).frame(height: 100)
+            steepSections(elevation)
+          }
+          ForEach(maneuversElements) { el in
+            let maneuver = el.maneuver
+            Button {
+              tripPlan.focusedStep = TripPlan.FocusedStep(
+                location: maneuver.startPoint.lngLat, label: .text(maneuver.instruction ?? ""))
+            } label: {
+              maneuverRow(maneuver)
+            }.buttonStyle(.plain)
+          }
+        }.hwListStyle()
+      }
     }
   }
 

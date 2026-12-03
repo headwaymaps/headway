@@ -18,10 +18,11 @@ struct DirectionsService {
   }
 
   @MainActor
-  func routes(from: Place, to: Place, mode: TravelMode, transitWithBike: Bool) async throws
-    -> [Route]
+  func routes(from: Place, vias: [LngLat], to: Place, mode: TravelMode, transitWithBike: Bool)
+    async throws -> [Route]
   {
-    let options = routeOptions(from: from, to: to, mode: mode, transitWithBike: transitWithBike)
+    let options = routeOptions(
+      from: from, vias: vias, to: to, mode: mode, transitWithBike: transitWithBike)
 
     print(
       "[\(type(of:self))] Calculating directions with URL: \(mlnDirections.url(forCalculating: options))"
@@ -48,11 +49,13 @@ struct DirectionsService {
   /// - Parameters:
   ///   - tripIdx: Try to match this trip. This is a hack. We have a trips API and a Directions API.
   ///                    In theory they should correspond to the same Route, but the API formats are different.
-  func route(from: Place, to: Place, mode: TravelMode, transitWithBike: Bool, tripIdx: Int)
+  func route(
+    from: Place, vias: [LngLat], to: Place, mode: TravelMode, transitWithBike: Bool, tripIdx: Int
+  )
     async throws -> Route
   {
     let routes = try await self.routes(
-      from: from, to: to, mode: mode, transitWithBike: transitWithBike)
+      from: from, vias: vias, to: to, mode: mode, transitWithBike: transitWithBike)
 
     guard let route = routes[getOrNil: tripIdx] else {
       assertionFailure("route at idx was unexpectedly nil")
@@ -66,7 +69,9 @@ struct DirectionsService {
   }
 
   @MainActor
-  private func routeOptions(from: Place, to: Place, mode: TravelMode, transitWithBike: Bool)
+  private func routeOptions(
+    from: Place, vias: [LngLat], to: Place, mode: TravelMode, transitWithBike: Bool
+  )
     -> RouteOptions
   {
     let waypoints = [from, to].map { Waypoint(location: $0.location.asCLLocation, name: $0.name) }
@@ -82,11 +87,14 @@ struct DirectionsService {
       let travelmuxOptions = TravelmuxRouteOptions(
         waypoints: waypoints, profileIdentifier: profileIdentifier)
       travelmuxOptions.modes = modes
+      travelmuxOptions.vias = vias
       options = travelmuxOptions
     } else if mlnDirections == Env.current.valhallaDirectionsService {
+      assert(vias.isEmpty, "only travelmux routes through vias")
       options = ValhallaRouteOptions(
         waypoints: waypoints, profileIdentifier: profileIdentifier)
     } else if mlnDirections == Env.current.mapboxDirectionsService {
+      assert(vias.isEmpty, "only travelmux routes through vias")
       options = RouteOptions(waypoints: waypoints, profileIdentifier: profileIdentifier)
     } else {
       fatalError("unknown directions service: \(String(describing: mlnDirections))")
@@ -192,6 +200,9 @@ class TravelmuxRouteOptions: RouteOptions {
   }
 
   var modes: [TravelMode] = []
+  /// Passed through rather than as waypoints: each waypoint would start a leg of its own, but
+  /// travelmux plans the trip as one leg.
+  var vias: [LngLat] = []
 
   open override var params: [URLQueryItem] {
     assert(!modes.isEmpty)
@@ -200,14 +211,15 @@ class TravelmuxRouteOptions: RouteOptions {
     let to = LngLat(coord: self.waypoints[1].coordinate)
 
     let params = TripPlanClient.RealClient.QueryParams(
-      from: from, to: to, modes: self.modes, measurementSystem: self.distanceMeasurementSystem,
-      tripDate: .departNow)
+      from: from, vias: vias, to: to, modes: self.modes,
+      measurementSystem: self.distanceMeasurementSystem, tripDate: .departNow)
     return params.asQueryItems
   }
 
   override func copy(with zone: NSZone? = nil) -> Any {
     let options = super.copy(with: zone) as! TravelmuxRouteOptions
     options.modes = self.modes
+    options.vias = self.vias
     return options
   }
 }

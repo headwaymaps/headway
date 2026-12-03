@@ -138,8 +138,12 @@ struct HomeView: View {
       logger.debug(
         "selectedTrip did change -> \(String(describing: newValue))"
       )
+      let keepsMapView = newValue != nil && newValue == tripPlan.tripKeepingMapView
+      tripPlan.tripKeepingMapView = nil
       if let newValue = newValue {
-        self.pendingMapFocus = .trip(newValue)
+        if !keepsMapView {
+          self.pendingMapFocus = .trip(newValue)
+        }
         self.placeDetailsDetent = minDetentHeight
       } else {
         self.placeDetailsDetent = .medium
@@ -200,7 +204,7 @@ struct HomeView: View {
           logger.error("error while fetching place from url: \(url), error: \(error)")
         }
       }
-    case .directions(let travelMode, let from, let to):
+    case .directions(let travelMode, let from, let vias, let to):
       Task {
         self.tripPlan.clear()
         self.tripPlan.mode = travelMode
@@ -209,20 +213,22 @@ struct HomeView: View {
             // Will the user be surprised that the preferred travel mode is set here?
             await preferences.setPreferredTravelMode(travelMode)
           }
-          if let from {
-            let fromPlace = try await GeocodeClient().details(placeID: from)
-            self.tripPlan.navigateFrom = fromPlace
-          }
-          if let to {
-            let toPlace = try await GeocodeClient().details(placeID: to)
-            // This is a bit problematic, and I will probably regret it.
-            // selectedPlace must be non-nil to present the route sheet.
-            // *but* it might be disorienting to clobber an existing selected place.
-            if selectedPlace == nil {
-              selectedPlace = toPlace
+          let geocoder = GeocodeClient()
+          var places: [Place?] = []
+          for placeID in [from] + vias.map(Optional.some) + [to] {
+            guard let placeID else {
+              places.append(nil)
+              continue
             }
-            self.tripPlan.navigateTo = toPlace
+            places.append(try await geocoder.details(placeID: placeID))
           }
+          // This is a bit problematic, and I will probably regret it.
+          // selectedPlace must be non-nil to present the route sheet.
+          // *but* it might be disorienting to clobber an existing selected place.
+          if selectedPlace == nil, let toPlace = places.last! {
+            selectedPlace = toPlace
+          }
+          self.tripPlan.setStops(places.map { TripStop(place: $0) })
         } catch {
           logger.error("error while fetching places from url: \(url), error: \(error)")
         }

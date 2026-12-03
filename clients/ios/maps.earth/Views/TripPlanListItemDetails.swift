@@ -19,7 +19,8 @@ struct NonTransitPlanItem: View {
           HStack(spacing: Space.xs) {
             // Only a glance here: its steps are where the chart can be scrubbed.
             ElevationChart(
-              elevation: elevation, scrubFraction: .constant(nil), isInteractive: false
+              elevation: elevation, stopMeters: trip.stopMeters, scrubFraction: .constant(nil),
+              isInteractive: false
             ).frame(height: 40)
             ElevationTotals(trip: trip, elevation: elevation, isStacked: true)
               .hwText(.caption).fontWeight(.medium)
@@ -50,14 +51,8 @@ struct TripRowFigures<Departure: View>: View {
         }
       }
       departure
-      Text(summaryFormatted).hwText(.secondary)
+      Text(trip.summaryFormatted).hwText(.secondary)
     }
-  }
-
-  /// "5:13 PM ETA · 3.1 miles". A transit trip's distance says little about it, so it goes without.
-  private var summaryFormatted: String {
-    let eta = "\(trip.endTime.formatted(date: .omitted, time: .shortened)) ETA"
-    return trip.raw.mode == .transit ? eta : "\(eta) · \(trip.distanceFormatted)"
   }
 }
 
@@ -121,8 +116,8 @@ struct TransitPlanItem: View {
   /// Whichever of the group's departures is picked.
   var trip: Trip
   var onSelect: ((Trip) -> Void)
-  /// The rider tapped the pill of the leg at this index.
-  var onFocusLeg: ((Int) -> Void)
+  /// The rider tapped a leg's pill, or a stop between two.
+  var onFocus: ((TripPlan.FocusedStep) -> Void)
   var onShowNavigation: (() -> Void)
 
   var body: some View {
@@ -140,7 +135,7 @@ struct TransitPlanItem: View {
         GoButton(title: "Steps", action: onShowNavigation)
       }
       // Below the button rather than beside it, so they have the row's whole width.
-      LegPills(group: group, trip: trip, onFocusLeg: onFocusLeg)
+      LegPills(group: group, trip: trip, onFocus: onFocus)
       if group.trips.count > 1 {
         DepartureChips(group: group, selected: trip, onSelect: onSelect)
       }
@@ -152,21 +147,34 @@ struct TransitPlanItem: View {
 struct LegPills: View {
   var group: TripGroup
   var trip: Trip
-  var onFocusLeg: ((Int) -> Void)
+  var onFocus: ((TripPlan.FocusedStep) -> Void)
 
   var body: some View {
     // Room above for the badges hanging off a wrapped row's pills.
     FlowLayout(spacing: Space.s) {
       ForEach(Array(group.listedLegs.enumerated()), id: \.element.legIdx) { listedIdx, listed in
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
           if listedIdx > 0 {
-            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
-              .foregroundStyle(.secondary)
-              // Clear of the badges hanging off the previous pill's corner.
-              .padding(.leading, 4)
+            Group {
+              if let stopLegIdx = stopLegIdx(before: listedIdx) {
+                Button {
+                  onFocus(trip.focusedStop(departingLeg: trip.legs[stopLegIdx]))
+                } label: {
+                  ViaDot().scaleEffect(0.8)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(trip.stopName(departingLeg: trip.legs[stopLegIdx]))
+              } else {
+                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                  .foregroundStyle(.secondary)
+              }
+            }
+            // Midway between the pills, clear of the badges hanging off the previous one's corner.
+            .padding(.leading, 4)
+            .padding(.trailing, Space.s + 4)
           }
           Button {
-            onFocusLeg(listed.legIdx)
+            onFocus(trip.legs[listed.legIdx].focusedStep)
           } label: {
             RoutePill(badge: listed.badge, realTime: trip.legs[listed.legIdx].isRealTime)
           }
@@ -175,6 +183,14 @@ struct LegPills: View {
         }
       }
     }.padding(.top, 4)
+  }
+
+  /// The leg setting off from a stop on the way between the pill at `listedIdx` and the one
+  /// before it, if there is one.
+  private func stopLegIdx(before listedIdx: Int) -> Int? {
+    let listed = group.listedLegs
+    let (from, to) = (listed[listedIdx - 1].legIdx, listed[listedIdx].legIdx)
+    return trip.stopLegIndices.first { from < $0 && $0 <= to }
   }
 }
 
@@ -412,7 +428,7 @@ func shortDuration(from: Date, to: Date) -> String {
 #Preview("transit") {
   let trip = FixtureData.transitTripPlan.selectedTrip!
   let group = TripGroup.group(FixtureData.transitTrips)[0]
-  return TransitPlanItem(group: group, trip: trip, onSelect: { _ in }, onFocusLeg: { _ in }) {
+  return TransitPlanItem(group: group, trip: trip, onSelect: { _ in }, onFocus: { _ in }) {
     let _ = print("tapped")
   }
 }

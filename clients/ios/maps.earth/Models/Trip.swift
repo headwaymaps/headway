@@ -220,7 +220,11 @@ struct Trip: Identifiable {
 
   let id: UUID
   let from: Place
+  /// The stops on the way, in order.
+  let vias: [Place]
   let to: Place
+  /// Every stop, from start to end.
+  var stops: [Place] { [from] + vias + [to] }
 
   /// leave nil to use the current Locale
   var _formatLocale: Locale?
@@ -312,12 +316,50 @@ struct Trip: Identifiable {
     departureTime.formatted(Date.FormatStyle().hour().minute())
   }
 
+  /// The legs setting off from a stop on the way. OTP only splits a stretch of the same
+  /// self-powered mode at a stop.
+  var stopLegIndices: [Int] {
+    legs.indices.dropFirst().filter { idx in
+      let (before, leg) = (legs[idx - 1], legs[idx])
+      return before.transitLeg == nil && leg.transitLeg == nil && before.mode == leg.mode
+    }
+  }
+
+  /// "5:13 PM ETA · 3.1 miles". A transit trip's distance says little about it, so it goes without.
+  var summaryFormatted: String {
+    let eta = "\(endTime.formatted(date: .omitted, time: .shortened)) ETA"
+    return raw.mode == .transit ? eta : "\(eta) · \(distanceFormatted)"
+  }
+
+  /// How far along the trip each stop on the way is, for a trip of one self-powered leg.
+  var stopMeters: [Double] {
+    guard legs.count == 1, case .nonTransit(let nonTransitLeg) = legs[0].modeLeg else {
+      return []
+    }
+    return nonTransitLeg.stops.map(\.distanceMeters)
+  }
+
+  /// Where the map zooms to for the stop on the way that `leg` sets off from, named for it.
+  func focusedStop(departingLeg leg: TripLeg) -> TripPlan.FocusedStep {
+    TripPlan.FocusedStep(
+      location: leg.fromPlace.location, label: .text(stopName(departingLeg: leg)))
+  }
+
+  /// The name of the stop on the way that `leg` sets off from: whichever of `vias` is nearest.
+  func stopName(departingLeg leg: TripLeg) -> String {
+    let nearest = vias.min {
+      $0.location.distance(to: leg.fromPlace.location)
+        < $1.location.distance(to: leg.fromPlace.location)
+    }
+    return nearest?.name ?? leg.fromPlace.name ?? ""
+  }
+
   /// The transit patterns this trip rides, which is what vehicle positions are keyed by.
   var patternCodes: [String] {
     self.legs.compactMap { $0.transitLeg?.patternCode }
   }
 
-  init(itinerary: Itinerary, from: Place, to: Place) {
+  init(itinerary: Itinerary, from: Place, vias: [Place], to: Place) {
     self.id = UUID()
     self.raw = itinerary
     self.legs = itinerary.legs.map { itineraryLeg in
@@ -345,6 +387,7 @@ struct Trip: Identifiable {
       )
     }
     self.from = from
+    self.vias = vias
     self.to = to
     if self.legs.count == 1, case .nonTransit(let nonTransitLeg) = self.legs[0].modeLeg {
       self.elevation = Self.drawable(nonTransitLeg.elevation)

@@ -78,53 +78,329 @@ struct ModePicker: View {
   }
 }
 
-struct OriginDestinationFieldSet: View {
-  @Binding var navigateFrom: Place?
-  @Binding var navigateTo: Place?
-  var swapEndpoints: () -> Void
+/// The trip's stops, from start to end: each a field to pick its place, with a handle to drag it
+/// into a new order.
+struct StopFieldSet: View {
+  @ObservedObject var tripPlan: TripPlan
+  @ScaledMetric private var rowHeight: CGFloat = 40
+  @Environment(\.displayScale) private var displayScale
+  /// Where a stop being searched for will go.
+  @State private var insertingAt: Int?
+  /// The stop "Add stop" was dragged above, or nil when it's after the last. Stops added there
+  /// go above that stop too, so "Add stop" stays where it was put.
+  @State private var newStopBefore: TripStop.ID?
+  /// The row being dragged by its handle to a new place in the list.
+  @State private var reorder: Reorder?
 
-  @ScaledMetric var swapButtonDiameter: CGFloat = 32
-  let swapButtonInset: CGFloat = 12
+  private enum Row: Hashable {
+    case stop(TripStop.ID)
+    /// "Add stop", which can be dragged to where the new stop should go.
+    case newStop
+  }
+
+  private struct Reorder {
+    var row: Row
+    var from: Int
+    var dy: CGFloat
+  }
+
+  private let railWidth: CGFloat = 36
+  /// Like the route on the map.
+  private let railColor = Color.hw_activeRoute
+
+  private var rows: [Row] {
+    var rows = tripPlan.stops.map { Row.stop($0.id) }
+    if tripPlan.navigateFrom != nil && tripPlan.navigateTo != nil {
+      let slot = newStopBefore.flatMap { id in tripPlan.stops.firstIndex { $0.id == id } }
+      rows.insert(.newStop, at: slot ?? rows.count)
+    }
+    return rows
+  }
 
   var body: some View {
-    let placeTrailingInset = swapButtonDiameter + swapButtonInset + 8
+    // Read now: closing the sheet clears it before the picked place arrives.
+    let insertingAt = insertingAt
     VStack(spacing: 0) {
-      PlaceField(header: "From", place: $navigateFrom, trailingInset: placeTrailingInset)
-      Divider()
-        .padding(.trailing, placeTrailingInset)
-        .overlay(alignment: .trailing) {
-          SwapButton(diameter: swapButtonDiameter, action: swapEndpoints)
-            .padding(.trailing, swapButtonInset)
+      ForEach(Array(rows.enumerated()), id: \.element) { position, row in
+        VStack(spacing: 0) {
+          if position > 0 {
+            // Clear of the rail, so its line runs unbroken from row to row.
+            Divider().padding(.leading, railWidth)
+          }
+          switch row {
+          case .stop(let id):
+            stopRow(index: tripPlan.stops.firstIndex { $0.id == id }!, position: position)
+          case .newStop:
+            addStopRow(position: position)
+          }
         }
-        // keep the button above the To row so it gets the taps
-        .zIndex(1)
-      PlaceField(header: "To", place: $navigateTo, trailingInset: placeTrailingInset)
+        .background { rowBackground }
+        .reorderable(isDragged: reorder?.row == row, offset: reorderOffset(of: position))
+        .animation(.easeOut(duration: 0.15), value: reorderTarget)
+      }
     }
-    .background(Color.hw_searchFieldBackground)
-    .cornerRadius(8)
+    // One line behind every row, so it has no seams between them.
+    .background(alignment: .topLeading) {
+      railLine.animation(.easeOut(duration: 0.15), value: reorderTarget)
+    }
+    .background(Color.white)
+    .clipShape(RoundedRectangle(cornerRadius: 8))
+    .sheet(isPresented: isSearchingForNewStop) {
+      PlaceSearchSheet(title: "Add a Stop", placeholder: "Stop", isPresented: isSearchingForNewStop)
+      {
+        place in
+        guard let insertingAt else { return }
+        withAnimation(.easeOut(duration: 0.15)) {
+          tripPlan.insertStop(place, at: insertingAt)
+        }
+      }
+    }
+  }
+
+  private var isSearchingForNewStop: Binding<Bool> {
+    Binding {
+      insertingAt != nil
+    } set: { isPresented in
+      if !isPresented {
+        insertingAt = nil
+      }
+    }
+  }
+
+  private func stopRow(index: Int, position: Int) -> some View {
+    let stop = tripPlan.stops[index]
+    let canRemove = tripPlan.stops.count > 2
+    return HStack(spacing: 0) {
+      // A tap shows the stop on the map.
+      reorderHandle(
+        .stop(stop.id), from: position,
+        onTap: {
+          guard let place = stop.place else { return }
+          tripPlan.focusedStep = TripPlan.FocusedStep(
+            location: place.location, label: .text(place.name))
+        }
+      ) {
+        StopDot(index: index, count: tripPlan.stops.count, isSet: stop.place != nil)
+      }
+      PlaceField(label: label(index), place: place(of: stop))
+        .accessibilityIdentifier("stop")
+      Button {
+        remove(stop)
+      } label: {
+        Image(systemName: "xmark.circle")
+          .font(.body.weight(.light))
+          .foregroundStyle(Color.hw_fieldLabel)
+          .frame(width: 36)
+          .frame(maxHeight: .infinity)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .opacity(canRemove ? 1 : 0)
+      .disabled(!canRemove)
+      .accessibilityLabel("Remove stop")
+    }
+    .padding(.trailing, Space.xs)
+    .background { rowBackground }
+    .frame(height: rowHeight)
+  }
+
+  /// The rail beside the rows: a line from the first stop's marker to the last's, as they'd sit
+  /// if a row being dragged were dropped now.
+  private var railLine: some View {
+    // Each row below a divider, a pixel high.
+    let center = { (position: Int) in
+      CGFloat(position) * (rowHeight + 1 / displayScale) + rowHeight / 2
+    }
+    let centers = rows.indices.filter { rows[$0] != .newStop }.map { position in
+      if let reorder, let target = reorderTarget, position == reorder.from {
+        return center(target)
+      }
+      return center(position) + reorderOffset(of: position)
+    }
+    let (top, bottom) = (centers.min()!, centers.max()!)
+    return Rectangle().fill(railColor)
+      .frame(width: 4, height: bottom - top)
+      .frame(width: railWidth)
+      .offset(y: top)
+  }
+
+  /// A row's background, leaving the rail beside it to show through, even while it's lifted.
+  private var rowBackground: some View {
+    Color.white.padding(.leading, railWidth)
+  }
+
+  /// Holding what's at the head of a row lifts the row, to drag it elsewhere. A quick drag
+  /// scrolls instead, which is what's more often meant.
+  private func reorderHandle<Handle: View>(
+    _ row: Row, from position: Int, onTap: @escaping () -> Void,
+    @ViewBuilder handle: () -> Handle
+  ) -> some View {
+    handle()
+      .frame(width: railWidth)
+      .frame(maxHeight: .infinity)
+      .overlay(
+        HoldToDrag(
+          onTap: onTap,
+          onLift: {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            withAnimation(.easeOut(duration: 0.15)) {
+              reorder = Reorder(row: row, from: position, dy: 0)
+            }
+          },
+          onDrag: { reorder?.dy = $0 },
+          onDrop: drop)
+      )
+      .accessibilityLabel("Reorder")
+      .accessibilityIdentifier(row == .newStop ? "reorder-new-stop" : "reorder-stop")
+  }
+
+  private func addStopRow(position: Int) -> some View {
+    HStack(spacing: 0) {
+      // A tap adds a stop, like the row beside it.
+      reorderHandle(
+        .newStop, from: position,
+        onTap: { insertingAt = position }
+      ) {
+        Image(systemName: "plus.circle.fill")
+          .font(.body)
+          .foregroundStyle(Color.hw_fieldLabel)
+          .background(Circle().fill(Color.white))
+      }
+      Button {
+        insertingAt = position
+      } label: {
+        HStack(spacing: Space.m) {
+          Text("Add stop").foregroundColor(.black)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.leading, Space.xs)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+    }
+    .padding(.trailing, Space.xs)
+    .frame(height: rowHeight)
+    .background { rowBackground }
+  }
+
+  // MARK: Reordering
+
+  /// Where the dragged row would land if let go now.
+  private var reorderTarget: Int? {
+    guard let reorder else { return nil }
+    let moved = reorder.from + Int((reorder.dy / rowHeight).rounded())
+    return min(max(moved, 0), rows.count - 1)
+  }
+
+  /// The dragged row follows the finger; the others make room where it would land.
+  private func reorderOffset(of position: Int) -> CGFloat {
+    guard let reorder, let target = reorderTarget else { return 0 }
+    let from = reorder.from
+    if position == from { return reorder.dy }
+    if from < position && position <= target { return -rowHeight }
+    if target <= position && position < from { return rowHeight }
+    return 0
+  }
+
+  private func drop() {
+    guard let reorder, let target = reorderTarget else { return }
+    var newRows = rows
+    newRows.move(fromOffsets: [reorder.from], toOffset: target > reorder.from ? target + 1 : target)
+    let newStopIds = newRows.compactMap { row -> TripStop.ID? in
+      guard case .stop(let id) = row else { return nil }
+      return id
+    }
+    withAnimation(.easeOut(duration: 0.15)) {
+      self.reorder = nil
+      // "Add stop" is only listed once both ends are set.
+      if let slot = newRows.firstIndex(of: .newStop) {
+        newStopBefore = slot < newStopIds.count ? newStopIds[slot] : nil
+      }
+      if case .stop(let id) = reorder.row {
+        let from = tripPlan.stops.firstIndex { $0.id == id }!
+        let to = newStopIds.firstIndex(of: id)!
+        if from != to {
+          tripPlan.moveStops(fromOffsets: [from], toOffset: to > from ? to + 1 : to)
+        }
+      }
+    }
+  }
+
+  private func remove(_ stop: TripStop) {
+    withAnimation(.snappy) {
+      tripPlan.removeStop(id: stop.id)
+    }
+  }
+
+  private func label(_ index: Int) -> String? {
+    if index == 0 { return "From" }
+    if index == tripPlan.stops.count - 1 { return "To" }
+    return nil
+  }
+
+  private func place(of stop: TripStop) -> Binding<Place?> {
+    Binding(
+      get: { stop.place },
+      set: { tripPlan.setPlace($0, of: stop.id) })
   }
 }
 
-/// Exchanges a trip's start and end.
-struct SwapButton: View {
-  var diameter: CGFloat
-  var action: () -> Void
+/// A tap, or a hold that then drags. UIKit's long press leaves a quick drag to the scroll view
+/// around it, where a SwiftUI gesture takes it.
+private struct HoldToDrag: UIViewRepresentable {
+  var onTap: () -> Void
+  var onLift: () -> Void
+  /// How far the finger has moved down since the hold began.
+  var onDrag: (CGFloat) -> Void
+  var onDrop: () -> Void
 
-  @State private var rotation: Double = 0
+  func makeUIView(context: Context) -> UIView {
+    let view = UIView()
+    let hold = UILongPressGestureRecognizer(
+      target: context.coordinator, action: #selector(Coordinator.held))
+    hold.minimumPressDuration = 0.3
+    view.addGestureRecognizer(hold)
+    view.addGestureRecognizer(
+      UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped)))
+    return view
+  }
 
-  var body: some View {
-    Button {
-      withAnimation(.easeOut(duration: 0.3)) { rotation += 180 }
-      action()
-    } label: {
-      Image(systemName: "arrow.up.arrow.down")
-        .font(.system(size: diameter * 0.45, weight: .semibold))
-        .foregroundColor(.hw_darkGray)
-        .rotationEffect(.degrees(rotation))
-        .frame(width: diameter, height: diameter)
-        .background(Circle().fill(Color.hw_sheetBackground))
+  func updateUIView(_ view: UIView, context: Context) {
+    context.coordinator.parent = self
+  }
+
+  func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+  final class Coordinator: NSObject {
+    var parent: HoldToDrag
+    private var startY: CGFloat = 0
+
+    init(parent: HoldToDrag) { self.parent = parent }
+
+    @objc func tapped() { parent.onTap() }
+
+    @objc func held(_ hold: UILongPressGestureRecognizer) {
+      // In the window's space, which doesn't move with the row.
+      let y = hold.location(in: nil).y
+      switch hold.state {
+      case .began:
+        startY = y
+        parent.onLift()
+      case .changed: parent.onDrag(y - startY)
+      default: parent.onDrop()
+      }
     }
-    .accessibilityLabel("Swap start and end")
+  }
+}
+
+extension View {
+  /// A row of the stop list, lifted while dragged and moved to make room for one that is.
+  fileprivate func reorderable(isDragged: Bool, offset: CGFloat) -> some View {
+    self
+      .shadow(color: .black.opacity(isDragged ? 0.2 : 0), radius: 4, y: 2)
+      .offset(y: offset)
+      .zIndex(isDragged ? 1 : 0)
   }
 }
 
@@ -266,9 +542,7 @@ struct TripPlanView: View {
         Task { await preferences.setPreferredTravelMode(newValue) }
       }
 
-      OriginDestinationFieldSet(
-        navigateFrom: $tripPlan.navigateFrom, navigateTo: $tripPlan.navigateTo,
-        swapEndpoints: { tripPlan.swapEndpoints() })
+      StopFieldSet(tripPlan: tripPlan)
 
       if tripPlan.mode == .transit {
         TransitFilters(tripDate: $tripDate, transitWithBike: $tripPlan.transitWithBike)
@@ -286,9 +560,7 @@ struct TripPlanView: View {
       if !Env.current.isMock {
         queryIfReady()
       }
-    }.onChange(of: tripPlan.navigateFrom) { newValue in
-      queryIfReady()
-    }.onChange(of: tripPlan.navigateTo) { newValue in
+    }.onChange(of: tripPlan.stops.map(\.place)) { _ in
       queryIfReady()
     }.onChange(of: tripDate) { newValue in
       queryIfReady()
@@ -307,9 +579,7 @@ struct TripPlanView: View {
           stopNavigation: { didComplete in
             tripPlan.selectedRoute = nil
             if didComplete {
-              self.tripPlan.selectedTrip = nil
-              self.tripPlan.navigateTo = nil
-              self.tripPlan.navigateFrom = nil
+              self.tripPlan.clear()
               self.didCompleteTrip()
             }
           }
@@ -350,17 +620,20 @@ struct TripPlanView: View {
     }
 
     // TODO: track request_id, discard stale results
+    let keepsMapView = tripPlan.takeKeepsMapView()
     tripPlan.pendingTripQueries += 1
     Task {
       defer { tripPlan.pendingTripQueries -= 1 }
       do {
         let trips = try await searcher.query(
-          from: from, to: to, mode: tripPlan.mode, tripDate: tripDate,
+          from: from, vias: tripPlan.vias, to: to, mode: tripPlan.mode,
+          tripDate: tripDate,
           transitWithBike: tripPlan.bringsBike)
 
         await MainActor.run {
           self.tripPlan.trips = trips.mapError { $0 as any Error }
           if case .success(let trips) = trips {
+            self.tripPlan.tripKeepingMapView = keepsMapView ? trips.first : nil
             self.tripPlan.selectedTrip = trips.first
           }
         }
@@ -396,7 +669,8 @@ final class TripSearchManager {
   var nextQueryID: QueryID = 1
 
   func query(
-    from: Place, to: Place, mode: TravelMode, tripDate: TripDateMode, transitWithBike: Bool
+    from: Place, vias: [Place], to: Place, mode: TravelMode, tripDate: TripDateMode,
+    transitWithBike: Bool
   ) async throws
     -> Result<[Trip], TripPlanError>
   {
@@ -407,7 +681,8 @@ final class TripSearchManager {
     let queryID = nextQueryID
     nextQueryID += 1
     let result = try await tripPlanClient.query(
-      from: from, to: to, modes: modes, measurementSystem: measurementSystem, tripDate: tripDate)
+      from: from, vias: vias, to: to, modes: modes, measurementSystem: measurementSystem,
+      tripDate: tripDate)
 
     guard case .success(let trips) = result else {
       return result
@@ -462,6 +737,9 @@ struct TripPlanSheetContents: View {
             .frame(minHeight: geometry.size.height)
         }
       }
+    }
+    .sheet(item: $tripPlan.stopCandidate) { place in
+      StopCandidateSheet(place: place, tripPlan: tripPlan)
     }
     .onChange(of: tripPlan.isShowingSteps) { isShowingSteps in
       if isShowingSteps && detent == .large {
@@ -537,4 +815,33 @@ struct TripPlanSheetContents: View {
     TripPlanSheetContents(tripPlan: tripPlan, didCompleteTrip: {})
   }
   .environmentObject(Preferences.forTesting())
+}
+
+/// A stop's place on the rail beside the trip's fields, drawn like its marker on the map.
+struct StopDot: View {
+  var index: Int
+  var count: Int
+  /// Whether the stop has a place yet.
+  var isSet: Bool
+
+  var body: some View {
+    Group {
+      if !isSet {
+        Circle().strokeBorder(Color.hw_fieldLabel, lineWidth: 2)
+          .background(Circle().fill(Color.white))
+      } else if index == 0 {
+        Circle().strokeBorder(.black, lineWidth: 3)
+          .background(Circle().fill(.white))
+      } else if index == count - 1 {
+        Image(uiImage: .mapPin).resizable().scaledToFit()
+          .frame(height: 50)
+          // Its head where the line ends, as the other dots sit, rather than its whole height.
+          .offset(y: 8)
+      } else {
+        ViaDot()
+      }
+    }
+    .frame(width: ViaDot.size)
+    .frame(height: ViaDot.size)
+  }
 }

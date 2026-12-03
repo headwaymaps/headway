@@ -376,6 +376,8 @@ extension MapViewWrapper: UIViewRepresentable {
     let didFocusStep = context.coordinator.focus(step: self.tripPlan.focusedStep, mapView: mapView)
     let didFocus = didFocusClimb || didFocusStep
     context.coordinator.updateElevationScrubber(mapView: mapView, keepInView: !didFocus)
+    context.coordinator.updateVias(mapView: mapView)
+    context.coordinator.updateStopCandidate(mapView: mapView)
 
     switch userLocationManager.state {
     case .initial:
@@ -540,6 +542,40 @@ extension MapViewWrapper: UIViewRepresentable {
       self.mapView.tripPlan.scrubFraction = leg.fractionNearest(coordinate)
     }
 
+    private var viaAnnotations: [ViaAnnotation] = []
+
+    @MainActor
+    func updateVias(mapView: MLNMapView) {
+      let vias = self.mapView.tripPlan.vias.map(\.location)
+      guard vias != viaAnnotations.map({ LngLat(coord: $0.coordinate) }) else {
+        return
+      }
+      mapView.removeAnnotations(viaAnnotations)
+      viaAnnotations = vias.map(ViaAnnotation.init(location:))
+      mapView.addAnnotations(viaAnnotations)
+    }
+
+    private var stopCandidateAnnotation: MLNPointAnnotation?
+
+    @MainActor
+    func updateStopCandidate(mapView: MLNMapView) {
+      let location = self.mapView.tripPlan.stopCandidate?.location
+      guard location != stopCandidateAnnotation.map({ LngLat(coord: $0.coordinate) }) else {
+        return
+      }
+      if let stopCandidateAnnotation {
+        mapView.removeAnnotation(stopCandidateAnnotation)
+      }
+      stopCandidateAnnotation = location.map {
+        let annotation = MLNPointAnnotation()
+        annotation.coordinate = $0.asCoordinate
+        return annotation
+      }
+      if let stopCandidateAnnotation {
+        mapView.addAnnotation(stopCandidateAnnotation)
+      }
+    }
+
     var focusedClimb: SteepSection?
     var focusedStep: TripPlan.FocusedStep?
     private var stepCallout: StepCalloutAnnotation?
@@ -637,24 +673,48 @@ extension MapViewWrapper: UIViewRepresentable {
       self.mapView.tripPlan.selectedTrip = group.nextDeparture(at: .now)
     }
 
+    /// Where a picked place goes: shown on its own, or offered as a stop while planning a trip.
     @MainActor
-    func mapView(_ mapView: MLNMapView, didTapPOI place: MLNPointFeature) {
-      let initialSelectedPlace = self.mapView.selectedPlace
+    private var pickedPlace: Binding<Place?> {
+      if self.mapView.tripPlan.isEmpty {
+        self.mapView.$selectedPlace
+      } else {
+        Binding(
+          get: { self.mapView.tripPlan.stopCandidate },
+          set: { self.mapView.tripPlan.stopCandidate = $0 })
+      }
+    }
+
+    /// Looks up the place at `lngLat`, and picks it unless another was picked in the meantime.
+    @MainActor
+    func pickPlace(at lngLat: LngLat) {
+      let picked = pickedPlace
+      let initialPlace = picked.wrappedValue
       Task {
         do {
-          let newPlace = try await GeocodeClient().details(
-            placeID: .lngLat(LngLat(coord: place.coordinate)))
+          let place =
+            try await GeocodeClient().details(placeID: .lngLat(lngLat))
+            ?? Place(location: lngLat.asCLLocation)
           await MainActor.run {
-            guard initialSelectedPlace == self.mapView.selectedPlace else {
-              print("ignoring tapped place since user has since selected another place.")
+            guard initialPlace == picked.wrappedValue else {
+              print("ignoring picked place since user has since picked another place.")
               return
             }
-            self.mapView.selectedPlace = newPlace
+            picked.wrappedValue = place
           }
         } catch {
-          assertionFailure("geocoding failed: \(error)")
+          logger.error("error fetching picked place: \(error)")
         }
       }
+    }
+
+    /// The point of interest labeled under `point`, if any.
+    @MainActor
+    func poi(at point: CGPoint, mapView: MLNMapView) -> MLNPointFeature? {
+      // to get layerIds: print(">>>> mapView layers: \(mapView.style!.layers)")
+      let poiLayers = Set(["poi_z14", "poi_z15", "poi_z16"])
+      return mapView.visibleFeatures(at: point, styleLayerIdentifiers: poiLayers).first
+        as? MLNPointFeature
     }
 
     @objc
@@ -670,44 +730,33 @@ extension MapViewWrapper: UIViewRepresentable {
       }
 
       let touchPoint = sender.location(in: mapView)
+      // Tapping elsewhere on the map dismisses a step's label.
+      self.mapView.tripPlan.focusedStep = nil
 
-      if self.mapView.tripPlan.isEmpty {
-        // to get layerIds: print(">>>> mapView layers: \(mapView.style!.layers)")
-        let poiLayers = Set(["poi_z14", "poi_z15", "poi_z16"])
-        if let tappedPOI = mapView.visibleFeatures(at: touchPoint, styleLayerIdentifiers: poiLayers)
-          .first
-        {
-          guard let point = tappedPOI as? MLNPointFeature else {
-            assertionFailure("unexpected poi: \(tappedPOI)")
-            return
-          }
-          self.mapView(mapView, didTapPOI: point)
-        }
-      } else {
-        // `visibleFeatures(at: point)` requires a very precise tap.
-        //
-        // Anecdotally, I find myself tapping multiple times before I successfully select the route.
-        // so we add some slop and use a Rect selector rather than the point selector
-        let slop: CGFloat = 10
-        let touchRect = CGRect(
-          x: touchPoint.x - slop, y: touchPoint.y - slop, width: slop * 2, height: slop * 2)
-
-        // styleLayerIdentifiers:
-        let features = mapView.visibleFeatures(in: touchRect)
-
-        for feature in features {
-          guard let featureId = feature.identifier as? String else {
-            continue
-          }
-          guard let tripLegId = try? TripLegId(string: featureId) else {
-            // We might want to handle other feature taps - e.g. tapping a trashcan or bus depot
-            continue
-          }
-          // If there are multiple features, we return whichever is first, not necessarily which is closest.
-          // If this proves problematc, we can sort the results by distance from touchPoint.
-          self.mapView(mapView, didTapTripLegId: tripLegId)
-        }
+      if !self.mapView.tripPlan.isEmpty,
+        let tripLegId = tripLegId(near: touchPoint, mapView: mapView)
+      {
+        self.mapView(mapView, didTapTripLegId: tripLegId)
+      } else if let poi = poi(at: touchPoint, mapView: mapView) {
+        pickPlace(at: LngLat(coord: poi.coordinate))
       }
+    }
+
+    /// The trip leg drawn near `point`, if any.
+    @MainActor
+    func tripLegId(near point: CGPoint, mapView: MLNMapView) -> TripLegId? {
+      // `visibleFeatures(at: point)` requires a very precise tap.
+      //
+      // Anecdotally, I find myself tapping multiple times before I successfully select the route.
+      // so we add some slop and use a Rect selector rather than the point selector
+      let slop: CGFloat = 10
+      let touchRect = CGRect(
+        x: point.x - slop, y: point.y - slop, width: slop * 2, height: slop * 2)
+      // If there are multiple features, we return whichever is first, not necessarily which is closest.
+      // If this proves problematc, we can sort the results by distance from touchPoint.
+      return mapView.visibleFeatures(in: touchRect).lazy.compactMap { feature in
+        (feature.identifier as? String).flatMap { try? TripLegId(string: $0) }
+      }.first
     }
 
     @objc
@@ -720,33 +769,8 @@ extension MapViewWrapper: UIViewRepresentable {
       guard gesture.state == .began else {
         return
       }
-      guard self.mapView.tripPlan.isEmpty else {
-        print("Ignoring long press gesture while trip plan is not empty.")
-        return
-      }
-
-      let initialSelectedPlace = self.mapView.selectedPlace
-
       let point = gesture.location(in: mapView)
-      let lngLat = LngLat(coord: mapView.convert(point, toCoordinateFrom: mapView))
-
-      Task {
-        do {
-          let place =
-            try await GeocodeClient().details(placeID: .lngLat(lngLat))
-            ?? Place(location: lngLat.asCLLocation)
-
-          await MainActor.run {
-            guard initialSelectedPlace == self.mapView.selectedPlace else {
-              print("ignoring longpressed place since user has since selected another place.")
-              return
-            }
-            self.mapView.selectedPlace = place
-          }
-        } catch {
-          logger.error("error fetching longpressed place: \(error)")
-        }
-      }
+      pickPlace(at: LngLat(coord: mapView.convert(point, toCoordinateFrom: mapView)))
     }
   }
 }
@@ -874,6 +898,9 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
     }
     if let callout = annotation as? StepCalloutAnnotation {
       return StepCalloutView(label: callout.label)
+    }
+    if annotation is ViaAnnotation {
+      return ViaMarkerView()
     }
     if annotation is ElevationScrubberAnnotation {
       let view = ElevationScrubberView()

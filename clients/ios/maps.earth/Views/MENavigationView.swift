@@ -181,6 +181,14 @@ extension FerrostarCoreFFI.Route {
     var waypoints = route.legs.map { $0.source }.map {
       FerrostarCoreFFI.Waypoint(mapboxWaypoint: $0)
     }
+    // Ferrostar crosses off each via as the rider passes it, so a reroute still goes through the
+    // ones ahead. It counts one as passed only within range of it, so each sits on the route.
+    let vias = (route.routeOptions as? TravelmuxRouteOptions)?.vias ?? []
+    let line = LineString(route.coordinates!)
+    waypoints += vias.map { via in
+      let onRoute = line.closestCoordinate(to: via.asCoordinate)?.coordinate ?? via.asCoordinate
+      return FerrostarCoreFFI.Waypoint(coordinate: .init(cl: onRoute), kind: .via)
+    }
     if let destination = route.legs.last?.destination {
       waypoints.append(FerrostarCoreFFI.Waypoint(mapboxWaypoint: destination))
     }

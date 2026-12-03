@@ -66,6 +66,8 @@ struct NonTransitLeg {
   let substantialStreetNames: [String]
   /// Only for legs OTP planned.
   let elevation: LegElevation?
+  /// The stops on the way, in order.
+  let stops: [LegStop]
 }
 
 extension NonTransitLeg: Decodable {
@@ -73,7 +75,23 @@ extension NonTransitLeg: Decodable {
     case maneuvers
     case substantialStreetNames
     case elevation
+    case stops
   }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    maneuvers = try container.decode([Maneuver].self, forKey: .maneuvers)
+    substantialStreetNames = try container.decode([String].self, forKey: .substantialStreetNames)
+    elevation = try container.decodeIfPresent(LegElevation.self, forKey: .elevation)
+    // Left out when there are none.
+    stops = try container.decodeIfPresent([LegStop].self, forKey: .stops) ?? []
+  }
+}
+
+/// A stop on the way, by how far along the leg it is.
+struct LegStop: Decodable {
+  let distanceMeters: Double
+  let durationSeconds: Double
 }
 
 enum ModeLeg {
@@ -414,8 +432,8 @@ protocol TripPlanClient {
   typealias MockClient = TripPlanMockClient
 
   func query(
-    from: Place, to: Place, modes: [TravelMode], measurementSystem: MeasurementSystem,
-    tripDate: TripDateMode
+    from: Place, vias: [Place], to: Place, modes: [TravelMode],
+    measurementSystem: MeasurementSystem, tripDate: TripDateMode
   )
     async throws -> Result<
       [Trip], TripPlanError
@@ -426,8 +444,8 @@ protocol TripPlanClient {
 
 struct TripPlanMockClient: TripPlanClient {
   func query(
-    from: Place, to: Place, modes: [TravelMode], measurementSystem: MeasurementSystem,
-    tripDate: TripDateMode
+    from: Place, vias: [Place], to: Place, modes: [TravelMode],
+    measurementSystem: MeasurementSystem, tripDate: TripDateMode
   )
     async throws -> Result<
       [Trip], TripPlanError
@@ -454,6 +472,7 @@ struct TripPlanNetworkClient: TripPlanClient {
     }()
 
     var from: LngLat
+    var vias: [LngLat]
     var to: LngLat
     var modes: [TravelMode]
     var measurementSystem: MeasurementSystem
@@ -477,6 +496,11 @@ struct TripPlanNetworkClient: TripPlanClient {
         URLQueryItem(name: "mode", value: modes.map { $0.rawValue }.joined(separator: ",")),
         URLQueryItem(name: "preferredDistanceUnits", value: preferredDistanceUnits),
       ]
+      if !vias.isEmpty {
+        queryItems.append(
+          URLQueryItem(
+            name: "viaPlaces", value: vias.map { "\($0.lng),\($0.lat)" }.joined(separator: ";")))
+      }
 
       if modes[0] == .transit {
         switch tripDate {
@@ -499,16 +523,16 @@ struct TripPlanNetworkClient: TripPlanClient {
   }
 
   func query(
-    from: Place, to: Place, modes: [TravelMode], measurementSystem: MeasurementSystem,
-    tripDate: TripDateMode
+    from: Place, vias: [Place], to: Place, modes: [TravelMode],
+    measurementSystem: MeasurementSystem, tripDate: TripDateMode
   )
     async throws -> Result<
       [Trip], TripPlanError
     >
   {
     let params = Self.QueryParams(
-      from: from.location, to: to.location, modes: modes, measurementSystem: measurementSystem,
-      tripDate: tripDate)
+      from: from.location, vias: vias.map(\.location), to: to.location, modes: modes,
+      measurementSystem: measurementSystem, tripDate: tripDate)
 
     // URL: https://maps.earth/travelmux/v8/plan?fromPlace=-122.339414%2C47.575837&toPlace=-122.312892%2C47.622687&numItineraries=5&mode=TRANSIT&preferredDistanceUnits=miles
     let url = AppConfig().travelmuxEndpoint.appending(path: "plan").appending(
@@ -519,7 +543,7 @@ struct TripPlanNetworkClient: TripPlanClient {
     let result: Result<[Trip], TripPlanErrorResponse> = try await fetchData(from: url).map {
       (response: TripPlanResponse) in
       response.itineraries.map { itinerary in
-        Trip(itinerary: itinerary, from: from, to: to)
+        Trip(itinerary: itinerary, from: from, vias: vias, to: to)
       }
     }
     return result.mapError { $0.error }
@@ -588,16 +612,17 @@ extension TripPlanClientFerrostarAdapter: CustomRouteProvider {
   func getRoutes(
     userLocation: FerrostarCoreFFI.UserLocation, waypoints: [FerrostarCoreFFI.Waypoint]
   ) async throws -> [FerrostarCoreFFI.Route] {
+    // The waypoints not yet reached: any vias still ahead, then the destination.
     guard let toWaypoint = waypoints.last else {
       throw TripPlanNoWaypointsError()
     }
-    assert(waypoints.count == 1, "only 1 waypoint is supported")
     // TODO: handle destinationName
     let to = Place(location: toWaypoint.coordinate.lngLat.asCLLocation)
     let from = Place(currentLocation: userLocation.clLocation)
+    let vias = waypoints.dropLast().map(\.coordinate.lngLat)
 
     let routes = try await DirectionsService().routes(
-      from: from, to: to, mode: self.travelMode, transitWithBike: false)
+      from: from, vias: vias, to: to, mode: self.travelMode, transitWithBike: false)
     return routes.map { FerrostarCoreFFI.Route(mapboxRoute: $0) }
   }
 }
