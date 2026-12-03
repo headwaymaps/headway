@@ -39,6 +39,20 @@
     >
       <q-list>
         <q-item
+          v-if="offersCurrentLocation && !inputText"
+          clickable
+          @click="selectCurrentLocation"
+        >
+          <q-item-section side class="current-location-icon">
+            <q-icon name="my_location" size="20px" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label class="hw-heading">{{
+              $t('my_location')
+            }}</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item
           v-for="(place, index) in placeChoices"
           :key="place.serializedId()"
           clickable
@@ -64,7 +78,8 @@
 <script lang="ts">
 import { defineComponent, Ref, ref } from 'vue';
 import { throttle } from 'lodash';
-import { Marker } from 'maplibre-gl';
+import { LngLat, Marker } from 'maplibre-gl';
+import env from 'src/utils/env';
 import { map } from './BaseMap.vue';
 import { Platform } from 'quasar';
 import Place, { PlaceId } from 'src/models/Place';
@@ -96,6 +111,8 @@ export default defineComponent({
       type: Place,
       default: undefined,
     },
+    /// Lists the traveler's own location first, until they start typing.
+    offersCurrentLocation: Boolean,
     hint: {
       type: String,
       default: undefined,
@@ -356,6 +373,21 @@ export default defineComponent({
     autoCompleteInput(): HTMLInputElement {
       return this.$refs.autoCompleteInput as HTMLInputElement;
     },
+    selectCurrentLocation(): void {
+      env.geolocation.getCurrentPosition(
+        (position: GeolocationPosition) => {
+          const lngLat = new LngLat(
+            position.coords.longitude,
+            position.coords.latitude,
+          );
+          const place = Place.bareLocation(lngLat);
+          place.name = this.$t('my_location');
+          this.selectPlace(place);
+        },
+        console.error,
+        { enableHighAccuracy: true, maximumAge: 60000, timeout: 10000 },
+      );
+    },
     clear(): void {
       this.inputText = '';
       this.selectPlace(undefined);
@@ -369,6 +401,11 @@ export default defineComponent({
 <style lang="scss">
 .search-box {
   position: relative;
+
+  .current-location-icon {
+    padding-right: 8px;
+    color: $hw-field-label;
+  }
 
   background-color: white;
 
