@@ -78,7 +78,7 @@
 
 <script lang="ts">
 import { defineComponent, PropType } from 'vue';
-import { valhallaTypeToIcon } from 'src/services/ValhallaAPI';
+import { isArrivalType, valhallaTypeToIcon } from 'src/services/ValhallaAPI';
 import { getBaseMap } from './BaseMap.vue';
 import Trip from 'src/models/Trip';
 import {
@@ -149,10 +149,15 @@ export default defineComponent({
       if (baseMap) {
         baseMap.flyTo(maneuver.startPoint, { zoom: 16 });
 
-        // Add a marker for the maneuver location
+        // Add a marker for the maneuver location, turned the way the turn goes. An arrival's pin
+        // stays upright.
         const icon = valhallaTypeToIcon(maneuver.type);
-        const marker = Markers.maneuver(icon, maneuver.bearingBefore || 0);
-        marker.setRotationAlignment('map');
+        const arrives = isArrivalType(maneuver.type);
+        const marker = Markers.maneuver(
+          icon,
+          arrives ? 0 : maneuver.bearingBefore || 0,
+        );
+        if (!arrives) marker.setRotationAlignment('map');
         marker.setLngLat(maneuver.startPoint);
         baseMap.pushMarker('selected-maneuver', marker);
       }
