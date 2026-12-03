@@ -28,7 +28,13 @@
     <span v-else class="route-pill route-pill-self-powered">
       <span class="route-pill-duration">{{ badge.minutes }}</span>
       <span class="route-pill-vehicle-slot">
-        <span class="route-pill-vehicle-chip">{{ badge.emoji }}</span>
+        <span
+          class="route-pill-vehicle-chip"
+          :class="{
+            'route-pill-vehicle-chip--bike': badge.emoji === BIKE_EMOJI,
+          }"
+          >{{ badge.emoji }}</span
+        >
       </span>
     </span>
     <span v-if="realTime || hasAlerts" class="route-pill-badges">
@@ -55,6 +61,7 @@
 <script lang="ts">
 import { defineComponent, PropType } from 'vue';
 import { LegBadge } from 'src/models/TripGroup';
+import { BIKE_EMOJI } from 'src/models/Trip';
 import alertBadge from 'src/assets/route-pill-alert.svg?inline';
 import liveBadge from 'src/assets/route-pill-live.svg?inline';
 
@@ -72,7 +79,7 @@ export default defineComponent({
     hasAlerts: Boolean,
   },
   setup() {
-    return { alertBadge, liveBadge };
+    return { alertBadge, liveBadge, BIKE_EMOJI };
   },
   methods: {
     /// The "/" before route `idx`: where the routes' colors differ, it straddles the seam between
@@ -145,6 +152,10 @@ export default defineComponent({
   background: #ffffff;
   font-size: 11px;
   line-height: 1;
+}
+// The bike sits low in its glyph.
+.route-pill-vehicle-chip--bike {
+  padding-bottom: 2px;
 }
 .route-pill-routes {
   display: flex;
