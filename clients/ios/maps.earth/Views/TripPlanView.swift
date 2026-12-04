@@ -104,6 +104,8 @@ struct StopFieldSet: View {
   @State private var newStopBefore: TripStop.ID?
   /// The row being dragged by its handle to a new place in the list.
   @State private var reorder: Reorder?
+  /// The stop whose place is being searched for anew.
+  @State private var changingStop: TripStop.ID?
 
   private enum Row: Hashable {
     case stop(TripStop.ID)
@@ -211,19 +213,30 @@ struct StopFieldSet: View {
     let stop = tripPlan.stops[index]
     let canRemove = tripPlan.stops.count > 2
     return HStack(spacing: 0) {
-      // A tap shows the stop on the map.
-      reorderHandle(
+      // A tap on the marker shows the stop on the map; anywhere else changes it.
+      holdToReorder(
         .stop(stop.id), from: position,
-        onTap: {
+        onTap: { x in
+          guard x < railWidth else {
+            changingStop = stop.id
+            return
+          }
           guard let place = stop.place else { return }
           tripPlan.focusedStep = TripPlan.FocusedStep(
             location: place.location, label: .text(place.name))
         }
       ) {
-        StopDot(index: index, count: tripPlan.stops.count, isSet: stop.place != nil)
+        HStack(spacing: 0) {
+          railMarker(.stop(stop.id)) {
+            StopDot(index: index, count: tripPlan.stops.count, isSet: stop.place != nil)
+          }
+          PlaceField(
+            label: label(index), place: place(of: stop),
+            searchIsPresented: isChanging(stop)
+          )
+          .accessibilityIdentifier("stop")
+        }
       }
-      PlaceField(label: label(index), place: place(of: stop))
-        .accessibilityIdentifier("stop")
       Button {
         remove(stop)
       } label: {
@@ -242,6 +255,12 @@ struct StopFieldSet: View {
     .padding(.trailing, Space.xs)
     .background { rowBackground }
     .frame(height: rowHeight)
+  }
+
+  private func isChanging(_ stop: TripStop) -> Binding<Bool> {
+    Binding(
+      get: { changingStop == stop.id },
+      set: { changingStop = $0 ? stop.id : nil })
   }
 
   /// The rail beside the rows: a line from the first stop's marker to the last's, as they'd sit
@@ -275,15 +294,13 @@ struct StopFieldSet: View {
     }
   }
 
-  /// Holding what's at the head of a row lifts the row, to drag it elsewhere. A quick drag
-  /// scrolls instead, which is what's more often meant.
-  private func reorderHandle<Handle: View>(
-    _ row: Row, from position: Int, onTap: @escaping () -> Void,
-    @ViewBuilder handle: () -> Handle
+  /// Holding a row lifts it, to drag it elsewhere. A quick drag scrolls instead, which is what's
+  /// more often meant. `onTap` gets how far in from the row's leading edge it landed.
+  private func holdToReorder<Content: View>(
+    _ row: Row, from position: Int, onTap: @escaping (CGFloat) -> Void,
+    @ViewBuilder content: () -> Content
   ) -> some View {
-    handle()
-      .frame(width: railWidth)
-      .frame(maxHeight: .infinity)
+    content()
       .overlay(
         HoldToDrag(
           onTap: onTap,
@@ -296,6 +313,15 @@ struct StopFieldSet: View {
           onDrag: { reorder?.dy = $0 },
           onDrop: drop)
       )
+  }
+
+  /// What sits on the rail at the head of a row.
+  private func railMarker<Marker: View>(_ row: Row, @ViewBuilder marker: () -> Marker)
+    -> some View
+  {
+    marker()
+      .frame(width: railWidth)
+      .frame(maxHeight: .infinity)
       .accessibilityLabel("Reorder")
       .accessibilityIdentifier(row == .newStop ? "reorder-new-stop" : "reorder-stop")
   }
@@ -322,28 +348,29 @@ struct StopFieldSet: View {
 
   private func addStopRow(position: Int) -> some View {
     HStack(spacing: 0) {
-      // A tap adds a stop, like the row beside it.
-      reorderHandle(
+      holdToReorder(
         .newStop, from: position,
-        onTap: { insertingAt = stopIds(rows[..<position]).count }
+        onTap: { _ in insertingAt = stopIds(rows[..<position]).count }
       ) {
-        Image(systemName: "plus.circle.fill")
-          .font(.body)
-          .foregroundStyle(Color.hw_fieldLabel)
-          .background(Circle().fill(Color.white))
-      }
-      Button {
-        insertingAt = stopIds(rows[..<position]).count
-      } label: {
-        HStack(spacing: Space.m) {
-          Text("Add stop").foregroundColor(.black)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 0) {
+          railMarker(.newStop) {
+            Image(systemName: "plus.circle.fill")
+              .font(.body)
+              .foregroundStyle(Color.hw_fieldLabel)
+              .background(Circle().fill(Color.white))
+          }
+          Button {
+            insertingAt = stopIds(rows[..<position]).count
+          } label: {
+            Text("Add stop").foregroundColor(.black)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.leading, Space.xs)
+              .frame(maxHeight: .infinity)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
         }
-        .padding(.leading, Space.xs)
-        .frame(maxHeight: .infinity)
-        .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
     }
     .padding(.trailing, Space.xs)
     .frame(height: rowHeight)
@@ -412,7 +439,7 @@ struct StopFieldSet: View {
 /// A tap, or a hold that then drags. UIKit's long press leaves a quick drag to the scroll view
 /// around it, where a SwiftUI gesture takes it.
 private struct HoldToDrag: UIViewRepresentable {
-  var onTap: () -> Void
+  var onTap: (CGFloat) -> Void
   var onLift: () -> Void
   /// How far the finger has moved down since the hold began.
   var onDrag: (CGFloat) -> Void
@@ -441,7 +468,7 @@ private struct HoldToDrag: UIViewRepresentable {
 
     init(parent: HoldToDrag) { self.parent = parent }
 
-    @objc func tapped() { parent.onTap() }
+    @objc func tapped(_ tap: UITapGestureRecognizer) { parent.onTap(tap.location(in: tap.view).x) }
 
     @objc func held(_ hold: UILongPressGestureRecognizer) {
       // In the window's space, which doesn't move with the row.
