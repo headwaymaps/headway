@@ -57,6 +57,7 @@ struct HomeView: View {
             .enabled(upThrough: minDetentHeight)
           )
           .interactiveDismissDisabled(true)
+          .tracksSheetFrame()
       } else {
         FrontPageSearch(
           hasPendingQuery: searchQueue.hasPendingQuery,
@@ -104,6 +105,7 @@ struct HomeView: View {
         )
         .tappableDragIndicator($searchDetent)
         .interactiveDismissDisabled(true)
+        .tracksSheetFrame()
         .environmentObject(userLocationManager)
         .onChange(of: queryText) { newValue in
           searchQueue.textDidChange(newValue: newValue)
@@ -144,7 +146,7 @@ struct HomeView: View {
         if !keepsMapView {
           self.pendingMapFocus = .trip(newValue)
         }
-        self.placeDetailsDetent = minDetentHeight
+        self.placeDetailsDetent = minTitledDetentHeight
       } else {
         self.placeDetailsDetent = .medium
       }
