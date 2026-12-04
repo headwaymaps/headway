@@ -57,6 +57,7 @@ struct HomeView: View {
             .enabled(upThrough: minDetentHeight)
           )
           .interactiveDismissDisabled(true)
+          .tracksSheetTop()
       } else {
         FrontPageSearch(
           hasPendingQuery: searchQueue.hasPendingQuery,
@@ -104,6 +105,7 @@ struct HomeView: View {
         )
         .tappableDragIndicator($searchDetent)
         .interactiveDismissDisabled(true)
+        .tracksSheetTop()
         .environmentObject(userLocationManager)
         .onChange(of: queryText) { newValue in
           searchQueue.textDidChange(newValue: newValue)

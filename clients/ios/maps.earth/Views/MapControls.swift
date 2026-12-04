@@ -1,5 +1,5 @@
 //
-//  TopControls.swift
+//  MapControls.swift
 //  maps.earth
 //
 //  Created by Michael Kirk on 3/20/24.
@@ -11,7 +11,8 @@ import SwiftUI
 
 private let logger = FileLogger()
 
-struct TopControls: View {
+/// The buttons floating over the map, just above the sheet.
+struct MapControls: View {
   @Binding var pendingMapFocus: MapFocus?
   static let controlHeight: CGFloat = 38
 
@@ -20,6 +21,12 @@ struct TopControls: View {
 
   var body: some View {
     VStack(spacing: 12) {
+      if mapHeading.isRotated {
+        CompassButton()
+          .frame(width: Self.controlHeight, height: Self.controlHeight)
+          .mapControlBackground(cornerRadius: Self.controlHeight / 2)
+          .transition(.scale.combined(with: .opacity))
+      }
       VStack(spacing: 0) {
         SettingsButton()
           .frame(width: Self.controlHeight, height: Self.controlHeight)
@@ -33,6 +40,9 @@ struct TopControls: View {
         }
         if preferences.devMode {
           Divider()
+          ClearCacheButton()
+            .frame(width: Self.controlHeight, height: Self.controlHeight)
+          Divider()
           ZoomInButton()
             .frame(width: Self.controlHeight, height: Self.controlHeight)
           Divider()
@@ -40,20 +50,10 @@ struct TopControls: View {
           Divider()
           ZoomOutButton()
             .frame(width: Self.controlHeight, height: Self.controlHeight)
-          Divider()
-          ClearCacheButton()
-            .frame(width: Self.controlHeight, height: Self.controlHeight)
         }
       }
       .frame(width: Self.controlHeight)
       .mapControlBackground(cornerRadius: Self.groupCornerRadius)
-
-      if mapHeading.isRotated {
-        CompassButton()
-          .frame(width: Self.controlHeight, height: Self.controlHeight)
-          .mapControlBackground(cornerRadius: Self.controlHeight / 2)
-          .transition(.scale.combined(with: .opacity))
-      }
     }
     .animation(.easeInOut(duration: 0.2), value: mapHeading.isRotated)
     .imageScale(.medium)
@@ -81,6 +81,44 @@ extension View {
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .shadow(radius: 3)
     }
+  }
+}
+
+/// The top of the sheets over the map, so the map controls can stay above them.
+@MainActor
+final class SheetTops: ObservableObject {
+  static let shared = SheetTops()
+
+  @Published private var tops: [UUID: CGFloat] = [:]
+
+  /// The highest sheet's top, in screen points.
+  var highest: CGFloat? {
+    tops.values.min()
+  }
+
+  func set(_ top: CGFloat?, for sheet: UUID) {
+    tops[sheet] = top
+  }
+}
+
+private struct TracksSheetTop: ViewModifier {
+  @State private var id = UUID()
+
+  func body(content: Content) -> some View {
+    content
+      .onGeometryChange(for: CGFloat.self) {
+        $0.frame(in: .global).minY
+      } action: { top in
+        SheetTops.shared.set(top, for: id)
+      }
+      .onDisappear { SheetTops.shared.set(nil, for: id) }
+  }
+}
+
+extension View {
+  /// Keeps the map controls above this sheet.
+  func tracksSheetTop() -> some View {
+    modifier(TracksSheetTop())
   }
 }
 
@@ -169,7 +207,7 @@ struct ZoomLevelDisplay: View {
   var body: some View {
     Text(zoomLevel > 0 ? String(format: "%.1f", zoomLevel) : "?")
       .font(.system(size: 12, weight: .medium, design: .monospaced))
-      .frame(width: TopControls.controlHeight, height: TopControls.controlHeight)
+      .frame(width: MapControls.controlHeight, height: MapControls.controlHeight)
       .onReceive(timer) { _ in
         guard let mapView = Env.current.getMapView() else { return }
         zoomLevel = mapView.zoomLevel
@@ -184,7 +222,7 @@ struct ZoomOutButton: View {
       mapView.setZoomLevel(mapView.zoomLevel - 1, animated: true)
     }) {
       Image(systemName: "minus")
-        .frame(width: TopControls.controlHeight, height: TopControls.controlHeight)
+        .frame(width: MapControls.controlHeight, height: MapControls.controlHeight)
     }
   }
 }
@@ -269,7 +307,7 @@ struct AppInfoSheetContents: View {
 }
 
 #Preview("Controls") {
-  TopControls(pendingMapFocus: .constant(nil))
+  MapControls(pendingMapFocus: .constant(nil))
     .environmentObject(Preferences.forTesting())
     .environmentObject(MapHeading())
 }

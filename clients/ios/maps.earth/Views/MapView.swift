@@ -128,38 +128,30 @@ struct MapView: View {
   @EnvironmentObject var userLocationManager: UserLocationManager
   @Binding var showOfflineDownloadPrompt: Bool
   @StateObject private var mapHeading = MapHeading()
-
-  var topPadding: CGFloat {
-    let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
-    guard let safeAreaInsets = scene?.keyWindow?.safeAreaInsets else {
-      assertionFailure("safe area insets was unexpectedly nil")
-      return 40
-    }
-    return safeAreaInsets.top + 16
-  }
+  @ObservedObject private var sheetTops = SheetTops.shared
 
   var body: some View {
-    ZStack {
-      ZStack(alignment: .topTrailing) {
+    GeometryReader { geometry in
+      let screenHeight = geometry.frame(in: .global).maxY
+      let sheetTop = sheetTops.highest ?? screenHeight
+      // A full height sheet leaves no map to control.
+      let isSheetFull = sheetTop < screenHeight * 0.3
+      ZStack(alignment: .bottomTrailing) {
         MapViewWrapper(
           searchResults: $searchResults, selectedPlace: $selectedPlace,
           pendingMapFocus: $pendingMapFocus, tripPlan: tripPlan,
           userLocationManager: _userLocationManager,
           showOfflineDownloadPrompt: $showOfflineDownloadPrompt,
           mapHeading: mapHeading)
-        if #available(iOS 17.0, *) {
-          TopControls(pendingMapFocus: $pendingMapFocus)
-            .environmentObject(mapHeading)
-            // I'm not sure why I have to add safeAreaPadding to my topPadding calculation, but without it,
-            // the controls are placed behind the status bar, as if safeArea is being ignored for them.
-            .safeAreaPadding(.top, topPadding)
-            .safeAreaPadding(.trailing, 12)
-        } else {
-          TopControls(pendingMapFocus: $pendingMapFocus)
-            .environmentObject(mapHeading)
-            .padding(topPadding)
-        }
+        MapControls(pendingMapFocus: $pendingMapFocus)
+          .environmentObject(mapHeading)
+          .padding(.trailing, 12)
+          .padding(.bottom, screenHeight - sheetTop + 12)
+          .opacity(isSheetFull ? 0 : 1)
+          .allowsHitTesting(!isSheetFull)
+          .animation(.easeInOut(duration: 0.2), value: isSheetFull)
       }
+      .ignoresSafeArea()
     }
   }
 }
@@ -254,7 +246,7 @@ extension MapViewWrapper: UIViewRepresentable {
     mlnMapView.locationManager.delegate = context.coordinator
     context.coordinator.originalLocationManagerDelegate = originalLocationManagerDelegate
 
-    // TopControls draws its own compass.
+    // MapControls draws its own compass.
     mlnMapView.compassView.compassVisibility = .hidden
 
     // FIXME: pull from storage, else start somewhere interesting.
