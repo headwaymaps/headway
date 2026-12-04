@@ -73,6 +73,7 @@
 		45992B4F2B9A9D1B00A64AEE /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45992B4E2B9A9D1B00A64AEE /* AppConfig.swift */; };
 		45992B512B9B5B4300A64AEE /* TripPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45992B502B9B5B4300A64AEE /* TripPlan.swift */; };
 		45992B562B9BC3BC00A64AEE /* MarkerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45992B552B9BC3BC00A64AEE /* MarkerViews.swift */; };
+		D0A7E1B2C3D4E5F600000001 /* TripDurationLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A7E1B2C3D4E5F600000002 /* TripDurationLabels.swift */; };
 		45A33C792C8919E9007FB635 /* MLNBounds+Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A33C782C8919E9007FB635 /* MLNBounds+Extensions.swift */; };
 		45AA00012E7A00010000AAAA /* TransitVehicle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45AA00022E7A00010000AAAA /* TransitVehicle.swift */; };
 		45AA00032E7A00010000AAAA /* VehicleOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45AA00042E7A00010000AAAA /* VehicleOverlay.swift */; };
@@ -192,6 +193,7 @@
 		45992B502B9B5B4300A64AEE /* TripPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripPlan.swift; sourceTree = "<group>"; };
 		45992B542B9B651900A64AEE /* maps-earth-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "maps-earth-Info.plist"; sourceTree = SOURCE_ROOT; };
 		45992B552B9BC3BC00A64AEE /* MarkerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkerViews.swift; sourceTree = "<group>"; };
+		D0A7E1B2C3D4E5F600000002 /* TripDurationLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripDurationLabels.swift; sourceTree = "<group>"; };
 		45A33C782C8919E9007FB635 /* MLNBounds+Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MLNBounds+Extensions.swift"; sourceTree = "<group>"; };
 		45AA00022E7A00010000AAAA /* TransitVehicle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitVehicle.swift; sourceTree = "<group>"; };
 		45AA00042E7A00010000AAAA /* VehicleOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleOverlay.swift; sourceTree = "<group>"; };
@@ -394,6 +396,7 @@
 				4545AA762BA3B88D00958306 /* ManeuverList.swift */,
 				455363EF2B687EF0006DF291 /* MapView.swift */,
 				45992B552B9BC3BC00A64AEE /* MarkerViews.swift */,
+				D0A7E1B2C3D4E5F600000002 /* TripDurationLabels.swift */,
 				45AA000A2E7A00010000BBBB /* TransitVehicleMarker.swift */,
 				F8BA65EDB9FD5594B8040EDC /* SteepClimbMarker.swift */,
 				456A19E02C825C9900E7E7EA /* MENavigationView.swift */,
@@ -699,6 +702,7 @@
 				455363F02B687EF0006DF291 /* MapView.swift in Sources */,
 				4586A33B2C2F55E100AC7825 /* UserLocationManager.swift in Sources */,
 				45992B562B9BC3BC00A64AEE /* MarkerViews.swift in Sources */,
+				D0A7E1B2C3D4E5F600000001 /* TripDurationLabels.swift in Sources */,
 				45AA00092E7A00010000BBBB /* TransitVehicleMarker.swift in Sources */,
 				A215A47AD78905ADA5D30F41 /* SteepClimbMarker.swift in Sources */,
 				45971AC52B71A6FF0050BECE /* PlaceRow.swift in Sources */,
