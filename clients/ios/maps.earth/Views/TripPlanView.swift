@@ -823,11 +823,42 @@ final class TripSearchManager {
 struct TripPlanSheetContents: View {
   @ObservedObject var tripPlan: TripPlan
   var didCompleteTrip: () -> Void
-  @State private var detent: PresentationDetent = .medium
+  @State private var detent: PresentationDetent = Self.tripsDetent
+  /// Where the trip carousel ends, from the top of the scrolling content, once measured.
+  @State private var carouselBottom: CGFloat?
+  /// How far the content is inset under the sheet's header, once measured. Readings of none are
+  /// passed over: the sheet reports them at some heights, which would undo the height it's
+  /// measured for.
+  @State private var headerHeight: CGFloat?
+
+  static let contentSpace = "tripPlanContent"
+
+  /// Just tall enough for the trips. One detent whose height follows them, as swapping in a new
+  /// detent for each height drops the sheet to its smallest on the way.
+  private static let tripsDetent = PresentationDetent.custom(TripsDetent.self)
+
+  private var tripsHeight: CGFloat? {
+    guard let carouselBottom, let headerHeight, !hasNoTrips else {
+      return nil
+    }
+    return (headerHeight + carouselBottom).rounded()
+  }
+
+  /// Done looking, with nothing to show: the last trips' height no longer fits.
+  private var hasNoTrips: Bool {
+    guard !tripPlan.isLoadingTrips else {
+      return false
+    }
+    return switch tripPlan.trips {
+    case .success(let trips): trips.isEmpty
+    case .failure: true
+    }
+  }
 
   var body: some View {
     SheetContents(
-      title: "Directions", onClose: { tripPlan.clear() }, currentDetent: $detent
+      title: "Directions", onClose: { tripPlan.clear() },
+      middleDetent: Self.tripsDetent, currentDetent: $detent
     ) {
       ScrollView {
         TripPlanView(
@@ -835,8 +866,12 @@ struct TripPlanSheetContents: View {
           showsTripsAsCarousel: detent != .large
         )
         .padding(.horizontal, 16)
+        .coordinateSpace(name: Self.contentSpace)
+        .environment(\.reportCarouselBottom) { carouselBottom = $0 }
       }
+      .measuringHeaderHeight($headerHeight)
     }
+    .background(TripsDetent.Updater(height: tripsHeight))
     .sheet(item: $tripPlan.stopCandidate) { place in
       StopCandidateSheet(place: place, tripPlan: tripPlan)
     }
@@ -848,16 +883,94 @@ struct TripPlanSheetContents: View {
     }
     .onChange(of: tripPlan.isShowingSteps) { isShowingSteps in
       if isShowingSteps && detent == .large {
-        detent = .medium
+        detent = Self.tripsDetent
       }
     }
     // The map moves to show a tapped step, which is no use behind a full-height sheet.
     .onChange(of: tripPlan.focusedStep) { focusedStep in
       if focusedStep != nil && detent == .large {
-        detent = .medium
+        detent = Self.tripsDetent
       }
     }
   }
+}
+
+/// As tall as the trips need, or medium until they're measured.
+private struct TripsDetent: CustomPresentationDetent {
+  /// Set by `Updater`: the sheet asks for a detent's height without the view's state at hand.
+  nonisolated(unsafe) private static var measuredHeight: CGFloat?
+
+  static func height(in context: Context) -> CGFloat? {
+    measuredHeight ?? context.maxDetentValue / 2
+  }
+
+  /// Resizes the sheet it's in to `height`, which the sheet otherwise wouldn't notice.
+  struct Updater: UIViewRepresentable {
+    let height: CGFloat?
+
+    /// The height the sheet was last told of.
+    final class Coordinator {
+      var appliedHeight: CGFloat??
+    }
+
+    func makeCoordinator() -> Coordinator {
+      Coordinator()
+    }
+
+    func makeUIView(context: Context) -> UIView {
+      UIView()
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+      TripsDetent.measuredHeight = height
+      let coordinator = context.coordinator
+      guard coordinator.appliedHeight != .some(height) else {
+        return
+      }
+      // Once the view is in the sheet, on first appearance.
+      DispatchQueue.main.async {
+        guard let sheet = view.sheetPresentationController else {
+          return
+        }
+        coordinator.appliedHeight = .some(height)
+        sheet.animateChanges { sheet.invalidateDetents() }
+      }
+    }
+  }
+}
+
+extension UIView {
+  /// The sheet this view is presented in, if any.
+  fileprivate var sheetPresentationController: UISheetPresentationController? {
+    var responder: UIResponder? = self
+    while let next = responder?.next {
+      if let controller = next as? UIViewController, controller.presentingViewController != nil {
+        return controller.sheetPresentationController
+      }
+      responder = next
+    }
+    return nil
+  }
+}
+
+extension View {
+  /// How far the scroll view's content is inset under the sheet's glass header. Unmeasured
+  /// without one.
+  @ViewBuilder
+  fileprivate func measuringHeaderHeight(_ height: Binding<CGFloat?>) -> some View {
+    if #available(iOS 26.0, *) {
+      self.onScrollGeometryChange(for: CGFloat.self) {
+        $0.contentInsets.top
+      } action: { _, inset in
+        if inset > 0 {
+          height.wrappedValue = inset
+        }
+      }
+    } else {
+      self
+    }
+  }
+
 }
 
 #Preview("Walk Trips") {
