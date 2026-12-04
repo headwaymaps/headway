@@ -13,70 +13,17 @@ struct TripList: View {
   @State var stepsDetent: PresentationDetent = initialDetentHeight
   @State private var selectedGroupId: UUID?
 
+  /// Side by side, swiped between, rather than stacked: for a sheet with room for one trip.
+  var isCarousel = false
+  /// The carousel's trip group in view.
+  @State private var scrolledGroupId: UUID?
+
   var body: some View {
-    ScrollViewReader { scrollView in
-      LazyVStack(spacing: 0) {
-        ForEach(Array(groups.enumerated()), id: \.element.id) { groupIdx, group in
-          // Re-read, so a row moves on to its next departure as earlier ones leave.
-          TimelineView(.periodic(from: .now, by: 30)) { context in
-            let trip = shownTrip(group, now: context.date)
-            VStack(alignment: .leading) {
-              Button(action: {
-                if tripPlan.selectedTrip == trip {
-                  // single-mode steps from OTP aren't supported yet
-                  if trip.legs.count > 1 || tripPlan.mode != .transit {
-                    tripPlan.isShowingSteps = true
-                  }
-                } else {
-                  tripPlan.selectedTrip = trip
-                }
-              }) {
-                HStack(spacing: 8) {
-                  Spacer().frame(maxWidth: 8, maxHeight: .infinity)
-                    .background(trip == tripPlan.selectedTrip ? Color.hw_blue : .clear)
-                  HStack {
-                    if tripPlan.mode == .transit {
-                      TransitPlanItem(
-                        group: group, trip: trip,
-                        onSelect: { tripPlan.selectedTrip = $0 },
-                        onFocus: { focus($0, of: trip) }
-                      ) {
-                        tripPlan.selectedTrip = trip
-                        tripPlan.isShowingSteps = true
-                      }
-                    } else {
-                      NonTransitPlanItem(trip: trip) { navigate(trip: trip) }
-                    }
-                  }.padding(.top, Space.s)
-                }
-                // The whole row picks the trip, not just what's drawn in it.
-                .contentShape(Rectangle())
-              }
-              // Not tinted, as it was as a List row.
-              .buttonStyle(.plain)
-            }
-          }
-          .background(Color.hw_contentArea)
-          .overlay(alignment: .bottom) {
-            if groupIdx != groups.count - 1 { Divider() }
-          }
-          .clipShape(rowShape(groupIdx))
-          .id(group.id)
-        }
-      }
-      .padding(.bottom, Space.xl)
-      .onChange(of: tripPlan.selectedTrip) { newValue in
-        guard let newValue, let group = groups.first(where: { $0.contains(newValue) }) else {
-          return
-        }
-        // Picking another departure of the same trip leaves its row where the rider tapped it.
-        guard group.id != selectedGroupId else {
-          return
-        }
-        selectedGroupId = group.id
-        withAnimation {
-          scrollView.scrollTo(group.id, anchor: .top)
-        }
+    Group {
+      if isCarousel, #available(iOS 17.0, *) {
+        carousel
+      } else {
+        list
       }
     }.sheet(item: stepsTrip, onDismiss: { stepsDetent = initialDetentHeight }) { trip in
       let _ = assert(trip.legs.count > 0)
@@ -98,6 +45,140 @@ struct TripList: View {
           trip: trip, currentDetent: $stepsDetent,
           onFocus: { tripPlan.focusedStep = $0 },
           onClose: { tripPlan.isShowingSteps = false })
+      }
+    }
+  }
+
+  private var list: some View {
+    ScrollViewReader { scrollView in
+      LazyVStack(spacing: 0) {
+        ForEach(Array(groups.enumerated()), id: \.element.id) { groupIdx, group in
+          row(group)
+            .background(Color.hw_contentArea)
+            .overlay(alignment: .bottom) {
+              if groupIdx != groups.count - 1 { Divider() }
+            }
+            .clipShape(rowShape(groupIdx))
+            .id(group.id)
+        }
+      }
+      .padding(.bottom, Space.xl)
+      .onChange(of: tripPlan.selectedTrip) { newValue in
+        guard let newValue, let group = groups.first(where: { $0.contains(newValue) }) else {
+          return
+        }
+        // Picking another departure of the same trip leaves its row where the rider tapped it.
+        guard group.id != selectedGroupId else {
+          return
+        }
+        selectedGroupId = group.id
+        withAnimation {
+          scrollView.scrollTo(group.id, anchor: .top)
+        }
+      }
+    }
+  }
+
+  @available(iOS 17.0, *)
+  private var carousel: some View {
+    VStack(spacing: Space.xs) {
+      carouselCards
+      PageDots(
+        count: groups.count,
+        current: Binding(
+          get: { groups.firstIndex { $0.id == scrolledGroupId } ?? 0 },
+          set: { idx in withAnimation { scrolledGroupId = groups[idx].id } }))
+    }
+    .padding(.bottom, Space.xl)
+  }
+
+  @available(iOS 17.0, *)
+  private var carouselCards: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      LazyHStack(alignment: .top, spacing: Space.s) {
+        ForEach(groups, id: \.id) { group in
+          row(group)
+            // Level with the row's own top padding, so a sparse card's content sits centered.
+            .padding(.bottom, Space.s)
+            .frame(maxHeight: .infinity)
+            .background(Color.hw_contentArea)
+            .clipShape(RoundedRectangle(cornerRadius: Color.hw_contentAreaCornerRadius))
+            .containerRelativeFrame(.horizontal)
+            .id(group.id)
+        }
+      }
+      .scrollTargetLayout()
+    }
+    .scrollTargetBehavior(.viewAligned)
+    .scrollPosition(id: $scrolledGroupId)
+    // Edge to edge, each card centered as it's picked, as wide as the rest of the sheet's
+    // controls, with its neighbors peeking in either side.
+    .contentMargins(.horizontal, Space.l, for: .scrollContent)
+    .padding(.horizontal, -Space.l)
+    .onAppear {
+      scrolledGroupId = tripPlan.selectedTrip.flatMap { selected in
+        groups.first { $0.contains(selected) }?.id
+      }
+    }
+    // Swiping to a trip picks it.
+    .onChange(of: scrolledGroupId) { groupId in
+      guard let group = groups.first(where: { $0.id == groupId }),
+        tripPlan.selectedTrip.map(group.contains) != true
+      else {
+        return
+      }
+      tripPlan.selectedTrip = group.nextDeparture(at: .now)
+    }
+    // Picking a trip elsewhere, like on the map, brings it into view.
+    .onChange(of: tripPlan.selectedTrip) { selected in
+      guard let selected, let group = groups.first(where: { $0.contains(selected) }),
+        group.id != scrolledGroupId
+      else {
+        return
+      }
+      withAnimation { scrolledGroupId = group.id }
+    }
+  }
+
+  /// A trip group's row: its shown departure, which a tap picks, or once picked, opens.
+  private func row(_ group: TripGroup) -> some View {
+    // Re-read, so a row moves on to its next departure as earlier ones leave.
+    TimelineView(.periodic(from: .now, by: 30)) { context in
+      let trip = shownTrip(group, now: context.date)
+      VStack(alignment: .leading) {
+        Button(action: {
+          if tripPlan.selectedTrip == trip {
+            // single-mode steps from OTP aren't supported yet
+            if trip.legs.count > 1 || tripPlan.mode != .transit {
+              tripPlan.isShowingSteps = true
+            }
+          } else {
+            tripPlan.selectedTrip = trip
+          }
+        }) {
+          HStack(spacing: 8) {
+            Spacer().frame(maxWidth: 8, maxHeight: .infinity)
+              .background(trip == tripPlan.selectedTrip ? Color.hw_blue : .clear)
+            HStack {
+              if tripPlan.mode == .transit {
+                TransitPlanItem(
+                  group: group, trip: trip,
+                  onSelect: { tripPlan.selectedTrip = $0 },
+                  onFocus: { focus($0, of: trip) }
+                ) {
+                  tripPlan.selectedTrip = trip
+                  tripPlan.isShowingSteps = true
+                }
+              } else {
+                NonTransitPlanItem(trip: trip) { navigate(trip: trip) }
+              }
+            }.padding(.top, Space.s)
+          }
+          // The whole row picks the trip, not just what's drawn in it.
+          .contentShape(Rectangle())
+        }
+        // Not tinted, as it was as a List row.
+        .buttonStyle(.plain)
       }
     }
   }
@@ -163,4 +244,36 @@ struct TripList: View {
   let tripPlan = FixtureData.walkTripPlan
   let trips = try! tripPlan.trips.get()
   return TripList(tripPlan: tripPlan, trips: .constant(trips))
+}
+
+/// The system's dots for which of several pages is showing, which a tap or drag can also change.
+private struct PageDots: UIViewRepresentable {
+  let count: Int
+  @Binding var current: Int
+
+  func makeUIView(context: Context) -> UIPageControl {
+    let control = UIPageControl()
+    control.hidesForSinglePage = true
+    control.currentPageIndicatorTintColor = .label
+    control.pageIndicatorTintColor = .tertiaryLabel
+    control.addTarget(
+      context.coordinator, action: #selector(Coordinator.changed), for: .valueChanged)
+    return control
+  }
+
+  func updateUIView(_ control: UIPageControl, context: Context) {
+    context.coordinator.parent = self
+    control.numberOfPages = count
+    control.currentPage = current
+  }
+
+  func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+  final class Coordinator: NSObject {
+    var parent: PageDots
+
+    init(parent: PageDots) { self.parent = parent }
+
+    @objc func changed(_ control: UIPageControl) { parent.current = control.currentPage }
+  }
 }
