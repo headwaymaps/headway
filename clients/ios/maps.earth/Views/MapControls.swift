@@ -17,45 +17,35 @@ struct MapControls: View {
   static let controlHeight: CGFloat = 38
 
   @EnvironmentObject var preferences: Preferences
-  @EnvironmentObject var mapHeading: MapHeading
 
   var body: some View {
-    VStack(spacing: 12) {
-      if mapHeading.isRotated {
-        CompassButton()
+    VStack(spacing: 0) {
+      SettingsButton()
+        .frame(width: Self.controlHeight, height: Self.controlHeight)
+      Divider()
+      LocateMeButton(pendingMapFocus: $pendingMapFocus)
+        .frame(width: Self.controlHeight, height: Self.controlHeight)
+      if preferences.offlineMapFeatureEnabled {
+        Divider()
+        OfflineModeToggleButton()
           .frame(width: Self.controlHeight, height: Self.controlHeight)
-          .mapControlBackground(cornerRadius: Self.controlHeight / 2)
-          .transition(.scale.combined(with: .opacity))
       }
-      VStack(spacing: 0) {
-        SettingsButton()
+      if preferences.devMode {
+        Divider()
+        ClearCacheButton()
           .frame(width: Self.controlHeight, height: Self.controlHeight)
         Divider()
-        LocateMeButton(pendingMapFocus: $pendingMapFocus)
+        ZoomInButton()
           .frame(width: Self.controlHeight, height: Self.controlHeight)
-        if preferences.offlineMapFeatureEnabled {
-          Divider()
-          OfflineModeToggleButton()
-            .frame(width: Self.controlHeight, height: Self.controlHeight)
-        }
-        if preferences.devMode {
-          Divider()
-          ClearCacheButton()
-            .frame(width: Self.controlHeight, height: Self.controlHeight)
-          Divider()
-          ZoomInButton()
-            .frame(width: Self.controlHeight, height: Self.controlHeight)
-          Divider()
-          ZoomLevelDisplay()
-          Divider()
-          ZoomOutButton()
-            .frame(width: Self.controlHeight, height: Self.controlHeight)
-        }
+        Divider()
+        ZoomLevelDisplay()
+        Divider()
+        ZoomOutButton()
+          .frame(width: Self.controlHeight, height: Self.controlHeight)
       }
-      .frame(width: Self.controlHeight)
-      .mapControlBackground(cornerRadius: Self.groupCornerRadius)
     }
-    .animation(.easeInOut(duration: 0.2), value: mapHeading.isRotated)
+    .frame(width: Self.controlHeight)
+    .mapControlBackground(cornerRadius: Self.groupCornerRadius)
     .imageScale(.medium)
     .tint(Self.tint)
   }
@@ -81,6 +71,23 @@ extension View {
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .shadow(radius: 3)
     }
+  }
+}
+
+/// Shown only while the map is turned from north.
+struct MapCompass: View {
+  @EnvironmentObject var mapHeading: MapHeading
+
+  var body: some View {
+    ZStack {
+      if mapHeading.isRotated {
+        CompassButton()
+          .frame(width: MapControls.controlHeight, height: MapControls.controlHeight)
+          .mapControlBackground(cornerRadius: MapControls.controlHeight / 2)
+          .transition(.scale.combined(with: .opacity))
+      }
+    }
+    .animation(.easeInOut(duration: 0.2), value: mapHeading.isRotated)
   }
 }
 

@@ -136,20 +136,25 @@ struct MapView: View {
       let sheetTop = sheetTops.highest ?? screenHeight
       // A full height sheet leaves no map to control.
       let isSheetFull = sheetTop < screenHeight * 0.3
-      ZStack(alignment: .bottomTrailing) {
+      ZStack {
         MapViewWrapper(
           searchResults: $searchResults, selectedPlace: $selectedPlace,
           pendingMapFocus: $pendingMapFocus, tripPlan: tripPlan,
           userLocationManager: _userLocationManager,
           showOfflineDownloadPrompt: $showOfflineDownloadPrompt,
           mapHeading: mapHeading)
-        MapControls(pendingMapFocus: $pendingMapFocus)
-          .environmentObject(mapHeading)
-          .padding(.trailing, 12)
-          .padding(.bottom, screenHeight - sheetTop + 12)
-          .opacity(isSheetFull ? 0 : 1)
-          .allowsHitTesting(!isSheetFull)
-          .animation(.easeInOut(duration: 0.2), value: isSheetFull)
+        HStack(alignment: .bottom) {
+          MapCompass()
+            .environmentObject(mapHeading)
+          Spacer()
+          MapControls(pendingMapFocus: $pendingMapFocus)
+        }
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .padding(.horizontal, 12)
+        .padding(.bottom, screenHeight - sheetTop + 12)
+        .opacity(isSheetFull ? 0 : 1)
+        .allowsHitTesting(!isSheetFull)
+        .animation(.easeInOut(duration: 0.2), value: isSheetFull)
       }
       .ignoresSafeArea()
     }
