@@ -118,21 +118,22 @@ struct StepCallout: View {
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 10).padding(.vertical, 6)
         .background(.white, in: RoundedRectangle(cornerRadius: 8))
-      Triangle().fill(.white)
+      CalloutPointer().fill(.white)
         .frame(width: Self.pointerSize * 2, height: Self.pointerSize)
     }
     .compositingGroup()
     .shadow(color: .black.opacity(0.3), radius: 3, y: 1)
   }
+}
 
-  private struct Triangle: Shape {
-    func path(in rect: CGRect) -> Path {
-      Path { path in
-        path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-        path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
-        path.closeSubpath()
-      }
+/// The point under a callout, down at what it labels.
+private struct CalloutPointer: Shape {
+  func path(in rect: CGRect) -> Path {
+    Path { path in
+      path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+      path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+      path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+      path.closeSubpath()
     }
   }
 }
