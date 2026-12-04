@@ -16,7 +16,7 @@ struct ModePicker: View {
   @Namespace private var thumb
 
   private let options: [(mode: TravelMode, title: String, systemImage: String)] = [
-    (.transit, "Transit", "bus.fill"),
+    (.transit, "Transit", "tram.fill"),
     (.car, "Drive", "car.fill"),
     (.bike, "Bike", "bicycle"),
     (.walk, "Walk", "figure.walk"),
