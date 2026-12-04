@@ -276,34 +276,40 @@ export default defineComponent({
     for (const marker of this.viaMarkers) marker.remove();
   },
   mounted: async function () {
-    // A place picked on the map is shown alongside the trip, to add as a stop.
-    (await baseMapPromise).setPlaceSelectionHandler(this.showPlace);
-    const map = rawMap!;
-    this.stopPopup.on('open', () =>
-      document.addEventListener('keydown', this.closeStopPopupOnEscape),
-    );
-    this.stopPopup.on('close', () => {
-      this.stopPopupPinned = false;
-      document.removeEventListener('keydown', this.closeStopPopupOnEscape);
-    });
-    if (this.editsByMouse) {
-      map.on('mousedown', this.startViaDrag);
-      map.on('mousemove', this.hoverRoute);
-      map.getCanvas().addEventListener('mouseleave', this.hideTooltip);
-    }
-    this.isLoadingStops = true;
-    const fetchPlace = async (id: string) =>
-      id == '_' ? undefined : PlaceStorage.fetchFromSerializedId(id);
-    const [from, to, vias] = await Promise.all([
-      fetchPlace(this.from),
-      fetchPlace(this.to),
-      this.transitQuery.viaPlaces(),
-    ]).finally(() => (this.isLoadingStops = false));
-    const places = [from, ...vias, to];
-    this.stops = this.stops.map((stop, i) => stop.withPlace(places[i]));
-    await this.rewriteUrl();
+    // The stops first, so one picked right away isn't planned without the others.
+    await Promise.all([this.loadStops(), this.listenToMap()]);
   },
   methods: {
+    async loadStops() {
+      this.isLoadingStops = true;
+      const fetchPlace = async (id: string) =>
+        id == '_' ? undefined : PlaceStorage.fetchFromSerializedId(id);
+      const [from, to, vias] = await Promise.all([
+        fetchPlace(this.from),
+        fetchPlace(this.to),
+        this.transitQuery.viaPlaces(),
+      ]).finally(() => (this.isLoadingStops = false));
+      const places = [from, ...vias, to];
+      this.stops = this.stops.map((stop, i) => stop.withPlace(places[i]));
+      await this.rewriteUrl();
+    },
+    async listenToMap() {
+      // A place picked on the map is shown alongside the trip, to add as a stop.
+      (await baseMapPromise).setPlaceSelectionHandler(this.showPlace);
+      const map = rawMap!;
+      this.stopPopup.on('open', () =>
+        document.addEventListener('keydown', this.closeStopPopupOnEscape),
+      );
+      this.stopPopup.on('close', () => {
+        this.stopPopupPinned = false;
+        document.removeEventListener('keydown', this.closeStopPopupOnEscape);
+      });
+      if (this.editsByMouse) {
+        map.on('mousedown', this.startViaDrag);
+        map.on('mousemove', this.hoverRoute);
+        map.getCanvas().addEventListener('mouseleave', this.hideTooltip);
+      }
+    },
     /// On a narrow screen, scrolling the trips says there isn't room to see them.
     scrolledTrips(event: Event) {
       const narrow = window.matchMedia('(max-width: 799px)').matches;
