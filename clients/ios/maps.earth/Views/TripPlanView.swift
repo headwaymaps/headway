@@ -172,7 +172,10 @@ struct StopFieldSet: View {
           }
         }
         .background { rowBackground }
-        .reorderable(isDragged: reorder?.row == row, offset: reorderOffset(of: position))
+        .reorderable(
+          isDragged: reorder?.row == row, offset: reorderOffset(of: position),
+          railWidth: railWidth
+        )
         .animation(.easeOut(duration: 0.15), value: reorderTarget)
       }
     }
@@ -180,8 +183,8 @@ struct StopFieldSet: View {
     .background(alignment: .topLeading) {
       railLine.animation(.easeOut(duration: 0.15), value: reorderTarget)
     }
-    .background(Color.white)
-    .clipShape(RoundedRectangle(cornerRadius: 8))
+    .background(Color.hw_contentArea)
+    .clipShape(RoundedRectangle(cornerRadius: Color.hw_contentAreaCornerRadius))
     .sheet(isPresented: isSearchingForNewStop) {
       PlaceSearchSheet(title: "Add a Stop", placeholder: "Stop", isPresented: isSearchingForNewStop)
       {
@@ -262,8 +265,14 @@ struct StopFieldSet: View {
   }
 
   /// A row's background, leaving the rail beside it to show through, even while it's lifted.
+  @ViewBuilder
   private var rowBackground: some View {
-    Color.white.padding(.leading, railWidth)
+    if #available(iOS 26.0, *) {
+      // The see-through content area is behind every row already.
+      Color.clear
+    } else {
+      Color.white.padding(.leading, railWidth)
+    }
   }
 
   /// Holding what's at the head of a row lifts the row, to drag it elsewhere. A quick drag
@@ -450,8 +459,15 @@ private struct HoldToDrag: UIViewRepresentable {
 
 extension View {
   /// A row of the stop list, lifted while dragged and moved to make room for one that is.
-  fileprivate func reorderable(isDragged: Bool, offset: CGFloat) -> some View {
+  fileprivate func reorderable(isDragged: Bool, offset: CGFloat, railWidth: CGFloat) -> some View {
     self
+      .background {
+        if #available(iOS 26.0, *) {
+          if isDragged {
+            Rectangle().fill(.regularMaterial).padding(.leading, railWidth)
+          }
+        }
+      }
       .shadow(color: .black.opacity(isDragged ? 0.2 : 0), radius: 4, y: 2)
       .offset(y: offset)
       .zIndex(isDragged ? 1 : 0)

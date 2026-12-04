@@ -56,7 +56,7 @@ struct TripList: View {
               .buttonStyle(.plain)
             }
           }
-          .background(.white)
+          .background(Color.hw_contentArea)
           .overlay(alignment: .bottom) {
             if groupIdx != groups.count - 1 { Divider() }
           }
@@ -125,7 +125,7 @@ struct TripList: View {
 
   /// Rounds the list's outer corners, like the From/To field above it.
   private func rowShape(_ rowIdx: Int) -> UnevenRoundedRectangle {
-    let radius: CGFloat = 8
+    let radius = Color.hw_contentAreaCornerRadius
     let top = rowIdx == 0 ? radius : 0
     let bottom = rowIdx == groups.count - 1 ? radius : 0
     return UnevenRoundedRectangle(

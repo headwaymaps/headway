@@ -119,17 +119,16 @@ struct PlaceDetail: View {
     VStack(alignment: .leading) {
       HStack {
         Button(action: { didSelectNavigateTo(place) }) {
-          Text("Directions")
+          Text("Directions").placeActionLabel()
         }
-        .padding()
-        .foregroundColor(.white)
-        .background(Color.hw_blue)
-        .cornerRadius(4)
+        .placeActionStyle(prominent: true)
         .sheet(isPresented: isShowingDirections) {
           TripPlanSheetContents(tripPlan: tripPlan, didCompleteTrip: didCompleteTrip)
             .interactiveDismissDisabled()
         }
-        Spacer()
+        if #unavailable(iOS 26.0) {
+          Spacer()
+        }
         if let favoritePlace = preferences.favoritePlaces.first(where: { $0.placeId == place.id }) {
           Button(action: {
             Task {
@@ -139,12 +138,9 @@ struct PlaceDetail: View {
             HStack {
               favoritePlace.saveButtonIcon.foregroundStyle(Color.hw_blue)
               Text("Save")
-            }
+            }.placeActionLabel()
           }
-          .padding()
-          .foregroundColor(.primary)
-          .background(Color.white)
-          .cornerRadius(4)
+          .placeActionStyle(prominent: false)
         } else {
           Button(action: {
             Task {
@@ -154,12 +150,9 @@ struct PlaceDetail: View {
             HStack {
               Image(systemName: "star").foregroundStyle(Color.hw_blue)
               Text("Save")
-            }
+            }.placeActionLabel()
           }
-          .padding()
-          .foregroundColor(.primary)
-          .background(Color.white)
-          .cornerRadius(4)
+          .placeActionStyle(prominent: false)
           .contextMenu {
             Button(action: {
               Task {
@@ -204,6 +197,35 @@ struct PlaceDetail: View {
   }
 }
 
+extension View {
+  /// Equal widths for a place's actions, side by side.
+  @ViewBuilder
+  fileprivate func placeActionLabel() -> some View {
+    if #available(iOS 26.0, *) {
+      self.frame(maxWidth: .infinity)
+    } else {
+      self
+    }
+  }
+
+  /// A place's action, like Directions or Save: `prominent` for the main one.
+  @ViewBuilder
+  fileprivate func placeActionStyle(prominent: Bool) -> some View {
+    if #available(iOS 26.0, *) {
+      if prominent {
+        self.buttonStyle(.glassProminent).tint(Color.hw_blue).controlSize(.large)
+      } else {
+        self.buttonStyle(.glass).foregroundStyle(.primary).controlSize(.large)
+      }
+    } else {
+      self.padding()
+        .foregroundColor(prominent ? .white : .primary)
+        .background(prominent ? Color.hw_blue : .white)
+        .cornerRadius(4)
+    }
+  }
+}
+
 /// How to reach a place, and where it is.
 struct PlaceDetailsSection: View {
   var place: Place
@@ -241,7 +263,11 @@ struct PlaceDetailsSection: View {
             Text(formattedAddress)
           }
         }
-      }.padding().background(Color.white).cornerRadius(8)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding()
+      .background(
+        Color.hw_contentArea, in: RoundedRectangle(cornerRadius: Color.hw_contentAreaCornerRadius))
     }
   }
 }
