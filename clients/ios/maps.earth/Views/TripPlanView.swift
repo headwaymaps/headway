@@ -616,6 +616,8 @@ struct TripPlanView: View {
   @State var tripDate: TripDateMode = .departNow
   @EnvironmentObject var preferences: Preferences
   var didCompleteTrip: () -> Void
+  /// Lays the trips out side by side, for a sheet with room for one.
+  var showsTripsAsCarousel = false
 
   var body: some View {
     let showRouteSheet = Binding(
@@ -704,7 +706,7 @@ struct TripPlanView: View {
         Text("Unable to get directions — \(error.localizedDescription)")
       }
     case .success(let trips):
-      TripList(tripPlan: tripPlan, trips: .constant(trips))
+      TripList(tripPlan: tripPlan, trips: .constant(trips), isCarousel: showsTripsAsCarousel)
     }
   }
 
@@ -828,8 +830,11 @@ struct TripPlanSheetContents: View {
       title: "Directions", onClose: { tripPlan.clear() }, currentDetent: $detent
     ) {
       ScrollView {
-        TripPlanView(tripPlan: tripPlan, didCompleteTrip: didCompleteTrip)
-          .padding(.horizontal, 16)
+        TripPlanView(
+          tripPlan: tripPlan, didCompleteTrip: didCompleteTrip,
+          showsTripsAsCarousel: detent != .large
+        )
+        .padding(.horizontal, 16)
       }
     }
     .sheet(item: $tripPlan.stopCandidate) { place in
