@@ -79,6 +79,11 @@
         @focus-stop="focusStop"
       />
     </q-list>
+    <trip-duration-labels
+      :groups="tripGroups"
+      :selected-trip="selectedTrip"
+      @select="clickTrip"
+    />
   </div>
 </template>
 <script lang="ts">
@@ -103,6 +108,7 @@ import Trip, {
   TripFetchError,
   TripFetchErrorCode,
 } from 'src/models/Trip';
+import TripDurationLabels from 'src/components/TripDurationLabels.vue';
 import TripGroup from 'src/models/TripGroup';
 import TripLayerId from 'src/models/TripLayerId';
 import VehicleOverlay from 'src/models/VehicleOverlay';
@@ -138,6 +144,7 @@ export default defineComponent({
     TripCorpus,
     PlaceCard,
     TransitUnsupportedNotice,
+    TripDurationLabels,
   },
   props: {
     mode: {
