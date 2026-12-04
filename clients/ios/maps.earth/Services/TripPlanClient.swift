@@ -425,6 +425,16 @@ enum TravelMode: String, Codable, Equatable {
     case .transit: TransitVehicleMode.transit.emoji
     }
   }
+
+  /// The SF Symbol standing for this way of getting around.
+  var systemImage: String {
+    switch self {
+    case .transit: "tram.fill"
+    case .car: "car.fill"
+    case .bike: "bicycle"
+    case .walk: "figure.walk"
+    }
+  }
 }
 
 protocol TripPlanClient {

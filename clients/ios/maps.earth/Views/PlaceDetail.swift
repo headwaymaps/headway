@@ -104,6 +104,11 @@ struct PlaceDetail: View {
   var didCompleteTrip: () -> Void
   @EnvironmentObject var preferences: Preferences
 
+  /// Short enough for a tile sharing the row, where there is one.
+  private var directionsTitle: String {
+    if #available(iOS 26.0, *) { "Route" } else { "Directions" }
+  }
+
   @State private var showingCustomNameAlert = false
   @State private var customName = ""
 
@@ -119,9 +124,15 @@ struct PlaceDetail: View {
     VStack(alignment: .leading) {
       HStack {
         Button(action: { didSelectNavigateTo(place) }) {
-          Text("Directions").placeActionLabel()
+          PlaceActionLabel(title: directionsTitle) {
+            if #available(iOS 26.0, *) {
+              // How directions will be given: the way last chosen.
+              Image(systemName: preferences.preferredTravelMode.systemImage)
+            }
+          }
         }
         .placeActionStyle(prominent: true)
+        .accessibilityLabel("Directions")
         .sheet(isPresented: isShowingDirections) {
           TripPlanSheetContents(tripPlan: tripPlan, didCompleteTrip: didCompleteTrip)
             .interactiveDismissDisabled()
@@ -129,16 +140,31 @@ struct PlaceDetail: View {
         if #unavailable(iOS 26.0) {
           Spacer()
         }
+        if let phoneURL = place.phoneURL {
+          Link(destination: phoneURL) {
+            PlaceActionLabel(title: "Call") {
+              Image(systemName: "phone.fill").foregroundStyle(Color.hw_blue)
+            }
+          }
+          .placeActionStyle(prominent: false)
+        }
+        if let websiteURL = place.websiteURL {
+          Link(destination: websiteURL) {
+            PlaceActionLabel(title: "Website") {
+              Image(systemName: "safari.fill").foregroundStyle(Color.hw_blue)
+            }
+          }
+          .placeActionStyle(prominent: false)
+        }
         if let favoritePlace = preferences.favoritePlaces.first(where: { $0.placeId == place.id }) {
           Button(action: {
             Task {
               await preferences.removeFavoritePlace(place: place)
             }
           }) {
-            HStack {
+            PlaceActionLabel(title: "Save") {
               favoritePlace.saveButtonIcon.foregroundStyle(Color.hw_blue)
-              Text("Save")
-            }.placeActionLabel()
+            }
           }
           .placeActionStyle(prominent: false)
         } else {
@@ -147,10 +173,9 @@ struct PlaceDetail: View {
               await preferences.addFavoritePlace(place: place, as: .other(place.name))
             }
           }) {
-            HStack {
+            PlaceActionLabel(title: "Save") {
               Image(systemName: "star").foregroundStyle(Color.hw_blue)
-              Text("Save")
-            }.placeActionLabel()
+            }
           }
           .placeActionStyle(prominent: false)
           .contextMenu {
@@ -197,25 +222,40 @@ struct PlaceDetail: View {
   }
 }
 
-extension View {
-  /// Equal widths for a place's actions, side by side.
-  @ViewBuilder
-  fileprivate func placeActionLabel() -> some View {
+/// A place's action, like Directions or Save: on glass, a tile with its icon over its title.
+private struct PlaceActionLabel<Icon: View>: View {
+  let title: String
+  @ViewBuilder let icon: Icon
+
+  var body: some View {
     if #available(iOS 26.0, *) {
-      self.frame(maxWidth: .infinity)
+      // Sharing the row, however many there are.
+      VStack(spacing: 2) {
+        icon.font(.body)
+        Text(title).font(.caption.weight(.semibold)).lineLimit(1)
+      }
+      .frame(maxWidth: .infinity)
+      .padding(.vertical, 2)
     } else {
-      self
+      HStack {
+        icon
+        Text(title)
+      }
     }
   }
+}
 
+extension View {
   /// A place's action, like Directions or Save: `prominent` for the main one.
   @ViewBuilder
   fileprivate func placeActionStyle(prominent: Bool) -> some View {
     if #available(iOS 26.0, *) {
       if prominent {
-        self.buttonStyle(.glassProminent).tint(Color.hw_blue).controlSize(.large)
+        self.buttonStyle(.glassProminent).tint(Color.hw_blue)
+          .buttonBorderShape(.roundedRectangle(radius: 14))
       } else {
-        self.buttonStyle(.glass).foregroundStyle(.primary).controlSize(.large)
+        self.buttonStyle(.glass).foregroundStyle(.primary)
+          .buttonBorderShape(.roundedRectangle(radius: 14))
       }
     } else {
       self.padding()
@@ -244,14 +284,10 @@ struct PlaceDetailsSection: View {
           }
           .padding(.vertical, Space.s)
         } else {
-          if let phoneNumber = place.phoneNumber {
-            let readableFormat = phoneNumberKit.format(phoneNumber, toType: .national)
-            let e164 = phoneNumberKit.format(phoneNumber, toType: .e164)
-            if let phoneURL = URL(string: "tel://\(e164)") {
-              Text("Phone").hwText(.secondary)
-              Link(readableFormat, destination: phoneURL)
-              Divider()
-            }
+          if let phoneNumber = place.phoneNumber, let phoneURL = place.phoneURL {
+            Text("Phone").hwText(.secondary)
+            Link(phoneNumberKit.format(phoneNumber, toType: .national), destination: phoneURL)
+            Divider()
           }
           if let websiteURL = place.websiteURL {
             Text("Website").hwText(.secondary)
@@ -267,7 +303,8 @@ struct PlaceDetailsSection: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding()
       .background(
-        Color.hw_contentArea, in: RoundedRectangle(cornerRadius: Color.hw_contentAreaCornerRadius))
+        Color.hw_contentArea, in: RoundedRectangle(cornerRadius: Color.hw_contentAreaCornerRadius)
+      )
     }
   }
 }
