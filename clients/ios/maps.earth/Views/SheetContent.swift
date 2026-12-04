@@ -11,7 +11,8 @@ struct SheetContents<Content, NavigationAccessoryContent>: View
 where Content: View, NavigationAccessoryContent: View {
   var title: String
   var onClose: () -> Void
-  var presentationDetents: Set<PresentationDetent> = [.large, .medium, minDetentHeight]
+  /// Between full height and minimized: where the map can still be used.
+  var middleDetent: PresentationDetent = .medium
   @Binding var currentDetent: PresentationDetent
 
   @ViewBuilder
@@ -23,7 +24,7 @@ where Content: View, NavigationAccessoryContent: View {
   init(
     title: String,
     onClose: @escaping () -> Void,
-    presentationDetents: Set<PresentationDetent> = [.large, .medium, minDetentHeight],
+    middleDetent: PresentationDetent = .medium,
     currentDetent: Binding<PresentationDetent>,
     @ViewBuilder navigationAccessoryContent: @escaping () -> NavigationAccessoryContent = {
       EmptyView()
@@ -32,7 +33,7 @@ where Content: View, NavigationAccessoryContent: View {
   ) {
     self.title = title
     self.onClose = onClose
-    self.presentationDetents = presentationDetents
+    self.middleDetent = middleDetent
     self._currentDetent = currentDetent
     self.content = content
     self.navigationAccessoryContent = navigationAccessoryContent
@@ -55,11 +56,11 @@ where Content: View, NavigationAccessoryContent: View {
       // When the sheet is too short for its content, keep the title in place and clip the bottom.
       .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
       .sheetBackground()
-      .presentationDetents(presentationDetents, selection: $currentDetent)
-      .tappableDragIndicator($currentDetent)
+      .presentationDetents([.large, middleDetent, minDetentHeight], selection: $currentDetent)
+      .tappableDragIndicator($currentDetent, middle: middleDetent)
       .tracksSheetTop()
       .presentationBackgroundInteraction(
-        .enabled(upThrough: .medium)
+        .enabled(upThrough: middleDetent)
       )
   }
 }
@@ -139,16 +140,10 @@ struct SheetContentsWithoutTitle<Content>: View where Content: View {
   }
 }
 
-extension PresentationDetent {
-  /// Where tapping the sheet's handle goes. Only a swipe minimizes the sheet.
-  var toggled: PresentationDetent {
-    self == .medium ? .large : .medium
-  }
-}
-
 /// A drag indicator that can also be tapped to resize the sheet.
 struct TappableDragIndicator: ViewModifier {
   @Binding var detent: PresentationDetent
+  var middle: PresentationDetent
 
   func body(content: Content) -> some View {
     content
@@ -160,7 +155,8 @@ struct TappableDragIndicator: ViewModifier {
           .padding(.top, 5)
           .frame(width: 120, height: 24, alignment: .top)
           .contentShape(Rectangle())
-          .onTapGesture { detent = detent.toggled }
+          // Only a swipe minimizes the sheet.
+          .onTapGesture { detent = detent == middle ? .large : middle }
           .accessibilityElement()
           .accessibilityLabel("Resize sheet")
           .accessibilityAddTraits(.isButton)
@@ -169,7 +165,9 @@ struct TappableDragIndicator: ViewModifier {
 }
 
 extension View {
-  func tappableDragIndicator(_ detent: Binding<PresentationDetent>) -> some View {
-    modifier(TappableDragIndicator(detent: detent))
+  func tappableDragIndicator(
+    _ detent: Binding<PresentationDetent>, middle: PresentationDetent = .medium
+  ) -> some View {
+    modifier(TappableDragIndicator(detent: detent, middle: middle))
   }
 }

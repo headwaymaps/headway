@@ -17,6 +17,7 @@ struct TripList: View {
   var isCarousel = false
   /// The carousel's trip group in view.
   @State private var scrolledGroupId: UUID?
+  @Environment(\.reportCarouselBottom) private var reportCarouselBottom
 
   var body: some View {
     Group {
@@ -83,11 +84,23 @@ struct TripList: View {
   private var carousel: some View {
     VStack(spacing: Space.xs) {
       carouselCards
-      PageDots(
-        count: groups.count,
-        current: Binding(
-          get: { groups.firstIndex { $0.id == scrolledGroupId } ?? 0 },
-          set: { idx in withAnimation { scrolledGroupId = groups[idx].id } }))
+      if groups.count > 1 {
+        PageDots(
+          count: groups.count,
+          current: Binding(
+            get: { groups.firstIndex { $0.id == scrolledGroupId } ?? 0 },
+            set: { idx in withAnimation { scrolledGroupId = groups[idx].id } })
+        )
+      }
+    }
+    .onGeometryChange(for: CGFloat.self) {
+      $0.frame(in: .named(TripPlanSheetContents.contentSpace)).maxY
+    } action: { bottom in
+      // Between one mode's trips and the next's, the sheet keeps its height, so it goes
+      // straight from one to the other.
+      if !groups.isEmpty {
+        reportCarouselBottom(bottom)
+      }
     }
     .padding(.bottom, Space.xl)
   }
@@ -273,5 +286,17 @@ private struct PageDots: UIViewRepresentable {
     init(parent: PageDots) { self.parent = parent }
 
     @objc func changed(_ control: UIPageControl) { parent.current = control.currentPage }
+  }
+}
+
+private struct ReportCarouselBottomKey: EnvironmentKey {
+  static let defaultValue: (CGFloat) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+  /// Told how far down the sheet's content the trip carousel ends, page dots and all.
+  var reportCarouselBottom: (CGFloat) -> Void {
+    get { self[ReportCarouselBottomKey.self] }
+    set { self[ReportCarouselBottomKey.self] = newValue }
   }
 }
