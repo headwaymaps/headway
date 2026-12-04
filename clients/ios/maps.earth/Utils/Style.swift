@@ -71,6 +71,20 @@ extension Color {
   /// The fill of a trip's GO and Steps buttons.
   static let hw_go = Color(rgb: 0x2CA84B)
 
+  /// Behind a group of rows in a sheet, like a place's details.
+  static var hw_contentArea: Color {
+    if #available(iOS 26.0, *) {
+      Color(uiColor: .tertiarySystemFill)
+    } else {
+      .white
+    }
+  }
+
+  /// How round a content area's corners are.
+  static var hw_contentAreaCornerRadius: CGFloat {
+    if #available(iOS 26.0, *) { 16 } else { 8 }
+  }
+
   var uiColor: UIColor {
     UIColor(self)
   }
