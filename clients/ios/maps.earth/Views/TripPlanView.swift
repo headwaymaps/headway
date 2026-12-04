@@ -10,8 +10,7 @@ import Foundation
 import MapboxDirections
 import SwiftUI
 
-/// Picks how to travel: a segmented control with an icon beside each mode's name, or over it
-/// when the row is too narrow for that.
+/// Picks how to travel from a segmented control.
 struct ModePicker: View {
   @Binding var selectedMode: TravelMode
   @Namespace private var thumb
@@ -24,12 +23,26 @@ struct ModePicker: View {
   ]
 
   var body: some View {
-    ViewThatFits(in: .horizontal) {
-      segments(stacked: false)
-      segments(stacked: true)
+    if #available(iOS 26.0, *) {
+      Picker("Travel mode", selection: $selectedMode) {
+        ForEach(options, id: \.mode) { option in
+          Image(systemName: option.systemImage)
+            .font(.title2)
+            .accessibilityLabel(option.title)
+            .tag(option.mode)
+        }
+      }
+      .pickerStyle(.segmented)
+      .controlSize(.extraLarge)
+      .frame(height: 52)
+    } else {
+      ViewThatFits(in: .horizontal) {
+        segments(stacked: false)
+        segments(stacked: true)
+      }
+      .padding(2)
+      .background(Color.hw_searchFieldBackground, in: RoundedRectangle(cornerRadius: 9))
     }
-    .padding(2)
-    .background(Color.hw_searchFieldBackground, in: RoundedRectangle(cornerRadius: 9))
   }
 
   private func segments(stacked: Bool) -> some View {
