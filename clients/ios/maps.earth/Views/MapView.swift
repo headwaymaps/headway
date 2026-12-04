@@ -557,6 +557,71 @@ extension MapViewWrapper: UIViewRepresentable {
       self.mapView.tripPlan.scrubFraction = leg.fractionNearest(coordinate)
     }
 
+    private var durationAnnotations: [TripDurationAnnotation] = []
+    /// Where each trip's label goes, worked out once per set of trips: placing them is slow, and
+    /// picking another trip shouldn't move them.
+    private var labelPlacements: (tripIds: [UUID], placements: [UUID: TripLabelPlacement])?
+    /// The trips whose labels are being placed, off the main thread.
+    private var placingTripIds: [UUID]?
+
+    /// Labels each trip on the map with how long it takes, once their places are worked out.
+    @MainActor
+    func updateTripDurations(mapView: MLNMapView) {
+      let shown: [(trip: Trip, isSelected: Bool)] =
+        switch mapContents {
+        case .trips(let selected, let unselected):
+          [(selected.trip, true)] + unselected.map { ($0.trip, false) }
+        case .pins, .empty: []
+        }
+      guard case .success(let trips) = self.mapView.tripPlan.trips, !shown.isEmpty else {
+        showDurations([], mapView: mapView)
+        return
+      }
+      let tripIds = trips.map(\.id)
+      guard let labelPlacements, labelPlacements.tripIds == tripIds else {
+        showDurations([], mapView: mapView)
+        placeLabels(for: trips, mapView: mapView)
+        return
+      }
+      guard shown.map(\.trip.id) != durationAnnotations.map(\.trip.id) else {
+        return
+      }
+      showDurations(
+        shown.compactMap { trip, isSelected in
+          labelPlacements.placements[trip.id].map {
+            TripDurationAnnotation(trip: trip, isSelected: isSelected, placement: $0)
+          }
+        }, mapView: mapView)
+    }
+
+    @MainActor
+    private func showDurations(_ annotations: [TripDurationAnnotation], mapView: MLNMapView) {
+      mapView.removeAnnotations(durationAnnotations)
+      durationAnnotations = annotations
+      mapView.addAnnotations(annotations)
+    }
+
+    @MainActor
+    private func placeLabels(for trips: [Trip], mapView: MLNMapView) {
+      let tripIds = trips.map(\.id)
+      guard placingTripIds != tripIds else {
+        return
+      }
+      placingTripIds = tripIds
+      Task { [weak self, weak mapView] in
+        let placements = await Task.detached(priority: .userInitiated) {
+          TripLabelPlacement.placements(for: trips)
+        }.value
+        // Newer trips may have arrived meanwhile.
+        guard let self, let mapView, self.placingTripIds == tripIds else {
+          return
+        }
+        self.placingTripIds = nil
+        self.labelPlacements = (tripIds, placements)
+        self.updateTripDurations(mapView: mapView)
+      }
+    }
+
     private var viaAnnotations: [ViaAnnotation] = []
 
     @MainActor
@@ -668,23 +733,29 @@ extension MapViewWrapper: UIViewRepresentable {
       case .pins, .empty:
         self.vehicleOverlay.stop()
       }
+      updateTripDurations(mapView: mapView)
     }
 
     @MainActor
     func mapView(_ mapView: MLNMapView, didTapTripLegId tripLegId: TripLegId) {
+      selectGroup(ofTrip: tripLegId.tripId)
+    }
+
+    /// Picks the next departure of a trip tapped on the map, as its group's row shows: the map
+    /// draws each group of departures once.
+    @MainActor
+    func selectGroup(ofTrip tripId: UUID) {
       AssertMainThread()
       guard case Result.success(let trips) = self.mapView.tripPlan.trips else {
         assertionFailure("no trips found")
         return
       }
-      // The line is drawn once per group of departures, so it picks the group's next one, as
-      // the group's row shows.
       guard
         let group = TripGroup.group(trips).first(where: {
-          $0.trips.contains { $0.id == tripLegId.tripId }
+          $0.trips.contains { $0.id == tripId }
         })
       else {
-        assertionFailure("no trip found for tapped id: \(tripLegId)")
+        assertionFailure("no trip found for tapped id: \(tripId)")
         return
       }
       self.mapView.tripPlan.selectedTrip = group.nextDeparture(at: .now)
@@ -838,6 +909,13 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
       self.selectTrip(runningPattern: vehicle.vehicle.patternCode)
       return
     }
+    if let duration = annotation as? TripDurationAnnotation {
+      mapView.deselectAnnotation(annotation, animated: false)
+      if !duration.isSelected {
+        self.selectGroup(ofTrip: duration.trip.id)
+      }
+      return
+    }
     if let climbAnnotation = annotation as? SteepClimbAnnotation {
       // so tapping the same climb again picks it again
       mapView.deselectAnnotation(annotation, animated: false)
@@ -935,6 +1013,11 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
     }
     if let callout = annotation as? StepCalloutAnnotation {
       return StepCalloutView(label: callout.label)
+    }
+    if let duration = annotation as? TripDurationAnnotation {
+      return TripDurationView(
+        duration: duration.trip.durationFormatted, isSelected: duration.isSelected,
+        tail: CalloutTail(labelAngle: duration.bearing - mapView.direction))
     }
     if annotation is ViaAnnotation {
       return ViaMarkerView()
