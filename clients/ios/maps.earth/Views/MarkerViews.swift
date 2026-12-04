@@ -182,6 +182,9 @@ extension UIImage {
   /// The pin MapLibre draws a place with.
   static let mapPin = UIImage(
     named: "default_marker", in: Bundle(for: MLNMapView.self), compatibleWith: nil)!
+
+  /// How far down `mapPin` its tip is, as a fraction of its height. Its shadow hangs below.
+  static let mapPinTip: CGFloat = 27.5 / 56
 }
 
 /// A place's pin, which can drop in with a flourish.
@@ -192,9 +195,9 @@ class PinMarkerView: MLNAnnotationView {
     super.init(reuseIdentifier: nil)
     frame = CGRect(origin: .zero, size: UIImage.mapPin.size)
     // Its tip, rather than its middle, on the place.
-    centerOffset = CGVector(dx: 0, dy: -frame.height / 2)
+    centerOffset = CGVector(dx: 0, dy: frame.height * (0.5 - UIImage.mapPinTip))
     // Grows and wiggles about its tip.
-    imageView.layer.anchorPoint = CGPoint(x: 0.5, y: 1)
+    imageView.layer.anchorPoint = CGPoint(x: 0.5, y: UIImage.mapPinTip)
     imageView.frame = bounds
     addSubview(imageView)
   }
