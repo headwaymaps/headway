@@ -3,6 +3,8 @@ import { GradeShade } from 'src/utils/grade';
 enum LegPart {
   START = 'start',
   MIDDLE = 'middle',
+  /// A darker edge under the leg's line, beneath every leg of the trip.
+  CASING = 'casing',
   /// The rest of the transit route, beyond the part this leg rides.
   CONTEXT = 'context',
   /// A dot at every ordinary stop on the portion of the route the rider travels.
@@ -53,6 +55,14 @@ export default class TripLayerId {
 
   static unselectedLeg(tripIdx: number, legIdx: number): TripLayerId {
     return new TripLayerId(tripIdx, legIdx, false, LegPart.MIDDLE);
+  }
+
+  static legCasing(
+    tripIdx: number,
+    legIdx: number,
+    selected: boolean,
+  ): TripLayerId {
+    return new TripLayerId(tripIdx, legIdx, selected, LegPart.CASING);
   }
 
   static legContext(tripIdx: number, legIdx: number): TripLayerId {
