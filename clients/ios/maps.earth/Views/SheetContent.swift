@@ -57,6 +57,7 @@ where Content: View, NavigationAccessoryContent: View {
       .sheetBackground()
       .presentationDetents(presentationDetents, selection: $currentDetent)
       .tappableDragIndicator($currentDetent)
+      .tracksSheetTop()
       .presentationBackgroundInteraction(
         .enabled(upThrough: .medium)
       )
@@ -130,6 +131,7 @@ struct SheetContentsWithoutTitle<Content>: View where Content: View {
     }
     .padding(16)
     .sheetBackground()
+    .tracksSheetTop()
     .presentationDetents(presentationDetents, selection: $currentDetent)
     .presentationBackgroundInteraction(
       .enabled(upThrough: .medium)
