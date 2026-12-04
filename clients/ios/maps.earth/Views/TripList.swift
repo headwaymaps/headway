@@ -156,24 +156,22 @@ struct TripList: View {
             tripPlan.selectedTrip = trip
           }
         }) {
-          HStack(spacing: 8) {
-            Spacer().frame(maxWidth: 8, maxHeight: .infinity)
-              .background(trip == tripPlan.selectedTrip ? Color.hw_blue : .clear)
-            HStack {
-              if tripPlan.mode == .transit {
-                TransitPlanItem(
-                  group: group, trip: trip,
-                  onSelect: { tripPlan.selectedTrip = $0 },
-                  onFocus: { focus($0, of: trip) }
-                ) {
-                  tripPlan.selectedTrip = trip
-                  tripPlan.isShowingSteps = true
-                }
-              } else {
-                NonTransitPlanItem(trip: trip) { navigate(trip: trip) }
+          HStack {
+            if tripPlan.mode == .transit {
+              TransitPlanItem(
+                group: group, trip: trip,
+                onSelect: { tripPlan.selectedTrip = $0 },
+                onFocus: { focus($0, of: trip) }
+              ) {
+                tripPlan.selectedTrip = trip
+                tripPlan.isShowingSteps = true
               }
-            }.padding(.top, Space.s)
+            } else {
+              NonTransitPlanItem(trip: trip) { navigate(trip: trip) }
+            }
           }
+          .padding(.top, Space.s)
+          .padding(.leading, Space.l)
           // The whole row picks the trip, not just what's drawn in it.
           .contentShape(Rectangle())
         }
