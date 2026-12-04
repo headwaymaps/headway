@@ -381,48 +381,87 @@ struct MENavigationView: View {
         .circleStrokeOpacity(0.5)
     }
 
-    return mapView.navigationViewProgressView({
-      (navigationState: NavigationState?, onTapExit: (() -> Void)?) -> AnyView in
-      if case .navigating = navigationState?.tripState,
-        let progress = navigationState?.currentProgress
-      {
-        return AnyView(
-          TripProgressView(
-            progress: progress,
-            onTapExit: onTapExit
-          ))
-      } else if case .complete = navigationState?.tripState {
-        // No longer showing...
-        return AnyView(
-          TripCompleteBanner(
-            destinationName: self.session.destination.name, onTapExit: { stopNavigation(true) }
-          )
-          .padding(.horizontal, 16))
-      } else {
-        return AnyView(EmptyView())
-      }
-    }).onChange(
-      of: session.navigationState,
-      perform: { (value: NavigationState?) in
-        guard let tripState = value?.tripState else {
-          return
+    return mapView.navigationMapViewRouteOverlay(routeOverlay: NavigationRouteLayer.overlay)
+      .navigationViewProgressView({
+        (navigationState: NavigationState?, onTapExit: (() -> Void)?) -> AnyView in
+        if case .navigating = navigationState?.tripState,
+          let progress = navigationState?.currentProgress
+        {
+          return AnyView(
+            TripProgressView(
+              progress: progress,
+              onTapExit: onTapExit
+            ))
+        } else if case .complete = navigationState?.tripState {
+          // No longer showing...
+          return AnyView(
+            TripCompleteBanner(
+              destinationName: self.session.destination.name, onTapExit: { stopNavigation(true) }
+            )
+            .padding(.horizontal, 16))
+        } else {
+          return AnyView(EmptyView())
         }
+      }).onChange(
+        of: session.navigationState,
+        perform: { (value: NavigationState?) in
+          guard let tripState = value?.tripState else {
+            return
+          }
 
-        if case .complete = tripState {
-          let coordinate = self.session.route.geometry.last!.clLocationCoordinate2D
-          let bbox = MLNCoordinateBounds(sw: coordinate, ne: coordinate).extend(bufferMeters: 100)
+          if case .complete = tripState {
+            let coordinate = self.session.route.geometry.last!.clLocationCoordinate2D
+            let bbox = MLNCoordinateBounds(sw: coordinate, ne: coordinate).extend(bufferMeters: 100)
 
-          self.camera.setPitch(0)
-          // HACKY way to get the destination *centered* in the screen when the trip is complete
-          // rather than centered towards the bottom where the puck lives
-          self.camera = .boundingBox(
-            bbox, edgePadding: UIEdgeInsets(top: 0, left: 0, bottom: 400, right: 0))
+            self.camera.setPitch(0)
+            // HACKY way to get the destination *centered* in the screen when the trip is complete
+            // rather than centered towards the bottom where the puck lives
+            self.camera = .boundingBox(
+              bbox, edgePadding: UIEdgeInsets(top: 0, left: 0, bottom: 400, right: 0))
+          }
         }
+      ).onAppear {
+        UIApplication.shared.isIdleTimerDisabled = true
+      }.onDisappear {
+        UIApplication.shared.isIdleTimerDisabled = false
       }
-    ).onAppear {
-      UIApplication.shared.isIdleTimerDisabled = true
-    }.onDisappear {
-      UIApplication.shared.isIdleTimerDisabled = false
+  }
+}
+
+/// The route while navigating, styled like a selected trip's line.
+struct NavigationRouteLayer: StyleLayerCollection {
+  let polyline: MLNPolyline
+
+  @MapViewContentBuilder
+  static func overlay(_ navigationState: NavigationState?) -> some StyleLayerCollection {
+    if let geometry = navigationState?.routeGeometry {
+      NavigationRouteLayer(
+        polyline: MLNPolylineFeature(coordinates: geometry.map(\.clLocationCoordinate2D)))
     }
+  }
+
+  var layers: [StyleLayerDefinition] {
+    let source = ShapeSource(identifier: "remaining-route-polyline-source") { polyline }
+    let casing = 2 * Double(LineWidth.casing)
+    LineStyleLayer(identifier: "remaining-route-polyline-casing", source: source)
+      .lineCap(.round)
+      .lineJoin(.round)
+      .lineColor(UIColor(Color.hw_activeRoute.darkened(by: 0.3)))
+      .lineWidth(
+        interpolatedBy: .zoomLevel, curveType: .exponential,
+        parameters: NSExpression(forConstantValue: 1.5),
+        stops: NSExpression(forConstantValue: [14: 3 + casing, 18: 16 + casing])
+      )
+      .renderBelow(.symbols)
+    LineStyleLayer(identifier: "remaining-route-polyline", source: source)
+      .lineCap(.round)
+      .lineJoin(.round)
+      .lineColor(UIColor(Color.hw_activeRoute))
+      .lineWidth(
+        interpolatedBy: .zoomLevel, curveType: .exponential,
+        parameters: NSExpression(forConstantValue: 1.5),
+        stops: NSExpression(forConstantValue: [14: 3, 18: 16])
+      )
+      .renderBelow(.symbols)
   }
 }

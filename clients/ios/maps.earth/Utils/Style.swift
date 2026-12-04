@@ -35,6 +35,19 @@ extension Color {
   }
 }
 
+extension Color {
+  /// This color, `fraction` of the way to black.
+  func darkened(by fraction: CGFloat) -> Color {
+    var red: CGFloat = 0
+    var green: CGFloat = 0
+    var blue: CGFloat = 0
+    var alpha: CGFloat = 0
+    UIColor(self).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+    let keep = 1 - fraction
+    return Color(red: red * keep, green: green * keep, blue: blue * keep, opacity: alpha)
+  }
+}
+
 // Color Palette
 extension Color {
   static let hw_darkGray = Color(gray: 0.5)
