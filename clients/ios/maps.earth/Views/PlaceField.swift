@@ -48,7 +48,8 @@ struct PlaceSearchSheet: View {
 
   var body: some View {
     SheetContents(
-      title: title, onClose: { isPresented = false }, currentDetent: .constant(.large)
+      title: title, onClose: { isPresented = false }, headerStyle: .large,
+      currentDetent: .constant(.large)
     ) {
       ScrollView {
         PlaceSearch(

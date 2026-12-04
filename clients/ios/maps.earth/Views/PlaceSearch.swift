@@ -161,7 +161,7 @@ struct PlaceSearch<Content: View>: View {
     .onPreferenceChange(ScrollViewOffsetPreferenceKey.self) { value in
       scrollViewOffset = value
     }
-    .presentationBackground(Color.hw_sheetBackground)
+    .sheetBackground()
   }
 }
 
