@@ -134,6 +134,11 @@ extension Place {
     return URL(string: urlString)
   }
 
+  /// For calling the place, when it lists a number.
+  var phoneURL: URL? {
+    phoneNumber.flatMap { URL(string: "tel://\(phoneNumberKit.format($0, toType: .e164))") }
+  }
+
   var phoneNumber: PhoneNumber? {
     guard let rawPhone = self.properties.addendum?.osm?.phone else {
       return nil

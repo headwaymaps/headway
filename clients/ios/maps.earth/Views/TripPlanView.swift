@@ -15,18 +15,18 @@ struct ModePicker: View {
   @Binding var selectedMode: TravelMode
   @Namespace private var thumb
 
-  private let options: [(mode: TravelMode, title: String, systemImage: String)] = [
-    (.transit, "Transit", "tram.fill"),
-    (.car, "Drive", "car.fill"),
-    (.bike, "Bike", "bicycle"),
-    (.walk, "Walk", "figure.walk"),
+  private let options: [(mode: TravelMode, title: String)] = [
+    (.transit, "Transit"),
+    (.car, "Drive"),
+    (.bike, "Bike"),
+    (.walk, "Walk"),
   ]
 
   var body: some View {
     if #available(iOS 26.0, *) {
       Picker("Travel mode", selection: $selectedMode) {
         ForEach(options, id: \.mode) { option in
-          Image(systemName: option.systemImage)
+          Image(systemName: option.mode.systemImage)
             .font(.title2)
             .accessibilityLabel(option.title)
             .tag(option.mode)
@@ -55,7 +55,7 @@ struct ModePicker: View {
           withAnimation(.snappy(duration: 0.25)) { selectedMode = option.mode }
         } label: {
           let label = layout {
-            Image(systemName: option.systemImage)
+            Image(systemName: option.mode.systemImage)
             Text(option.title)
           }
           // Sized as if selected, so the segments don't shift when the selection moves.
