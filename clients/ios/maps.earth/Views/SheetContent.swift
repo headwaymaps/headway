@@ -74,8 +74,19 @@ extension SheetContents {
           .navigationTitle(title)
           .toolbarTitleDisplayMode(.inlineLarge)
           .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-              navigationAccessoryContent()
+            if NavigationAccessoryContent.self != EmptyView.self {
+              // Before the title, like Apple Maps' share button.
+              ToolbarItem(placement: .largeTitle) {
+                HStack(spacing: Space.m) {
+                  // The same size as the close button, across the sheet's top.
+                  navigationAccessoryContent()
+                    .font(.system(size: 17, weight: .medium))
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.circle)
+                  Text(title).font(.largeTitle.bold()).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+              }
             }
             ToolbarItem(placement: .topBarTrailing) {
               CloseButton {

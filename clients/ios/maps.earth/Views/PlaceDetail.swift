@@ -25,7 +25,7 @@ struct PlaceDetailSheet: View {
 
   var body: some View {
     let shareButton = ShareLink(item: UniversalLink.place(placeID: place.id).url) {
-      SheetButtonLabel(systemName: "square.and.arrow.up")
+      SheetButtonLabel(systemName: "square.and.arrow.up").frame(width: 31, height: 31)
     }
     return SheetContents(
       title: place.name,
