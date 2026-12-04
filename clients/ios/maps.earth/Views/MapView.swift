@@ -127,6 +127,7 @@ struct MapView: View {
   @ObservedObject var tripPlan: TripPlan
   @EnvironmentObject var userLocationManager: UserLocationManager
   @Binding var showOfflineDownloadPrompt: Bool
+  @StateObject private var mapHeading = MapHeading()
 
   var topPadding: CGFloat {
     let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
@@ -144,15 +145,19 @@ struct MapView: View {
           searchResults: $searchResults, selectedPlace: $selectedPlace,
           pendingMapFocus: $pendingMapFocus, tripPlan: tripPlan,
           userLocationManager: _userLocationManager,
-          showOfflineDownloadPrompt: $showOfflineDownloadPrompt)
+          showOfflineDownloadPrompt: $showOfflineDownloadPrompt,
+          mapHeading: mapHeading)
         if #available(iOS 17.0, *) {
-          TopControls(pendingMapFocus: $pendingMapFocus).frame(width: 32)
-            // I'm not sure why I have to add safeAreaPadding to my topPadding calculation, but without it, the compass is placed behind the status bar,
-            // as if safeArea is being ignored for the top controls
+          TopControls(pendingMapFocus: $pendingMapFocus)
+            .environmentObject(mapHeading)
+            // I'm not sure why I have to add safeAreaPadding to my topPadding calculation, but without it,
+            // the controls are placed behind the status bar, as if safeArea is being ignored for them.
             .safeAreaPadding(.top, topPadding)
             .safeAreaPadding(.trailing, 12)
         } else {
-          TopControls(pendingMapFocus: $pendingMapFocus).frame(width: 32).padding(topPadding)
+          TopControls(pendingMapFocus: $pendingMapFocus)
+            .environmentObject(mapHeading)
+            .padding(topPadding)
         }
       }
     }
@@ -167,6 +172,7 @@ struct MapViewWrapper {
   @EnvironmentObject var userLocationManager: UserLocationManager
   @EnvironmentObject var preferences: Preferences
   @Binding var showOfflineDownloadPrompt: Bool
+  let mapHeading: MapHeading
 }
 
 extension MapViewWrapper: UIViewRepresentable {
@@ -248,17 +254,8 @@ extension MapViewWrapper: UIViewRepresentable {
     mlnMapView.locationManager.delegate = context.coordinator
     context.coordinator.originalLocationManagerDelegate = originalLocationManagerDelegate
 
-    do {
-      let controlMargin: CGFloat = 8
-      // We want the compass to appear below our controls,
-      // To Debug:
-      //     mapView.compassView.compassVisibility = .visible
-      // This math is a bit fickle and might not be semantically correct, but looks about right emperically.
-      let bottomOfTopControl = TopControls.controlHeight * 3 - mlnMapView.contentInset.top + 16
-
-      mlnMapView.compassViewMargins = CGPoint(
-        x: controlMargin, y: bottomOfTopControl + controlMargin)
-    }
+    // TopControls draws its own compass.
+    mlnMapView.compassView.compassVisibility = .hidden
 
     // FIXME: pull from storage, else start somewhere interesting.
     mlnMapView.setCenter(
@@ -782,7 +779,13 @@ extension MapViewWrapper: UIViewRepresentable {
 extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
   @MainActor
   func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+    self.mapView.mapHeading.update(direction: mapView.direction)
     updateOfflineDownloadPrompt(mapView: mapView)
+  }
+
+  @MainActor
+  func mapViewRegionIsChanging(_ mapView: MLNMapView) {
+    self.mapView.mapHeading.update(direction: mapView.direction)
   }
 
   @MainActor
@@ -1107,7 +1110,8 @@ struct OfflineDownloadPrompt: View {
     searchResults: searchQueue.mostRecentResults, selectedPlace: tripPlan.projectedValue.navigateTo,
     pendingMapFocus: .constant(nil),
     tripPlan: tripPlan.wrappedValue,
-    showOfflineDownloadPrompt: .constant(false)
+    showOfflineDownloadPrompt: .constant(false),
+    mapHeading: MapHeading()
   )
   .edgesIgnoringSafeArea(.all)
 }
