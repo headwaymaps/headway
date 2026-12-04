@@ -22,9 +22,6 @@ struct MapControls: View {
     VStack(spacing: 0) {
       SettingsButton()
         .frame(width: Self.controlHeight, height: Self.controlHeight)
-      Divider()
-      LocateMeButton(pendingMapFocus: $pendingMapFocus)
-        .frame(width: Self.controlHeight, height: Self.controlHeight)
       if preferences.offlineMapFeatureEnabled {
         Divider()
         OfflineModeToggleButton()
@@ -43,6 +40,9 @@ struct MapControls: View {
         ZoomOutButton()
           .frame(width: Self.controlHeight, height: Self.controlHeight)
       }
+      Divider()
+      LocateMeButton(pendingMapFocus: $pendingMapFocus)
+        .frame(width: Self.controlHeight, height: Self.controlHeight)
     }
     .frame(width: Self.controlHeight)
     .mapControlBackground(cornerRadius: Self.groupCornerRadius)
