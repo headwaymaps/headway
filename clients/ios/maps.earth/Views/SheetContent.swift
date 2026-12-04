@@ -38,27 +38,71 @@ where Content: View, NavigationAccessoryContent: View {
     self.navigationAccessoryContent = navigationAccessoryContent
   }
 
+  var header: some View {
+    HStack(alignment: .top) {
+      Text(title).hwText(.title)
+      Spacer()
+      navigationAccessoryContent()
+        .padding(.trailing)
+      CloseButton {
+        onClose()
+      }
+    }.padding(16)
+  }
+
   var body: some View {
-    VStack(spacing: 0) {
-      HStack(alignment: .top) {
-        Text(title).hwText(.title)
-        Spacer()
-        navigationAccessoryContent()
-        CloseButton {
-          onClose()
-        }
-      }.padding(16)
-      content()
+    headedContent
+      // When the sheet is too short for its content, keep the title in place and clip the bottom.
+      .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
+      .sheetBackground()
+      .presentationDetents(presentationDetents, selection: $currentDetent)
+      .tappableDragIndicator($currentDetent)
+      .presentationBackgroundInteraction(
+        .enabled(upThrough: .medium)
+      )
+  }
+}
+
+extension SheetContents {
+  /// On glass, the header is a toolbar the content scrolls on beneath.
+  @ViewBuilder
+  var headedContent: some View {
+    if #available(iOS 26.0, *) {
+      NavigationStack {
+        content()
+          .containerBackground(.clear, for: .navigation)
+          .navigationTitle(title)
+          .toolbarTitleDisplayMode(.inlineLarge)
+          .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+              navigationAccessoryContent()
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+              CloseButton {
+                onClose()
+              }
+            }
+          }
+      }
+    } else {
+      VStack(spacing: 0) {
+        header
+        content()
+      }
+      .ignoresSafeArea()
     }
-    // When the sheet is too short for its content, keep the title in place and clip the bottom.
-    .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
-    .presentationBackground(Color.hw_sheetBackground)
-    .presentationDetents(presentationDetents, selection: $currentDetent)
-    .tappableDragIndicator($currentDetent)
-    .ignoresSafeArea()
-    .presentationBackgroundInteraction(
-      .enabled(upThrough: .medium)
-    )
+  }
+}
+
+extension View {
+  /// Glass where the system provides it, otherwise our own opaque background.
+  @ViewBuilder
+  func sheetBackground() -> some View {
+    if #available(iOS 26.0, *) {
+      self
+    } else {
+      self.presentationBackground(Color.hw_sheetBackground)
+    }
   }
 }
 
@@ -74,7 +118,7 @@ struct SheetContentsWithoutTitle<Content>: View where Content: View {
       content()
     }
     .padding(16)
-    .presentationBackground(Color.hw_sheetBackground)
+    .sheetBackground()
     .presentationDetents(presentationDetents, selection: $currentDetent)
     .presentationBackgroundInteraction(
       .enabled(upThrough: .medium)

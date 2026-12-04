@@ -16,39 +16,110 @@ struct TopControls: View {
   static let controlHeight: CGFloat = 38
 
   @EnvironmentObject var preferences: Preferences
+  @EnvironmentObject var mapHeading: MapHeading
 
   var body: some View {
-    VStack(spacing: 0) {
-      SettingsButton()
-        .frame(width: Self.controlHeight, height: Self.controlHeight)
-      Divider()
-      LocateMeButton(pendingMapFocus: $pendingMapFocus)
-        .frame(width: Self.controlHeight, height: Self.controlHeight)
-      if preferences.offlineMapFeatureEnabled {
-        Divider()
-        OfflineModeToggleButton()
+    VStack(spacing: 12) {
+      VStack(spacing: 0) {
+        SettingsButton()
           .frame(width: Self.controlHeight, height: Self.controlHeight)
+        Divider()
+        LocateMeButton(pendingMapFocus: $pendingMapFocus)
+          .frame(width: Self.controlHeight, height: Self.controlHeight)
+        if preferences.offlineMapFeatureEnabled {
+          Divider()
+          OfflineModeToggleButton()
+            .frame(width: Self.controlHeight, height: Self.controlHeight)
+        }
+        if preferences.devMode {
+          Divider()
+          ZoomInButton()
+            .frame(width: Self.controlHeight, height: Self.controlHeight)
+          Divider()
+          ZoomLevelDisplay()
+          Divider()
+          ZoomOutButton()
+            .frame(width: Self.controlHeight, height: Self.controlHeight)
+          Divider()
+          ClearCacheButton()
+            .frame(width: Self.controlHeight, height: Self.controlHeight)
+        }
       }
-      if preferences.devMode {
-        Divider()
-        ZoomInButton()
+      .frame(width: Self.controlHeight)
+      .mapControlBackground(cornerRadius: Self.groupCornerRadius)
+
+      if mapHeading.isRotated {
+        CompassButton()
           .frame(width: Self.controlHeight, height: Self.controlHeight)
-        Divider()
-        ZoomLevelDisplay()
-        Divider()
-        ZoomOutButton()
-          .frame(width: Self.controlHeight, height: Self.controlHeight)
-        Divider()
-        ClearCacheButton()
-          .frame(width: Self.controlHeight, height: Self.controlHeight)
+          .mapControlBackground(cornerRadius: Self.controlHeight / 2)
+          .transition(.scale.combined(with: .opacity))
       }
     }
+    .animation(.easeInOut(duration: 0.2), value: mapHeading.isRotated)
     .imageScale(.medium)
-    .tint(Color.hw_sheetCloseForeground)
+    .tint(Self.tint)
+  }
 
-    .background(Color.hw_sheetBackground)
-    .cornerRadius(8)
-    .shadow(radius: 3)
+  static var groupCornerRadius: CGFloat {
+    if #available(iOS 26.0, *) { controlHeight / 2 } else { 8 }
+  }
+
+  static var tint: Color {
+    if #available(iOS 26.0, *) { .primary } else { .hw_sheetCloseForeground }
+  }
+}
+
+extension View {
+  /// The material a floating map control sits on.
+  @ViewBuilder
+  func mapControlBackground(cornerRadius: CGFloat) -> some View {
+    if #available(iOS 26.0, *) {
+      self.glassEffect(.regular.interactive(), in: .rect(cornerRadius: cornerRadius))
+    } else {
+      self
+        .background(Color.hw_sheetBackground)
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        .shadow(radius: 3)
+    }
+  }
+}
+
+/// Which way the map faces, for the compass.
+@MainActor
+class MapHeading: ObservableObject {
+  /// Degrees clockwise from north, rounded to keep the compass from redrawing on every frame.
+  @Published private(set) var direction: CLLocationDirection = 0
+
+  var isRotated: Bool {
+    direction != 0
+  }
+
+  func update(direction: CLLocationDirection) {
+    var rounded = direction.rounded()
+    if rounded == 360 { rounded = 0 }
+    if rounded != self.direction {
+      self.direction = rounded
+    }
+  }
+}
+
+/// Shows which way is north while the map is rotated, and turns it back north when tapped.
+struct CompassButton: View {
+  @EnvironmentObject var mapHeading: MapHeading
+
+  var body: some View {
+    Button(action: {
+      Env.current.getMapView()?.resetNorth()
+    }) {
+      VStack(spacing: -1) {
+        Text("N").font(.system(size: 10, weight: .bold))
+        Image(systemName: "arrowtriangle.up.fill")
+          .font(.system(size: 9))
+          .foregroundStyle(.red)
+      }
+      .rotationEffect(.degrees(-mapHeading.direction))
+    }
+    .accessibilityLabel("Compass, tap to face north")
   }
 }
 
@@ -199,6 +270,8 @@ struct AppInfoSheetContents: View {
 
 #Preview("Controls") {
   TopControls(pendingMapFocus: .constant(nil))
+    .environmentObject(Preferences.forTesting())
+    .environmentObject(MapHeading())
 }
 #Preview("App Info") {
   AppInfoSheetContents()
