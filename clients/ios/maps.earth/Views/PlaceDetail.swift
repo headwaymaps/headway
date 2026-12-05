@@ -273,6 +273,17 @@ struct PlaceDetailsSection: View {
   var isLoadingDetails: Bool = false
 
   var body: some View {
+    if isLoadingDetails || hasDetails {
+      section
+    }
+  }
+
+  private var hasDetails: Bool {
+    place.phoneURL != nil || place.websiteURL != nil
+      || addressFormatter.format(place: place, includeCountry: true) != nil
+  }
+
+  private var section: some View {
     VStack(alignment: .leading) {
       Text("Details").hwText(.heading)
       VStack(alignment: .leading) {
