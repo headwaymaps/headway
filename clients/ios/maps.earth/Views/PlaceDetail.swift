@@ -286,18 +286,22 @@ struct PlaceDetailsSection: View {
           .padding(.vertical, Space.s)
         } else {
           if let phoneNumber = place.phoneNumber, let phoneURL = place.phoneURL {
-            Text("Phone").hwText(.secondary)
-            Link(phoneNumberKit.format(phoneNumber, toType: .national), destination: phoneURL)
+            let readable = phoneNumberKit.format(phoneNumber, toType: .national)
+            CopyableDetail(title: "Phone", text: readable) {
+              Link(readable, destination: phoneURL)
+            }
             Divider()
           }
           if let websiteURL = place.websiteURL {
-            Text("Website").hwText(.secondary)
-            Link(websiteURL.absoluteString, destination: websiteURL)
+            CopyableDetail(title: "Website", text: websiteURL.absoluteString) {
+              Link(websiteURL.absoluteString, destination: websiteURL)
+            }
             Divider()
           }
           if let formattedAddress = addressFormatter.format(place: place, includeCountry: true) {
-            Text("Address").hwText(.secondary)
-            Text(formattedAddress)
+            CopyableDetail(title: "Address", text: formattedAddress) {
+              Text(formattedAddress)
+            }
           }
         }
       }
@@ -348,5 +352,102 @@ struct StopCandidateSheet: View {
     PlaceDetailSheet(
       place: FixtureData.places[.zeitgeist], fromFavorite: false, tripPlan: TripPlan(),
       presentationDetent: .constant(.medium), onClose: {}, didCompleteTrip: {})
+  }
+}
+
+/// One of a place's details: held, it offers to copy all of `text`, marked while the menu is up.
+private struct CopyableDetail<Value: View>: View {
+  let title: String
+  let text: String
+  @ViewBuilder let value: Value
+  @State private var isCopying = false
+  @State private var menuRequests = 0
+
+  var body: some View {
+    VStack(alignment: .leading) {
+      Text(title).hwText(.secondary)
+      value
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(CopyMenu(text: text, requests: menuRequests, isShowing: $isCopying))
+    .padding(Space.s)
+    .background(
+      Color.primary.opacity(isCopying ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 10)
+    )
+    .scaleEffect(isCopying ? 1.03 : 1)
+    .padding(-Space.s)
+    .animation(.snappy(duration: 0.2), value: isCopying)
+    .contentShape(Rectangle())
+    // Over a link's tap, which still goes through when the press is short.
+    .highPriorityGesture(LongPressGesture().onEnded { _ in menuRequests += 1 })
+    .accessibilityAction(named: "Copy \(title)") { UIPasteboard.general.string = text }
+  }
+}
+
+/// Shows the edit menu, offering to copy all of `text`, each time `requests` goes up.
+private struct CopyMenu: UIViewRepresentable {
+  let text: String
+  let requests: Int
+  @Binding var isShowing: Bool
+
+  func makeCoordinator() -> Coordinator {
+    Coordinator()
+  }
+
+  func makeUIView(context: Context) -> UIView {
+    let view = UIView()
+    let interaction = UIEditMenuInteraction(delegate: context.coordinator)
+    view.addInteraction(interaction)
+    context.coordinator.interaction = interaction
+    context.coordinator.requests = requests
+    return view
+  }
+
+  func updateUIView(_ view: UIView, context: Context) {
+    let coordinator = context.coordinator
+    coordinator.text = text
+    coordinator.isShowing = $isShowing
+    guard requests != coordinator.requests else {
+      return
+    }
+    coordinator.requests = requests
+    // After this update, which the menu's marking the detail would otherwise be part of.
+    DispatchQueue.main.async {
+      coordinator.interaction?.presentEditMenu(
+        with: UIEditMenuConfiguration(
+          identifier: nil, sourcePoint: CGPoint(x: view.bounds.midX, y: view.bounds.minY)))
+    }
+  }
+
+  final class Coordinator: NSObject, UIEditMenuInteractionDelegate {
+    var text = ""
+    var requests = 0
+    var isShowing: Binding<Bool>?
+    weak var interaction: UIEditMenuInteraction?
+
+    func editMenuInteraction(
+      _ interaction: UIEditMenuInteraction,
+      willPresentMenuFor configuration: UIEditMenuConfiguration,
+      animator: UIEditMenuInteractionAnimating
+    ) {
+      isShowing?.wrappedValue = true
+    }
+
+    func editMenuInteraction(
+      _ interaction: UIEditMenuInteraction,
+      willDismissMenuFor configuration: UIEditMenuConfiguration,
+      animator: UIEditMenuInteractionAnimating
+    ) {
+      isShowing?.wrappedValue = false
+    }
+
+    func editMenuInteraction(
+      _ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
+      suggestedActions: [UIMenuElement]
+    ) -> UIMenu? {
+      UIMenu(children: [
+        UIAction(title: "Copy") { [text] _ in UIPasteboard.general.string = text }
+      ])
+    }
   }
 }
