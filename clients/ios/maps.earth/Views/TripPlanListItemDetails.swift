@@ -250,13 +250,14 @@ struct RoutePill: View {
       .overlay(
         Self.shape.strokeBorder((routes.first?.color ?? .activeRoute).color, lineWidth: 1.5))
     case .selfPowered(let emoji, let minutes):
+      let colors = Self.selfPoweredColors
       HStack(spacing: 0) {
-        Text("\(minutes)").font(.system(size: 13)).foregroundStyle(.black)
+        Text("\(minutes)").font(.system(size: 13)).foregroundStyle(Color(uiColor: .label))
           .padding(.leading, 6).padding(.trailing, 4)
-        vehicleDisc(emoji)
+        vehicleDisc(emoji, fill: colors.disc)
       }
       .frame(height: Self.height)
-      .background(Color(gray: 0.894), in: Self.shape)
+      .background(colors.pill, in: Self.shape)
     }
   }
 
@@ -274,13 +275,22 @@ struct RoutePill: View {
           ], startPoint: .leading, endPoint: .trailing))
   }
 
+  /// Walking and cycling legs: a gray pill, darker where the card behind it is see-through.
+  private static var selfPoweredColors: (pill: Color, disc: Color) {
+    if #available(iOS 26.0, *) {
+      (Color(uiColor: .systemGray3), Color(uiColor: .systemBackground))
+    } else {
+      (Color(uiColor: .systemGray5), Color(uiColor: .systemBackground))
+    }
+  }
+
   /// Like the vehicle markers on the map - a white disc, ringed by the pill's color - but flat.
-  private func vehicleDisc(_ emoji: String) -> some View {
+  private func vehicleDisc(_ emoji: String, fill: Color = .white) -> some View {
     Text(emoji).font(.system(size: 11))
       // The bike sits low in its glyph.
       .offset(y: emoji == TravelMode.bike.emoji ? -1 : 0)
       .frame(width: 18, height: 18)
-      .background(.white, in: Circle())
+      .background(fill, in: Circle())
       .padding(.leading, 1).padding(.trailing, 3)
   }
 }
