@@ -324,10 +324,10 @@ struct DepartureChips: View {
         let isSelected = trip == selected
         Button(trip.departureTimeFormatted) { onSelect(trip) }
           .hwText(.label)
-          .foregroundColor(isSelected ? .white : .primary)
+          // Like the trips' duration labels on the map.
+          .foregroundColor(isSelected ? .white : .hw_tripPick)
           .padding(.horizontal, 10).padding(.vertical, 5)
-          .background(isSelected ? Color.hw_blue : .clear, in: Capsule())
-          .overlay(Capsule().stroke(isSelected ? Color.clear : Color.secondary, lineWidth: 1))
+          .background(isSelected ? Color.hw_tripPick : .white, in: Capsule())
           // Its own target, rather than the row's.
           .buttonStyle(.borderless)
           .accessibilityAddTraits(isSelected ? .isSelected : [])
