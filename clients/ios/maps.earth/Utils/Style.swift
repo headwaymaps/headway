@@ -61,6 +61,9 @@ extension Color {
   static let hw_searchFieldPlaceholderForeground = Color(rgb: 0x7B7E82)
   static let hw_activeRoute = Color(rgb: 0x1296FF)
   static let hw_inactiveRoute = Color(rgb: 0x6FC1EE)
+  /// For picking between trips: a shade under the route line, to read as its label rather than
+  /// part of it.
+  static let hw_tripPick = hw_activeRoute.darkened(by: 0.15)
 
   // Accents for describing things, clear of the blue that means "selected" and
   // the green that means "go". 50 and 100 are washes to sit type on, 500 is for
