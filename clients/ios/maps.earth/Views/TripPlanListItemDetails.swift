@@ -381,13 +381,24 @@ struct GoButton: View {
   var action: (() -> Void)
 
   var body: some View {
-    Button(action: action) {
-      Text(title).padding(.horizontal, 8).frame(minWidth: 56, minHeight: 56)
+    if #available(iOS 26.0, *) {
+      // A green glass capsule, like Apple Maps'.
+      Button(action: action) {
+        Text(title).font(.system(size: 18, weight: .bold)).frame(minWidth: 44, minHeight: 32)
+      }
+      .buttonStyle(.glassProminent)
+      .buttonBorderShape(.capsule)
+      .controlSize(.large)
+      .tint(Color.hw_go)
+    } else {
+      Button(action: action) {
+        Text(title).padding(.horizontal, 8).frame(minWidth: 56, minHeight: 56)
+      }
+      .font(.system(size: 20, weight: .bold))
+      .foregroundColor(.white)
+      .background(Color.hw_go)
+      .cornerRadius(8)
     }
-    .font(.system(size: 20, weight: .bold))
-    .foregroundColor(.white)
-    .background(Color.hw_go)
-    .cornerRadius(8)
   }
 }
 
