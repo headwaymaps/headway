@@ -2,6 +2,6 @@ Trips can have stops along the way now! In directions, tap "Add stop", or long-p
 
 Transit directions have been streamlined. When the same bus or train leaves every few minutes, it's now one row with its departure times underneath, instead of a pile of near-identical rows.
 
-Long-pressing the map drops a pin with a little flourish, and navigation zooms in closer so you can see the next turn coming.
-
 We also reorganized the trip list so the most important stuff comes first: how long it takes, and when you'll get there.
+
+Long-pressing the map drops a pin with a little flourish, and navigation zooms in closer so you can see the next turn coming. Tapping a step in your directions now lowers the sheet so you can see it on the map.
