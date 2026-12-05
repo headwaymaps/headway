@@ -98,7 +98,10 @@ struct GeocodeClient {
       throw URLError(.badServerResponse)
     }
 
-    let decodedResponse = try JSONDecoder().decode(AutocompleteResponse.self, from: data)
+    let decoder = JSONDecoder()
+    // Pelias's conventions, like `country_code`.
+    decoder.keyDecodingStrategy = .convertFromSnakeCase
+    let decodedResponse = try decoder.decode(AutocompleteResponse.self, from: data)
     return decodedResponse
   }
 }

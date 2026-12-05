@@ -116,6 +116,7 @@ extension Place {
   var street: String? { self.properties.street }
   var locality: String? { self.properties.locality }
   var region: String? { self.properties.region }
+  var regionA: String? { self.properties.regionA }
   /// The city or region containing this place, e.g. "Boise, Idaho".
   var area: String? {
     let parts = [locality, region].compactMap { $0 }
@@ -162,6 +163,8 @@ struct PlaceProperties: Codable, Equatable, Hashable {
   var street: String?
   var locality: String?
   var region: String?
+  /// The region's abbreviation, like "MO".
+  var regionA: String?
   // matches weird spelling in api response
   var postalcode: String?
   var countryCode: String?
