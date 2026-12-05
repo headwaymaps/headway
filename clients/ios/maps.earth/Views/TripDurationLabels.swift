@@ -159,18 +159,15 @@ struct TripDurationCallout: View {
   let duration: String
   let isSelected: Bool
   let tail: CalloutTail
-  /// A shade under the route line, to read as its label rather than part of it.
-  private static let blue = Color.hw_activeRoute.darkened(by: 0.15)
-
   var body: some View {
     Text(duration)
       .font(.system(size: 14, weight: .semibold))
-      .foregroundStyle(isSelected ? .white : Self.blue)
+      .foregroundStyle(isSelected ? .white : Color.hw_tripPick)
       .fixedSize()
       .padding(.horizontal, 9).padding(.vertical, 4)
       .padding(tail.isLeading ? .leading : .trailing, TailedBubble.tailSize)
       .padding(tail.isBottom ? .bottom : .top, TailedBubble.tailSize)
-      .background(TailedBubble(tail: tail).fill(isSelected ? Self.blue : .white))
+      .background(TailedBubble(tail: tail).fill(isSelected ? Color.hw_tripPick : .white))
       .compositingGroup()
       .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
   }
