@@ -162,7 +162,7 @@ struct PlaceDetail: View {
               await preferences.removeFavoritePlace(place: place)
             }
           }) {
-            PlaceActionLabel(title: "Save") {
+            PlaceActionLabel(title: "Saved") {
               favoritePlace.saveButtonIcon.foregroundStyle(Color.hw_blue)
             }
           }
