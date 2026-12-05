@@ -79,6 +79,11 @@
         @focus-stop="focusStop"
       />
     </q-list>
+    <trip-duration-labels
+      :groups="tripGroups"
+      :selected-trip="selectedTrip"
+      @select="clickTrip"
+    />
   </div>
 </template>
 <script lang="ts">
@@ -103,6 +108,7 @@ import Trip, {
   TripFetchError,
   TripFetchErrorCode,
 } from 'src/models/Trip';
+import TripDurationLabels from 'src/components/TripDurationLabels.vue';
 import TripGroup from 'src/models/TripGroup';
 import TripLayerId from 'src/models/TripLayerId';
 import VehicleOverlay from 'src/models/VehicleOverlay';
@@ -138,6 +144,7 @@ export default defineComponent({
     TripCorpus,
     PlaceCard,
     TransitUnsupportedNotice,
+    TripDurationLabels,
   },
   props: {
     mode: {
@@ -759,6 +766,19 @@ export default defineComponent({
         );
       }
     },
+    /// Under all of the trip's legs, so one leg's casing never cuts across the next leg's line.
+    pushCasings(trip: Trip, groupIdx: number, selected: boolean) {
+      const map = getBaseMap()!;
+      trip.legs.forEach((leg, legIdx) => {
+        const paint = leg.casingPaintStyle(selected);
+        if (!paint) return;
+        map.pushTripLayer(
+          TripLayerId.legCasing(groupIdx, legIdx, selected),
+          selected ? leg.selectedGeometry() : leg.geometry,
+          paint,
+        );
+      });
+    },
     /// Draws one line per group of departures, the selected trip's on top. Layers are keyed by
     /// group, so picking another departure of the same group redraws its line in place.
     renderTrips(selectedTrip: Trip, refit = true) {
@@ -780,16 +800,28 @@ export default defineComponent({
 
       for (let groupIdx = 0; groupIdx < groups.length; groupIdx++) {
         const trip = groups[groupIdx]!.first;
+        if (
+          groupIdx != selectedIdx &&
+          !map.hasLayer(TripLayerId.unselectedLeg(groupIdx, 0))
+        ) {
+          this.pushCasings(trip, groupIdx, false);
+        }
         for (let legIdx = 0; legIdx < trip.legs.length; legIdx++) {
           const leg = trip.legs[legIdx]!;
           if (groupIdx == selectedIdx) {
-            if (map.hasLayer(TripLayerId.unselectedLeg(groupIdx, legIdx))) {
-              map.removeLayer(TripLayerId.unselectedLeg(groupIdx, legIdx));
+            for (const layerId of [
+              TripLayerId.unselectedLeg(groupIdx, legIdx),
+              TripLayerId.legCasing(groupIdx, legIdx, false),
+            ]) {
+              if (map.hasLayer(layerId)) {
+                map.removeLayer(layerId);
+              }
             }
             continue;
           }
 
           for (const layerId of [
+            TripLayerId.legCasing(groupIdx, legIdx, true),
             TripLayerId.selectedLeg(groupIdx, legIdx),
             TripLayerId.legContext(groupIdx, legIdx),
             ...GradeShades.map((shade) =>
@@ -837,6 +869,7 @@ export default defineComponent({
 
       // Added last to be sure it's on top of the unselected trips. A layer already drawn for
       // another departure of the group is updated rather than replaced.
+      this.pushCasings(selectedTrip, selectedIdx, true);
       for (let legIdx = 0; legIdx < selectedTrip.legs.length; legIdx++) {
         const leg = selectedTrip.legs[legIdx]!;
         const pushOrRemove = (

@@ -607,6 +607,14 @@ export class TripLeg {
       return LineStyles.inactive;
     }
   }
+
+  /// A darker edge under the line, so it stands off the map. Dotted legs have none.
+  casingPaintStyle(
+    active: boolean,
+  ): LineLayerSpecification['paint'] | undefined {
+    if (this.isDotted) return undefined;
+    return LineStyles.casing(this.paintStyle(active));
+  }
 }
 
 export enum TripFetchErrorCode {
@@ -786,7 +794,24 @@ export const LineStyles = {
   },
   inactive: {
     'line-color': Palette.inactiveRoute,
-    'line-width': 4,
+    'line-width': 6,
+  },
+  /// Wider than `line` by 1.5px on each side, in its color 30% of the way to black.
+  casing(
+    line: LineLayerSpecification['paint'],
+  ): LineLayerSpecification['paint'] {
+    const color = line!['line-color'] as string;
+    const darkened = [1, 3, 5]
+      .map((i) =>
+        Math.round(parseInt(color.slice(i, i + 2), 16) * 0.7)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('');
+    return {
+      'line-color': `#${darkened}`,
+      'line-width': (line!['line-width'] as number) + 3,
+    };
   },
   /// A walking or cycling leg's line, or one of its steep stretches, in `color`.
   gradedActive(color: string): LineLayerSpecification['paint'] {
