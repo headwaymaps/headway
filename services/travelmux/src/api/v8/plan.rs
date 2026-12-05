@@ -7,7 +7,7 @@ use polyline::decode_polyline;
 use polyline::errors::PolylineError;
 use reqwest::header::{HeaderName, HeaderValue};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use super::comparison::Comparison;
 use super::error::{PlanResponseErr, PlanResponseOk, TripEnd};
@@ -1256,7 +1256,7 @@ pub async fn _get_plan(
     let mut last_error = None;
     for router in app_state.routers_suiting(*primary_mode, query.from_place, query.to_place) {
         match plan_with(&query, router, primary_mode).await {
-            Ok(plan) => return Ok(plan),
+            Ok(plan) => return Ok(plan.limit_rows(MAX_ROWS)),
             Err(e) => {
                 log::error!("{} failed to plan {primary_mode:?} route: {e}", router.id());
                 last_error = Some(e);
@@ -1516,6 +1516,9 @@ async fn bike_plans(
 /// How much time the faster route has to save before it's worth offering as a second option.
 const WORTHWHILE_TIME_SAVING_SECONDS: f64 = 60.0;
 const METERS_PER_FOOT: f64 = 0.3048;
+/// The number of result rows listed by the client. Transit itineraries are grouped into the same
+/// row when they represent a different departure time for the same route.
+const MAX_ROWS: usize = 3;
 
 impl PlanResponseOk {
     /// The planned routes worth showing, in [`BikeRoutePreference::ALL`] order.
@@ -1540,6 +1543,22 @@ impl PlanResponseOk {
             itineraries: kept,
             comparison: None,
         }
+    }
+
+    fn limit_rows(mut self, max_rows: usize) -> Self {
+        let mut row_keys = HashSet::new();
+        let mut rows = 0;
+        self.itineraries
+            .retain(|itinerary| match &itinerary.trip_key {
+                Some(key) if row_keys.contains(key) => true,
+                _ if rows == max_rows => false,
+                key => {
+                    rows += 1;
+                    row_keys.extend(key.clone());
+                    true
+                }
+            });
+        self
     }
 }
 
@@ -2156,6 +2175,44 @@ mod tests {
             itineraries[0].trip_key.as_deref().unwrap(),
             "Walk|-122.334106,47.575924>-122.328957,47.593342|-122.328957,47.593342>-122.346619,47.652473|Walk"
         );
+    }
+
+    #[test]
+    fn limit_rows_keeps_every_departure_of_the_first_rows() {
+        let itinerary = PlanResponseOk::from_otp(
+            "otp",
+            TravelMode::Transit,
+            otp_plan("transit"),
+            DistanceUnit::Miles,
+        )
+        .unwrap()
+        .itineraries
+        .remove(0);
+        let keyed = |key: Option<&str>| Itinerary {
+            trip_key: key.map(str::to_string),
+            ..itinerary.clone()
+        };
+        let plan = PlanResponseOk {
+            itineraries: vec![
+                keyed(Some("A")),
+                keyed(Some("A")),
+                keyed(None),
+                keyed(Some("B")),
+                keyed(Some("A")),
+                keyed(Some("C")),
+                keyed(None),
+                keyed(Some("B")),
+            ],
+            comparison: None,
+        };
+        let keys: Vec<Option<String>> = plan
+            .limit_rows(3)
+            .itineraries
+            .into_iter()
+            .map(|itinerary| itinerary.trip_key)
+            .collect();
+        let expected = [Some("A"), Some("A"), None, Some("B"), Some("A"), Some("B")];
+        assert_eq!(keys, expected.map(|key| key.map(str::to_string)));
     }
 
     #[test]
