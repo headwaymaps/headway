@@ -61,7 +61,7 @@ platform :ios do
   end
 
   desc "Bump build (or minor version with bump_version:true), archive, tag an alpha, and upload it"
-  desc "to App Store Connect. With upload:false, stop before the upload"
+  desc "to TestFlight. With upload:false, stop before the upload"
   lane :cut_alpha do |options|
     sh(File.join(ROOT, "bin/build-frameworks"))
     options[:bump_version] ? bump_version : bump_build
@@ -91,7 +91,7 @@ platform :ios do
 
   desc "Replace this version's App Store screenshots with fastlane/screenshots"
   lane :upload_screenshots do
-    version = get_version_number(xcodeproj: "maps.earth.xcodeproj", target: "maps.earth")
+    version = app_store_version
     upload_to_app_store(
       api_key: asc_api_key,
       app_version: version,
@@ -105,7 +105,7 @@ platform :ios do
 
   desc "Upload this version's description, promotional text, and release notes from fastlane/metadata"
   lane :upload_metadata do
-    version = get_version_number(xcodeproj: "maps.earth.xcodeproj", target: "maps.earth")
+    version = app_store_version
     upload_to_app_store(
       api_key: asc_api_key,
       app_version: version,
@@ -137,16 +137,15 @@ platform :ios do
       groups: ["Public Beta"],
       changelog: changelog
     )
+    tag_beta
   end
 
-  desc "Upload most recent build to App Store Connect"
+  desc "Upload most recent build to TestFlight"
   lane :upload do
-    upload_to_app_store(
+    upload_to_testflight(
       api_key: asc_api_key,
       ipa: "build/maps.earth.ipa",
-      skip_metadata: true,
-      skip_screenshots: true,
-      precheck_include_in_app_purchases: false
+      skip_waiting_for_build_processing: true
     )
   end
 
@@ -159,6 +158,20 @@ platform :ios do
       issuer_id: ENV.fetch("ASC_ISSUER_ID"),
       key_filepath: ENV.fetch("ASC_KEY_PATH")
     )
+  end
+
+  # This branch's version, provided App Store Connect isn't preparing some other version, which
+  # uploading to would rename.
+  private_lane :app_store_version do
+    version = get_version_number(xcodeproj: "maps.earth.xcodeproj", target: "maps.earth")
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: asc_api_key)
+    app_identifier = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+    preparing = Spaceship::ConnectAPI::App.find(app_identifier)
+      .get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
+    if preparing && preparing.version_string != version
+      UI.user_error!("App Store Connect is preparing #{preparing.version_string}, not this branch's #{version}")
+    end
+    version
   end
 
   # agvtool can't manage the marketing version of a GENERATE_INFOPLIST_FILE

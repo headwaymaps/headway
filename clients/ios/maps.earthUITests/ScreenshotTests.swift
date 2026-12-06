@@ -70,11 +70,8 @@ final class ScreenshotTests: XCTestCase {
     // Navigation covers the trip list rather than replacing it.
     let covered = expectation(for: NSPredicate(format: "isHittable == false"), evaluatedWith: go)
     wait(for: [covered], timeout: 10)
-    // Let the simulated ride get underway.
-    sleep(10)
-    app.pinch(withScale: 2, velocity: 1)
-    // Let the 3D buildings load in.
-    sleep(5)
+    // The ride sets out from the Space Needle, which is in view as it rounds the tower's base.
+    XCTAssert(app.staticTexts["Turn right onto path."].waitForExistence(timeout: 30))
     try snapshot("05-navigation")
   }
 

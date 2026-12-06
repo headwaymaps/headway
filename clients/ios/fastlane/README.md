@@ -39,7 +39,7 @@ Archive the app, without touching versions or git
 
 Bump build (or minor version with bump_version:true), archive, tag an alpha, and upload it
 
-to App Store Connect. With upload:false, stop before the upload
+to TestFlight. With upload:false, stop before the upload
 
 ### ios tag_alpha
 
@@ -97,7 +97,15 @@ then this version's release notes from fastlane/metadata/en-US/release_notes.txt
 [bundle exec] fastlane ios upload
 ```
 
-Upload most recent build to App Store Connect
+Upload most recent build to TestFlight
+
+### ios zz_check
+
+```sh
+[bundle exec] fastlane ios zz_check
+```
+
+
 
 ----
 
