@@ -68,8 +68,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/maplibre/swiftui-dsl",
       "state" : {
-        "revision" : "139e83d1487f29b42a4f5db2458594170f0ff7e3",
-        "version" : "0.25.0"
+        "revision" : "74270748748c2041ec0093e89998a0905ab42393",
+        "version" : "0.29.0"
       }
     },
     {
