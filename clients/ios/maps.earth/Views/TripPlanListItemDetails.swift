@@ -24,7 +24,10 @@ struct NonTransitPlanItem: View {
             ).frame(height: 40)
             ElevationTotals(trip: trip, elevation: elevation, isStacked: true)
               .hwText(.caption).fontWeight(.medium)
-          }.padding(.vertical, 4)
+          }
+          // The climbs' labels stand above the chart.
+          .padding(.top, Space.m)
+          .padding(.bottom, Space.xs)
         }
         if let substantialRoadNames = trip.substantialStreetNames {
           Text(substantialRoadNames).hwText(.secondary)
