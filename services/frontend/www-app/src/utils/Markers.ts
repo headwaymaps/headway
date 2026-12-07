@@ -11,6 +11,9 @@ import { Palette } from 'src/utils/palette';
 import './SteepClimbBadge.scss';
 import './LegCallout.scss';
 import './PinDrop.scss';
+import TripDurationLabel, {
+  type LabelTail,
+} from 'src/components/TripDurationLabel.vue';
 
 /// Every place pin's color, on the map and off it.
 export const PIN_COLOR = '#e0352b';
@@ -95,6 +98,29 @@ const Markers = {
       }
     }
     return new Marker({ element, anchor: 'bottom', offset: [0, -10] });
+  },
+  /// How long a route takes, beside its line among the alternatives, sitting `labelAngle`
+  /// degrees clockwise from straight up on screen.
+  tripDuration: (
+    duration: string,
+    selected: boolean,
+    labelAngle: number,
+  ): Marker => {
+    const angle = ((labelAngle % 360) + 360) % 360;
+    // The corner the tail comes out of, which is also where the marker is pinned.
+    const tail: LabelTail =
+      angle < 90
+        ? 'bottom-left'
+        : angle < 180
+          ? 'top-left'
+          : angle < 270
+            ? 'top-right'
+            : 'bottom-right';
+    const element = document.createElement('div');
+    render(h(TripDurationLabel, { duration, selected, tail }), element);
+    // Over the other routes' labels, which would otherwise stack in the order they were added.
+    element.style.zIndex = selected ? '1' : '0';
+    return new Marker({ element, anchor: tail });
   },
   tripEnd: (): Marker => {
     return new Marker({ color: PIN_COLOR });

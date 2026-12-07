@@ -55,7 +55,7 @@ export default defineComponent({
     options(): { mode: TravelMode; icon: string; label: string }[] {
       const transit = {
         mode: TravelMode.Transit,
-        icon: 'directions_bus',
+        icon: 'train',
         label: 'modes.transit',
       };
       return [

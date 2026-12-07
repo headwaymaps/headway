@@ -311,6 +311,16 @@ export default defineComponent({
       // TODO: add a map.filterLayers((layerName: string) => boolean) method so
       // we can keep the layer we need and remove the others based on a prefix/regex/w.e.
       const layerIds = [];
+      // Under all of the trip's legs, so one leg's casing never cuts across the next leg's line.
+      for (const [legIdx, leg] of trip.legs.entries()) {
+        const casing = leg.casingPaintStyle(true);
+        if (!casing) continue;
+        const casingLayerId = TripLayerId.legCasing(tripIdx, legIdx, true);
+        layerIds.push(casingLayerId);
+        if (!map.hasLayer(casingLayerId)) {
+          map.pushTripLayer(casingLayerId, leg.selectedGeometry(), casing);
+        }
+      }
       for (let legIdx = 0; legIdx < trip.legs.length; legIdx++) {
         const leg = trip.legs[legIdx]!;
 
