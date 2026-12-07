@@ -44,14 +44,23 @@ struct TripRowFigures<Departure: View>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
-      HStack(spacing: Space.xs) {
-        Text(trip.durationFormatted).hwText(.figure)
-        if !trip.routePreferences.isEmpty {
-          RoutePreferenceBadges(preferences: trip.routePreferences)
-        }
+      // The badges go under the duration when they won't fit beside it.
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: Space.xs) { durationAndBadges }
+        VStack(alignment: .leading, spacing: Space.xs) { durationAndBadges }
       }
       departure
       Text(trip.summaryFormatted).hwText(.secondary)
+    }
+  }
+}
+
+extension TripRowFigures {
+  @ViewBuilder
+  private var durationAndBadges: some View {
+    Text(trip.durationFormatted).hwText(.figure)
+    if !trip.routePreferences.isEmpty {
+      RoutePreferenceBadges(preferences: trip.routePreferences).fixedSize()
     }
   }
 }
