@@ -99,13 +99,13 @@ then this version's release notes from fastlane/metadata/en-US/release_notes.txt
 
 Upload most recent build to TestFlight
 
-### ios zz_check
+### ios feedback
 
 ```sh
-[bundle exec] fastlane ios zz_check
+[bundle exec] fastlane ios feedback
 ```
 
-
+Download TestFlight feedback, its comments, screenshots and crash logs, into build/feedback
 
 ----
 
