@@ -922,7 +922,6 @@ private struct TripsDetent: CustomPresentationDetent {
     }
 
     func updateUIView(_ view: UIView, context: Context) {
-      TripsDetent.measuredHeight = height
       let coordinator = context.coordinator
       guard coordinator.appliedHeight != .some(height) else {
         return
@@ -932,6 +931,10 @@ private struct TripsDetent: CustomPresentationDetent {
         guard let sheet = view.sheetPresentationController else {
           return
         }
+        // The sheet adds room for the home indicator below a detent, which the trips don't need
+        // all of.
+        let homeIndicatorRoom = (view.window?.safeAreaInsets.bottom ?? 0) - Space.l
+        TripsDetent.measuredHeight = height.map { $0 - max(homeIndicatorRoom, 0) }
         coordinator.appliedHeight = .some(height)
         sheet.animateChanges { sheet.invalidateDetents() }
       }
