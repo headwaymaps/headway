@@ -135,7 +135,7 @@ export default defineComponent({
       return i18n.global.t('dropped_pin');
     },
     secondaryName(): string | undefined {
-      // TODO: use pelias label?
+      // TODO: use the geocoder's label?
       if (this.place.name && this.place.address) {
         return this.place.address;
       } else {
