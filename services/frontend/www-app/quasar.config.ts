@@ -276,7 +276,13 @@ export default defineConfig((/* ctx */) => {
           // target: 'http://localhost:8000',
           // rewrite: (path) => path.replace(/^\/tileserver/, ''),
         },
-        '/opengeocode': {
+        '/pelias': {
+          changeOrigin: true,
+          target: HEADWAY_HOST,
+          // target: 'http://0.0.0.0:4000',
+          // rewrite: (path) => path.replace(/^\/pelias/, ''),
+        },
+        '/geocode': {
           changeOrigin: true,
           target: HEADWAY_HOST,
         },

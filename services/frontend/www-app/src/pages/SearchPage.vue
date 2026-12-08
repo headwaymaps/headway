@@ -63,7 +63,7 @@ import SearchBox from 'src/components/SearchBox.vue';
 import SearchListItem from 'src/components/SearchListItem.vue';
 import PlaceCard from 'src/components/PlaceCard.vue';
 import Place, { PlaceId } from 'src/models/Place';
-import OpenGeocodeClient from 'src/services/OpenGeocodeClient';
+import PeliasClient from 'src/services/PeliasClient';
 import Markers from 'src/utils/Markers';
 import { supportsHover } from 'src/utils/misc';
 import { defineComponent } from 'vue';
@@ -191,7 +191,7 @@ export default defineComponent({
       try {
         this.isLoading = true;
         this.searchResults = undefined;
-        const results = await OpenGeocodeClient.autocomplete(
+        const results = await PeliasClient.autocomplete(
           searchText,
           focus,
         ).finally(() => {
@@ -209,7 +209,12 @@ export default defineComponent({
         }
 
         for (const feature of results.features) {
-          const id = PlaceId.gid(feature.properties!.id);
+          if (!feature.properties?.gid) {
+            console.error('feature was missing gid');
+            continue;
+          }
+          const gid = feature.properties.gid;
+          const id = PlaceId.gid(gid);
           places.push(Place.fromFeature(id, feature));
         }
       } catch (e) {

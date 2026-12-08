@@ -4,34 +4,24 @@ import Place, { PlaceId } from './Place';
 import OSMID from './OSMID';
 
 test('PlaceId.gid', () => {
-  expect(PlaceId.gid('osm:way:206623301').serialized()).toBe(
-    'osm:way:206623301',
+  expect(PlaceId.gid('openstreetmap:venue:way/206623301').serialized()).toBe(
+    'openstreetmap:venue:way/206623301',
   );
 
-  expect(PlaceId.gid('osm:way:206623301').urlEncoded()).toBe(
-    'osm%3Away%3A206623301',
+  expect(PlaceId.gid('openstreetmap:venue:way/206623301').urlEncoded()).toBe(
+    'openstreetmap%3Avenue%3Away%2F206623301',
   );
 
-  expect(PlaceId.deserialize('osm:way:206623301').gid).toEqual(
-    'osm:way:206623301',
-  );
-
-  expect(PlaceId.deserialize('osm:way:206623301').location).toEqual(undefined);
-
-  expect(PlaceId.urlDecoded('osm%3Away%3A206623301')).toEqual(
-    PlaceId.gid('osm:way:206623301'),
-  );
-});
-
-test('PlaceId.deserialize reads links shared with Pelias gids', () => {
   expect(PlaceId.deserialize('openstreetmap:venue:way/206623301').gid).toEqual(
-    'osm:way:206623301',
+    'openstreetmap:venue:way/206623301',
   );
-  expect(PlaceId.deserialize('openstreetmap:street:node/12').gid).toEqual(
-    'osm:node:12',
-  );
-  expect(PlaceId.deserialize('whosonfirst:locality:101730401').gid).toEqual(
-    'whosonfirst:locality:101730401',
+
+  expect(
+    PlaceId.deserialize('openstreetmap:venue:way/206623301').location,
+  ).toEqual(undefined);
+
+  expect(PlaceId.urlDecoded('openstreetmap%3Avenue%3Away%2F206623301')).toEqual(
+    PlaceId.gid('openstreetmap:venue:way/206623301'),
   );
 });
 
@@ -58,85 +48,109 @@ test('PlaceId.location', () => {
   expect(PlaceId.deserialize(' ,12.3').location).toBeUndefined();
 });
 
-describe('PlaceId#osmId', () => {
+describe('PlaceId#osmVenueId', () => {
   test('happy path', () => {
-    expect(PlaceId.deserialize('osm:way:206623301').osmId()).toEqual(
-      OSMID.way(206623301),
-    );
+    expect(
+      PlaceId.deserialize('openstreetmap:venue:way/206623301').osmVenueId(),
+    ).toEqual(OSMID.way(206623301));
   });
 
-  test('invalid', () => {
+  test('typo in "way"', () => {
     expect(() =>
-      PlaceId.deserialize('osm:wa:206623301').osmId(),
+      PlaceId.deserialize('openstreetmap:venue:wa/206623301').osmVenueId(),
     ).toThrowError();
-    expect(() => PlaceId.deserialize('osm:way:foobar').osmId()).toThrowError();
+  });
+
+  test('invalid numeric id', () => {
+    expect(() =>
+      PlaceId.deserialize('openstreetmap:venue:way/foobar').osmVenueId(),
+    ).toThrowError();
+
+    expect(() =>
+      PlaceId.deserialize('openstreetmap:venue:way/0').osmVenueId(),
+    ).toThrowError();
+
+    expect(() =>
+      PlaceId.deserialize('openstreetmap:venue:way/').osmVenueId(),
+    ).toThrowError();
+  });
+
+  test('not a venue', () => {
+    expect(
+      PlaceId.deserialize('openstreetmap:foobar:way/206623301').osmVenueId(),
+    ).toBeFalsy();
   });
 
   test('not OSM', () => {
-    expect(PlaceId.deserialize('derived:country:US').osmId()).toBeUndefined();
-  });
-
-  test('location', () => {
-    expect(PlaceId.location(new LngLat(12.3, 45.6)).osmId()).toBeUndefined();
+    expect(
+      PlaceId.deserialize('something:else:way/206623301').osmVenueId(),
+    ).toBeFalsy();
   });
 });
 
-describe('PlaceId#editOSMUrl', () => {
+describe('PlaceId#editOSMVenueUrl', () => {
   test('node id', () => {
-    expect(PlaceId.deserialize('osm:node:1234').editOSMUrl()!.toString()).toBe(
-      'https://www.openstreetmap.org/edit?editor=id&node=1234',
-    );
+    expect(
+      PlaceId.deserialize('openstreetmap:venue:node/1234')!
+        .editOSMVenueUrl()!
+        .toString(),
+    ).toBe('https://www.openstreetmap.org/edit?editor=id&node=1234');
+  });
+  test('way id', () => {
+    expect(
+      PlaceId.deserialize('openstreetmap:venue:way/1234')!
+        .editOSMVenueUrl()!
+        .toString(),
+    ).toBe('https://www.openstreetmap.org/edit?editor=id&way=1234');
+  });
+  test('not osm', () => {
+    expect(
+      PlaceId.deserialize('foobar:venue:node/1234')!.editOSMVenueUrl(),
+    ).toBeUndefined();
+  });
+  test('not a venue', () => {
+    expect(
+      PlaceId.deserialize('openstreetmap:foobar:node/1234')!.editOSMVenueUrl(),
+    ).toBeUndefined();
+  });
+  test('typo', () => {
+    expect(() =>
+      PlaceId.deserialize(
+        'openstreetmap:venue:nodeeeeeeoops/1234',
+      )!.editOSMVenueUrl(),
+    ).toThrowError();
+  });
+  test('location, not GID', () => {
+    expect(
+      PlaceId.location(new LngLat(12.3, 45.6))!.editOSMVenueUrl(),
+    ).toBeUndefined();
   });
 });
 
 describe('Place.area', () => {
-  function placeWith(properties: Record<string, unknown>): Place {
+  function placeWith(properties: Record<string, string>): Place {
     return Place.fromFeature(PlaceId.location(new LngLat(-116.2, 43.6)), {
       type: 'Feature',
       geometry: { type: 'Point', coordinates: [-116.2, 43.6] },
-      properties: { name: 'Somewhere', ...properties },
+      properties: {
+        name: 'Somewhere',
+        country_code: 'US',
+        ...properties,
+      },
     });
   }
 
   test('names the city and region', () => {
-    expect(
-      placeWith({
-        context: { locality: { name: 'Boise' }, region: { name: 'Idaho' } },
-      }).area,
-    ).toBe('Boise, Idaho');
-  });
-
-  test("prefers the place's own address", () => {
-    expect(
-      placeWith({
-        address: { locality: 'Garden City', region: 'ID' },
-        context: { locality: { name: 'Boise' } },
-      }).area,
-    ).toBe('Garden City, ID');
+    expect(placeWith({ locality: 'Boise', region: 'Idaho' }).area).toBe(
+      'Boise, Idaho',
+    );
   });
 
   test('falls back to whichever of them it has', () => {
-    expect(placeWith({ context: { region: { name: 'Idaho' } } }).area).toBe(
-      'Idaho',
-    );
+    expect(placeWith({ region: 'Idaho' }).area).toBe('Idaho');
   });
 
   test('is absent when it has neither', () => {
     expect(placeWith({}).area).toBeUndefined();
-  });
-});
-
-describe('Place.countryCode', () => {
-  test('from the address, else the derived country', () => {
-    const place = (properties: Record<string, unknown>) =>
-      Place.fromFeature(PlaceId.location(new LngLat(4.9, 52.4)), {
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: [4.9, 52.4] },
-        properties: { name: 'Somewhere', ...properties },
-      });
-    expect(place({ address: { country: 'NL' } }).countryCode).toBe('NL');
-    expect(
-      place({ context: { country: { id: 'derived:country:BE' } } }).countryCode,
-    ).toBe('BE');
   });
 });

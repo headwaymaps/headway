@@ -1,5 +1,5 @@
 import addressFormatter from '@fragaria/address-formatter';
-import { PlaceId } from 'src/models/Place';
+import Place, { PlaceId, PlaceStorage } from 'src/models/Place';
 
 const addressKeys = [
   'archipelago',
@@ -65,19 +65,44 @@ const addressKeys = [
   'ward',
 ];
 
-/// The OpenGeocode id of a tile feature, whose id is the OSM id times ten plus
-/// 1, 2 or 3 for a node, way or relation.
-export function placeIdForMapFeature(
+export async function mapFeatureToPlace(
   feature: GeoJSON.Feature,
-): PlaceId | undefined {
-  if (typeof feature.id != 'number') {
-    return undefined;
+): Promise<Place | undefined> {
+  const pointGeometry = feature.geometry as GeoJSON.Point;
+  if (!pointGeometry) {
+    console.error(
+      "Geometry is not a point and Headway doesn't handle that yet",
+    );
+    return;
   }
-  const osmType = ['node', 'way', 'relation'][(feature.id % 10) - 1];
-  if (!osmType) {
-    return undefined;
+  const lng = pointGeometry.coordinates[0];
+  const lat = pointGeometry.coordinates[1];
+  if (!lat || !lng) {
+    console.error(
+      `Could not reverse geocode ${JSON.stringify(
+        feature,
+      )}. Unsupported geometry.`,
+    );
   }
-  return PlaceId.gid(`osm:${osmType}:${Math.floor(feature.id / 10)}`);
+  const response = await fetch(
+    `/pelias/v1/reverse?point.lat=${lat}&point.lon=${lng}&boundary.circle.radius=0.1&sources=osm`,
+  );
+  if (response.status != 200) {
+    console.error(
+      `Could not reverse ${JSON.stringify(feature)}. Is pelias down?`,
+    );
+    return;
+  }
+
+  const results = await response.json();
+  for (const id in results.features) {
+    if (results.features[id]?.properties?.name !== feature?.properties?.name) {
+      continue;
+    }
+    const gid = PlaceId.gid(results.features[id].properties.gid);
+    return await PlaceStorage.fetchFromId(gid);
+  }
+  return undefined;
 }
 
 // eslint-disable-next-line
@@ -86,7 +111,7 @@ export function localizeAddress(properties: any, oneLine = true): string {
   let addressProperties: any = {};
   for (const [key, value] of Object.entries(properties)) {
     if (key === 'region') {
-      // The address formatter calls a region a state.
+      // This looks like a localization bug but pelias aliases state, province, etc to region which the address formatter doesn't expect. Alias them back.
       addressProperties['state'] = value;
     } else if (addressKeys.includes(key)) {
       addressProperties[key] = value;
