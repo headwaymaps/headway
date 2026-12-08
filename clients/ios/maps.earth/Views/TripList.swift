@@ -18,6 +18,7 @@ struct TripList: View {
   /// The carousel's trip group in view.
   @State private var scrolledGroupId: UUID?
   @Environment(\.reportCarouselBottom) private var reportCarouselBottom
+  @Environment(\.didPickTripFromList) private var didPickTripFromList
 
   var body: some View {
     Group {
@@ -52,14 +53,17 @@ struct TripList: View {
 
   private var list: some View {
     ScrollViewReader { scrollView in
-      LazyVStack(spacing: 0) {
-        ForEach(Array(groups.enumerated()), id: \.element.id) { groupIdx, group in
+      LazyVStack(spacing: Space.s) {
+        ForEach(groups, id: \.id) { group in
+          let card = RoundedRectangle(cornerRadius: Color.hw_contentAreaCornerRadius)
           row(group)
             .background(Color.hw_contentArea)
-            .overlay(alignment: .bottom) {
-              if groupIdx != groups.count - 1 { Divider() }
+            .clipShape(card)
+            .overlay {
+              if tripPlan.selectedTrip.map(group.contains) == true {
+                card.strokeBorder(Color.hw_activeRoute, lineWidth: 2)
+              }
             }
-            .clipShape(rowShape(groupIdx))
             .id(group.id)
         }
       }
@@ -166,14 +170,14 @@ struct TripList: View {
               tripPlan.isShowingSteps = true
             }
           } else {
-            tripPlan.selectedTrip = trip
+            pick(trip)
           }
         }) {
           HStack {
             if tripPlan.mode == .transit {
               TransitPlanItem(
                 group: group, trip: trip,
-                onSelect: { tripPlan.selectedTrip = $0 },
+                onSelect: { pick($0) },
                 onFocus: { focus($0, of: trip) }
               ) {
                 tripPlan.selectedTrip = trip
@@ -191,6 +195,13 @@ struct TripList: View {
         // Not tinted, as it was as a List row.
         .buttonStyle(.plain)
       }
+    }
+  }
+
+  private func pick(_ trip: Trip) {
+    tripPlan.selectedTrip = trip
+    if !isCarousel {
+      didPickTripFromList()
     }
   }
 
@@ -213,16 +224,6 @@ struct TripList: View {
       return
     }
     tripPlan.focusedStep = step
-  }
-
-  /// Rounds the list's outer corners, like the From/To field above it.
-  private func rowShape(_ rowIdx: Int) -> UnevenRoundedRectangle {
-    let radius = Color.hw_contentAreaCornerRadius
-    let top = rowIdx == 0 ? radius : 0
-    let bottom = rowIdx == groups.count - 1 ? radius : 0
-    return UnevenRoundedRectangle(
-      topLeadingRadius: top, bottomLeadingRadius: bottom, bottomTrailingRadius: bottom,
-      topTrailingRadius: top)
   }
 
   /// Starts turn-by-turn navigation along `trip`.
@@ -293,7 +294,17 @@ private struct ReportCarouselBottomKey: EnvironmentKey {
   static let defaultValue: (CGFloat) -> Void = { _ in }
 }
 
+private struct DidPickTripFromListKey: EnvironmentKey {
+  static let defaultValue: () -> Void = {}
+}
+
 extension EnvironmentValues {
+  /// Told when the rider picks a trip from the list, rather than swiping the carousel to it.
+  var didPickTripFromList: () -> Void {
+    get { self[DidPickTripFromListKey.self] }
+    set { self[DidPickTripFromListKey.self] = newValue }
+  }
+
   /// Told how far down the sheet's content the trip carousel ends, page dots and all.
   var reportCarouselBottom: (CGFloat) -> Void {
     get { self[ReportCarouselBottomKey.self] }

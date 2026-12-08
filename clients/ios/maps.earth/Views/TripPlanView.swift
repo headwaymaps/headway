@@ -868,6 +868,12 @@ struct TripPlanSheetContents: View {
         .padding(.horizontal, 16)
         .coordinateSpace(name: Self.contentSpace)
         .environment(\.reportCarouselBottom) { carouselBottom = $0 }
+        // Back down to the carousel, showing the picked trip over the map.
+        .environment(\.didPickTripFromList) {
+          if detent == .large {
+            detent = Self.tripsDetent
+          }
+        }
       }
       .measuringHeaderHeight($headerHeight)
     }
