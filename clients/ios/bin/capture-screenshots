@@ -23,8 +23,11 @@ DERIVED_DATA="$ROOT/build/screenshots"
 
 OUTPUT_DIR="$ROOT/fastlane/screenshots/en-US"
 
+# The newest installed iOS, or the newest of IOS_VERSION's (e.g. IOS_VERSION=26).
 RUNTIME=$(xcrun simctl list runtimes --json |
-    jq -r '[.runtimes[] | select(.platform == "iOS" and .isAvailable)] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
+    jq -r --arg want "${IOS_VERSION:-}" '[.runtimes[] | select(.platform == "iOS" and .isAvailable)
+        | select($want == "" or .version == $want or (.version | startswith($want + ".")))]
+        | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
 UDID=$(xcrun simctl list devices --json |
     jq -r --arg runtime "$RUNTIME" --arg name "$DEVICE_NAME" \
         'first(.devices[$runtime][]? | select(.name == $name and .isAvailable) | .udid) // empty')

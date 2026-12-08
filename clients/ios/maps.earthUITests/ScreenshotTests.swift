@@ -42,6 +42,8 @@ final class ScreenshotTests: XCTestCase {
     let bringABike = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Bring a bike'"))
       .firstMatch
     XCTAssert(bringABike.waitForExistence(timeout: 30))
+    // The sheet resizes to fit its trips, which can move another row under the tap.
+    sleep(4)
     bringABike.tap()
     // Each leg's pill is a button labeled with its emoji.
     let bikeTrip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '🚲'"))
@@ -72,6 +74,11 @@ final class ScreenshotTests: XCTestCase {
     wait(for: [covered], timeout: 10)
     // The ride sets out from the Space Needle, which is in view as it rounds the tower's base.
     XCTAssert(app.staticTexts["Turn right onto path."].waitForExistence(timeout: 30))
+    // Navigation starts zoomed out, then zooms in to follow the rider.
+    let zoomedIn = app.otherElements.matching(
+      NSPredicate(format: "label == 'Map' AND value MATCHES 'Zoom 1[6-9]x.*'")
+    ).firstMatch
+    XCTAssert(zoomedIn.waitForExistence(timeout: 60))
     try snapshot("05-navigation")
   }
 
