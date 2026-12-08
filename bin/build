@@ -128,12 +128,14 @@ if [ "$HEADWAY_COUNTRIES" = ALL ]; then
     USE_OPENADDRESSES_FLAG="--openaddresses-url=${DEPLOYMENT_ARTIFACT_ROOT}/openaddresses"
 fi
 
+source bin/_admin-areas.sh
+
 USE_ONLY_FLAG=""
 if [ ${#ONLY[@]} -gt 0 ]; then
     USE_ONLY_FLAG="--only=$(IFS=,; echo "${ONLY[*]}")"
 fi
 status "Building ${ONLY[*]:-all artifacts} into data/${HEADWAY_AREA}"
-traced dagger dagger -c "with-area ${HEADWAY_AREA} --countries=${HEADWAY_COUNTRIES} ${USE_LOCAL_PBF} ${USE_TRANSIT_FLAGS} ${USE_DRIVING_SIDE_FLAG} ${USE_ELEVATION_FLAG} ${USE_BUILD_FIXTURES_FLAG} ${USE_OPENADDRESSES_FLAG} | build ${USE_ONLY_FLAG} | export 'data/${HEADWAY_AREA}'"
+traced dagger dagger -c "with-area ${HEADWAY_AREA} --countries=${HEADWAY_COUNTRIES} ${USE_LOCAL_PBF} ${USE_TRANSIT_FLAGS} ${USE_DRIVING_SIDE_FLAG} ${USE_ELEVATION_FLAG} ${USE_BUILD_FIXTURES_FLAG} ${USE_OPENADDRESSES_FLAG} --admin-areas-release=${ADMIN_AREAS_RELEASE} | build ${USE_ONLY_FLAG} | export 'data/${HEADWAY_AREA}'"
 
 status "Pinning artifacts"
 bin/artifacts --pin "$CONFIG_DIR"

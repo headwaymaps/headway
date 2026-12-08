@@ -1,0 +1,21 @@
+#!/bin/bash -e
+
+# Builds OpenGeocode's worldwide admin areas from the planet into
+# data/admin-areas/<release>, ready for bin/publish-admin-areas.
+
+cd "$(git rev-parse --show-toplevel)"
+
+source bin/_admin-areas.sh
+source bin/_source-env.sh builds/planet
+
+OUTPUT_DIR="data/admin-areas/${ADMIN_AREAS_RELEASE}"
+if [ -e "$OUTPUT_DIR" ]; then
+    echo "${OUTPUT_DIR} already exists" >&2
+    exit 1
+fi
+
+echo "==> Fetching the planet" >&2
+builds/planet/prebuild.sh
+
+echo "==> Building admin areas into ${OUTPUT_DIR}" >&2
+dagger --progress=plain -c "with-area ${HEADWAY_AREA} --countries=${HEADWAY_COUNTRIES} --local-pbf ${HEADWAY_AREA}.osm.pbf | opengeocode-admin-areas ${ADMIN_AREAS_DATE} | export '${OUTPUT_DIR}'"

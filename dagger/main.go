@@ -45,6 +45,8 @@ type Headway struct {
 	BuildFixturesUrl string
 	// Where a planet build downloads OpenAddresses from.
 	OpenaddressesUrl string
+	// The OpenGeocode admin areas release under BuildFixturesUrl, as bin/publish-admin-areas publishes it.
+	AdminAreasRelease string
 }
 
 type DrivingSide string
@@ -279,6 +281,10 @@ func (h *Headway) WithArea(
 	// Where a planet build downloads OpenAddresses from.
 	// +optional
 	openaddressesUrl string,
+
+	// The OpenGeocode admin areas release under buildFixturesUrl, as bin/publish-admin-areas publishes it.
+	// +optional
+	adminAreasRelease string,
 ) *Headway {
 	h.IsPlanetBuild = countries == "ALL"
 	h.Countries = countries
@@ -290,6 +296,7 @@ func (h *Headway) WithArea(
 	h.Elevation = elevation
 	h.BuildFixturesUrl = buildFixturesUrl
 	h.OpenaddressesUrl = openaddressesUrl
+	h.AdminAreasRelease = adminAreasRelease
 	if localPbf == nil {
 		h.OSMExport = h.DownloadPBF(area)
 	} else {

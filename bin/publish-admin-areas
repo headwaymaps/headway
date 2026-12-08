@@ -1,0 +1,48 @@
+#!/bin/bash -e
+
+function usage() {
+  cat << EOF2
+Copy the admin areas from bin/build-admin-areas to the asset host, for Pack builds to read
+usage: $0 [ --host remote.host.com ]
+examples:
+    # Copy to asset root on this host
+    $0
+    # Copy to asset root on remote host
+    $0 --host data.maps.internal
+EOF2
+}
+
+HOST=""
+if [ "$#" -eq 2 ] && [ "$1" = "--host" ]; then
+    HOST=$2
+elif [ "$#" -ne 0 ]; then
+    usage
+    exit 1
+fi
+
+cd "$(git rev-parse --show-toplevel)"
+source bin/_admin-areas.sh
+
+INPUT_DIR="data/admin-areas/${ADMIN_AREAS_RELEASE}"
+OUTPUT_DIR="/srv/www/data.maps.earth/build_fixtures/admin-areas/${ADMIN_AREAS_RELEASE}"
+
+if [ ! -f "${INPUT_DIR}/SHA256SUMS" ]; then
+  echo "No admin areas at ${INPUT_DIR}"
+  echo "Run bin/build-admin-areas"
+  exit 1
+fi
+
+if [ -z "$HOST" ]; then
+  mkdir -p "$OUTPUT_DIR"
+  destination="$OUTPUT_DIR"
+else
+  ssh "$HOST" mkdir -p "$OUTPUT_DIR"
+  destination="${HOST}:${OUTPUT_DIR}"
+fi
+
+echo "${INPUT_DIR} -> ${destination}"
+# SHA256SUMS last: a build only trusts a release once its checksums are there.
+rsync -a --partial --progress --exclude SHA256SUMS "${INPUT_DIR}/" "${destination}/"
+rsync -a "${INPUT_DIR}/SHA256SUMS" "${destination}/"
+
+echo "Publishing complete."
