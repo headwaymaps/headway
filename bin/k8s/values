@@ -48,7 +48,7 @@ headway_images=(
     opentripplanner opentripplanner-init
     opengeocode opengeocode-init
     tileserver tileserver-init
-    transit-zoner travelmux
+    transit-zoner travelmux pelias-compat
     valhalla valhalla-init
 )
 headway_refs=()

@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pelias-compat
+spec:
+  selector:
+    matchLabels:
+      app: pelias-compat
+  replicas: 1
+  template:
+    metadata:
+      labels:
+        app: pelias-compat
+    spec:
+      containers:
+        - name: main
+          image: {{ include "headway.image" (list $ "pelias-compat") }}
+          ports:
+            - containerPort: 8000
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              memory: 128Mi
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+{{ include "headway.service" (list "pelias-compat" 8000) }}

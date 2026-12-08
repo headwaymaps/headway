@@ -80,6 +80,7 @@ services:
     environment:
       HEADWAY_RESOLVER: 127.0.0.11
       HEADWAY_OPENGEOCODE_URL: http://opengeocode:8080
+      HEADWAY_PELIAS_COMPAT_URL: http://pelias-compat:8000
       HEADWAY_TILESERVER_URL: http://tileserver:8000
       HEADWAY_TRAVELMUX_URL: http://travelmux:8000
       HEADWAY_TRANSIT_ZONER_URL: http://127.0.0.1:8420
@@ -95,9 +96,17 @@ services:
       - "frontend_data:/data/:ro"
     depends_on:
       - "opengeocode"
+      - "pelias-compat"
       - "tileserver"
       - "travelmux"
       - "valhalla"
+  pelias-compat:
+    image: ghcr.io/headwaymaps/pelias-compat:${HEADWAY_IMAGE_TAG:-latest}
+    restart: always
+    networks:
+      - opengeocode_frontend
+    depends_on:
+      - opengeocode
   opengeocode-init:
     image: ghcr.io/headwaymaps/opengeocode-init:${HEADWAY_IMAGE_TAG:-latest}
     env_file: builds/${HEADWAY_AREA:?}/.env

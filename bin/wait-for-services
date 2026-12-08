@@ -80,6 +80,20 @@ if [ $elapsed -ge $MAX_WAIT ]; then
     exit 1
 fi
 
+echo "Checking pelias-compat..."
+elapsed=0
+while [ $elapsed -lt $MAX_WAIT ]; do
+    if check_service "pelias-compat" "$HEADWAY_PUBLIC_URL/geocode/v1/autocomplete?text=test" 200; then
+        break
+    fi
+    sleep $SLEEP_INTERVAL
+    elapsed=$((elapsed + SLEEP_INTERVAL))
+done
+if [ $elapsed -ge $MAX_WAIT ]; then
+    echo "✗ Timeout waiting for pelias-compat"
+    exit 1
+fi
+
 # Wait for tileserver
 echo "Checking tileserver..."
 # Use a sample tile request - we just need to check if tileserver responds

@@ -912,6 +912,17 @@ func (h *Headway) TravelmuxServeContainer(ctx context.Context) *dagger.Container
 	return container
 }
 
+func (h *Headway) PeliasCompatServeContainer(ctx context.Context) *dagger.Container {
+	serverBin := h.rustWorkspaceBinaries("services/opengeocode/pelias-compat").File("pelias-compat")
+	return slimContainer("libssl3", "ca-certificates").
+		WithExec([]string{"adduser", "--disabled-login", "pelias-compat", "--gecos", ""}).
+		WithUser("pelias-compat").
+		WithFile("/usr/local/bin/pelias-compat", serverBin, dagger.ContainerWithFileOpts{Permissions: 0755}).
+		WithExposedPort(8000).
+		WithEnvVariable("RUST_LOG", "info").
+		WithEntrypoint([]string{"/usr/local/bin/pelias-compat"})
+}
+
 func (h *Headway) TransitZonerServer(ctx context.Context) *dagger.File {
 	return h.rustWorkspaceBinaries("services/gtfs/transit-zoner", "services/gtfs/gtfout").File("transit-zoner")
 }
@@ -978,6 +989,7 @@ func (h *Headway) WebServeContainer(ctx context.Context,
 		WithEnvVariable("HEADWAY_TRAVELMUX_URL", "http://travelmux:8000").
 		WithEnvVariable("HEADWAY_TILESERVER_URL", "http://tileserver:8000").
 		WithEnvVariable("HEADWAY_OPENGEOCODE_URL", "http://opengeocode:8080").
+		WithEnvVariable("HEADWAY_PELIAS_COMPAT_URL", "http://pelias-compat:8000").
 		WithEnvVariable("HEADWAY_VALHALLA_URL", "http://valhalla:8002").
 		WithEnvVariable("HEADWAY_TRANSIT_ZONER_URL", "http://127.0.0.1:8420").
 		WithEnvVariable("ESC", "$").
@@ -1010,6 +1022,7 @@ var rustWorkspaceMembers = []string{
 	"services/gtfs/gtfout",
 	"services/tileserver/maplibre-style",
 	"services/travelmux",
+	"services/opengeocode/pelias-compat",
 }
 
 // rustWorkspace is the cargo workspace with sources for only the given workspace members.

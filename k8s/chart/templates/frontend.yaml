@@ -57,6 +57,8 @@ spec:
           env:
             - name: HEADWAY_TILESERVER_URL
               value: http://tileserver:8000
+            - name: HEADWAY_PELIAS_COMPAT_URL
+              value: http://pelias-compat:8000
             - name: HEADWAY_OPENGEOCODE_URL
               value: http://opengeocode:8080
             - name: HEADWAY_TRANSIT_ZONER_URL
