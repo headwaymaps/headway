@@ -39,7 +39,10 @@ func (h *Headway) OpengeocodePack(ctx context.Context) *Artifact {
 		container = container.WithMountedFile("/data/collection-global.zip", downloadFile(h.OpenaddressesUrl+"/collection-global.zip"))
 		command = append(command, "--openaddresses-zip", "/data/collection-global.zip")
 	}
-	pack := container.WithExec(command).Directory("/output/pack")
+	pack := container.WithExec(command).Directory("/output/pack").
+		// The build's download caches; serving doesn't read them.
+		WithoutDirectory("admin-areas").
+		WithoutDirectory("typed-queries")
 
 	return DirectoryArtifact(h.Area+"-opengeocode", pack)
 }
