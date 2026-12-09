@@ -197,13 +197,18 @@ final class SheetFrames: NSObject, ObservableObject {
       followed = destination.map { Self.shownFrame(of: $0, in: window).minY } ?? goal
     }
 
+    // While sheets come and go, the controls are drawn over every sheet, so they hide wherever
+    // the moving one covers them.
+    let isCovered = moving.map {
+      Self.shownFrame(of: $0, in: window).minY < (isHidden ? goal : followed) - 1
+    } ?? false
     // Hidden controls stay hidden until the sheet is let go, then appear where it will settle.
     if isHidden {
-      if !isFull(goal, in: window) && framesGoalStill >= 4 {
+      if !isCovered && !isFull(goal, in: window) && framesGoalStill >= 4 {
         isHidden = false
         isLanding = true
       }
-    } else if isFull(followed, in: window) {
+    } else if isCovered || isFull(followed, in: window) {
       isHidden = true
     }
     if isLanding && (abs(followed - goal) < 0.5 || framesGoalStill == 0) {
