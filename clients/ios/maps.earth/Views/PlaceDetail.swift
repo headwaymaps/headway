@@ -21,7 +21,10 @@ struct PlaceDetailSheet: View {
 
   @EnvironmentObject var userLocationManager: UserLocationManager
   @State private var detailedPlace: Place?
-  @State private var isLoadingDetails = false
+  @State private var hasFetchedDetails = false
+
+  /// A favorite is saved without its details, like its phone and website, so they're fetched.
+  private var isLoadingDetails: Bool { fromFavorite && !hasFetchedDetails }
 
   var body: some View {
     let shareButton = ShareLink(item: UniversalLink.place(placeID: place.id).url) {
@@ -63,37 +66,20 @@ struct PlaceDetailSheet: View {
       // of the place. If I actually want to dismiss, it's easy enough to hit the X
       .interactiveDismissDisabled(true)
     }
-    .onAppear {
-      if fromFavorite {
-        fetchPlaceDetails()
+    .task {
+      if isLoadingDetails {
+        await fetchPlaceDetails()
       }
     }
   }
 
-  private func fetchPlaceDetails() {
-    guard !isLoadingDetails else { return }
-    isLoadingDetails = true
-
-    Task {
-      do {
-        let geocodeClient = GeocodeClient()
-        if let fetchedPlace = try await geocodeClient.details(placeID: place.id) {
-          await MainActor.run {
-            detailedPlace = fetchedPlace
-            isLoadingDetails = false
-          }
-        } else {
-          await MainActor.run {
-            isLoadingDetails = false
-          }
-        }
-      } catch {
-        print("Failed to fetch place details: \(error)")
-        await MainActor.run {
-          isLoadingDetails = false
-        }
-      }
+  private func fetchPlaceDetails() async {
+    do {
+      detailedPlace = try await GeocodeClient().details(placeID: place.id)
+    } catch {
+      print("Failed to fetch place details: \(error)")
     }
+    hasFetchedDetails = true
   }
 }
 
@@ -204,7 +190,12 @@ struct PlaceDetail: View {
             }
           }
         }
-      }.scenePadding(.bottom)
+      }
+      .scenePadding(.bottom)
+      // Revealed once the details have filled in, rather than gaining buttons as they arrive.
+      .opacity(isLoadingDetails ? 0 : 1)
+      .allowsHitTesting(!isLoadingDetails)
+      .animation(.easeIn(duration: 0.15), value: isLoadingDetails)
 
       PlaceDetailsSection(place: place, isLoadingDetails: isLoadingDetails)
     }.scenePadding(.leading)
