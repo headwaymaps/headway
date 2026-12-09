@@ -36,7 +36,7 @@ func (h *Headway) OpengeocodePack(ctx context.Context) *Artifact {
 		WithFile("/usr/local/bin/open-geocode", opengeocodeBinaries().File("open-geocode"), dagger.ContainerWithFileOpts{Permissions: 0755}).
 		WithMountedFile("/data/data.osm.pbf", h.OSMExport.File)
 	if h.OpenaddressesUrl != "" {
-		container = container.WithMountedFile("/data/collection-global.zip", downloadFile(h.OpenaddressesUrl+"/collection-global.zip"))
+		container = container.WithMountedFile("/data/collection-global.zip", downloadFile(h.OpenaddressesUrl+"/openaddr-collected-global.zip"))
 		command = append(command, "--openaddresses-zip", "/data/collection-global.zip")
 	}
 	pack := container.WithExec(command).Directory("/output/pack").
