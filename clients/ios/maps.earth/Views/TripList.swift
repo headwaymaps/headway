@@ -112,7 +112,8 @@ struct TripList: View {
   @available(iOS 17.0, *)
   private var carouselCards: some View {
     ScrollView(.horizontal, showsIndicators: false) {
-      LazyHStack(alignment: .top, spacing: Space.s) {
+      // Not lazy: the carousel is as tall as its tallest card, even one not yet in view.
+      HStack(alignment: .top, spacing: Space.s) {
         ForEach(groups, id: \.id) { group in
           row(group)
             // Level with the row's own top padding, so a sparse card's content sits centered.
