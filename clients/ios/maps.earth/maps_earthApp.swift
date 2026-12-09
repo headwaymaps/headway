@@ -60,14 +60,25 @@ struct AppWithEnv: View {
     print("✅ local server started with status: \(response)")
   }
 
+  /// Whether the loading screen has given way to the map.
+  @State
+  var isMapRevealed = false
+
   var body: some View {
-    HStack {
-      if let error {
-        Text("Error: \(error.localizedDescription)")
-      } else if let tripPlan {
-        HomeView(tripPlan: tripPlan).environmentObject(Env.current.preferences)
-      } else {
-        Text("Loading...")
+    ZStack {
+      if let tripPlan {
+        HomeView(tripPlan: tripPlan)
+          .environmentObject(Env.current.preferences)
+          .environment(\.isMapRevealed, isMapRevealed)
+          .environment(\.revealMap, revealMap)
+          .task {
+            try? await Task.sleep(for: .seconds(4))
+            revealMap()
+          }
+      }
+      if !isMapRevealed {
+        LoadingView(error: error)
+          .transition(.opacity)
       }
     }.task {
       do {
@@ -78,6 +89,62 @@ struct AppWithEnv: View {
       }
     }
   }
+
+  func revealMap() {
+    guard !isMapRevealed else { return }
+    withAnimation(.easeOut(duration: 0.3)) {
+      isMapRevealed = true
+    }
+  }
+}
+
+/// Continues the launch screen while the app and map load.
+struct LoadingView: View {
+  let error: Swift.Error?
+
+  @State
+  var showsProgress = false
+
+  var body: some View {
+    ZStack {
+      Color("LaunchScreenBackgroundColor")
+      // Centered on the full screen, as the launch screen centers it.
+      Image("LaunchGlyph")
+        .overlay(alignment: .bottom) {
+          status
+            .frame(width: 300)
+            .fixedSize(horizontal: false, vertical: true)
+            .alignmentGuide(.bottom) { _ in -24 }
+        }
+    }
+    .ignoresSafeArea()
+    .task {
+      try? await Task.sleep(for: .seconds(1.5))
+      withAnimation { showsProgress = true }
+    }
+  }
+
+  @ViewBuilder
+  var status: some View {
+    if let error {
+      VStack(spacing: 8) {
+        Text("Unable to start Maps.Earth")
+          .font(.headline)
+        Text(error.localizedDescription)
+          .font(.subheadline)
+          .foregroundStyle(.secondary)
+      }
+      .multilineTextAlignment(.center)
+    } else if showsProgress {
+      ProgressView()
+        .transition(.opacity)
+    }
+  }
+}
+
+extension EnvironmentValues {
+  @Entry var isMapRevealed = true
+  @Entry var revealMap: @MainActor () -> Void = {}
 }
 
 // Test the server
