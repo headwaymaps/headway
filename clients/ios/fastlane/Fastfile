@@ -61,7 +61,7 @@ platform :ios do
   end
 
   desc "Bump build (or minor version with bump_version:true), archive, tag an alpha, and upload it"
-  desc "to App Store Connect. With upload:false, stop before the upload"
+  desc "to TestFlight. With upload:false, stop before the upload"
   lane :cut_alpha do |options|
     sh(File.join(ROOT, "bin/build-frameworks"))
     options[:bump_version] ? bump_version : bump_build
@@ -91,7 +91,7 @@ platform :ios do
 
   desc "Replace this version's App Store screenshots with fastlane/screenshots"
   lane :upload_screenshots do
-    version = get_version_number(xcodeproj: "maps.earth.xcodeproj", target: "maps.earth")
+    version = app_store_version
     upload_to_app_store(
       api_key: asc_api_key,
       app_version: version,
@@ -105,7 +105,7 @@ platform :ios do
 
   desc "Upload this version's description, promotional text, and release notes from fastlane/metadata"
   lane :upload_metadata do
-    version = get_version_number(xcodeproj: "maps.earth.xcodeproj", target: "maps.earth")
+    version = app_store_version
     upload_to_app_store(
       api_key: asc_api_key,
       app_version: version,
@@ -117,16 +117,18 @@ platform :ios do
   end
 
   desc "Send this build to the Public Beta group. What to Test is fastlane/beta_changes.txt,"
-  desc "then this version's release notes from fastlane/metadata/en-US/release_notes.txt"
+  desc "then this version's release notes from fastlane/metadata/en-US/release_notes.txt (just those when they match)"
   lane :public_beta do
     version = get_version_number(xcodeproj: "maps.earth.xcodeproj", target: "maps.earth")
-    changelog = <<~CHANGELOG
-      What's changed since the last beta:
-      #{File.read(File.join(ROOT, "fastlane/beta_changes.txt")).strip}
-
-      What's new in #{version}:
-      #{File.read(File.join(ROOT, "fastlane/metadata/en-US/release_notes.txt")).strip}
-    CHANGELOG
+    beta_changes = File.read(File.join(ROOT, "fastlane/beta_changes.txt")).strip
+    release_notes = File.read(File.join(ROOT, "fastlane/metadata/en-US/release_notes.txt")).strip
+    whats_new = "What's new in #{version}:\n#{release_notes}"
+    # A version's first beta has no changes of its own yet.
+    changelog = if beta_changes == release_notes
+      whats_new
+    else
+      "What's changed since the last beta:\n#{beta_changes}\n\n#{whats_new}"
+    end
     upload_to_testflight(
       api_key: asc_api_key,
       distribute_only: true,
@@ -137,16 +139,15 @@ platform :ios do
       groups: ["Public Beta"],
       changelog: changelog
     )
+    tag_beta
   end
 
-  desc "Upload most recent build to App Store Connect"
+  desc "Upload most recent build to TestFlight"
   lane :upload do
-    upload_to_app_store(
+    upload_to_testflight(
       api_key: asc_api_key,
       ipa: "build/maps.earth.ipa",
-      skip_metadata: true,
-      skip_screenshots: true,
-      precheck_include_in_app_purchases: false
+      skip_waiting_for_build_processing: true
     )
   end
 
@@ -159,6 +160,75 @@ platform :ios do
       issuer_id: ENV.fetch("ASC_ISSUER_ID"),
       key_filepath: ENV.fetch("ASC_KEY_PATH")
     )
+  end
+
+  # This branch's version, provided App Store Connect isn't preparing some other version, which
+  # uploading to would rename.
+  private_lane :app_store_version do
+    version = get_version_number(xcodeproj: "maps.earth.xcodeproj", target: "maps.earth")
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: asc_api_key)
+    app_identifier = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+    preparing = Spaceship::ConnectAPI::App.find(app_identifier)
+      .get_edit_app_store_version(platform: Spaceship::ConnectAPI::Platform::IOS)
+    if preparing && preparing.version_string != version
+      UI.user_error!("App Store Connect is preparing #{preparing.version_string}, not this branch's #{version}")
+    end
+    version
+  end
+
+  desc "Download TestFlight feedback, its comments, screenshots and crash logs, into build/feedback"
+  lane :feedback do
+    require "net/http"
+    token = Spaceship::ConnectAPI::Token.from(hash: asc_api_key)
+    Spaceship::ConnectAPI.token = token
+    app_identifier = CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)
+    app = Spaceship::ConnectAPI::App.find(app_identifier)
+
+    get = lambda do |url, missing_ok: false|
+      uri = URI(url)
+      request = Net::HTTP::Get.new(uri)
+      request["Authorization"] = "Bearer #{token.text}" if uri.host == "api.appstoreconnect.apple.com"
+      response = Net::HTTP.start(uri.host, uri.port, use_ssl: true) { |http| http.request(request) }
+      return if missing_ok && response.is_a?(Net::HTTPNotFound)
+      UI.user_error!("#{response.code} from #{uri.path}") unless response.is_a?(Net::HTTPSuccess)
+      response.body
+    end
+    build_names = Hash.new do |names, build_id|
+      build = Spaceship::ConnectAPI::Build.get(build_id: build_id, includes: "preReleaseVersion")
+      names[build_id] = "#{build.app_version} (#{build.version})"
+    end
+
+    new_items = 0
+    %w[betaFeedbackScreenshotSubmissions betaFeedbackCrashSubmissions].each do |kind|
+      url = "https://api.appstoreconnect.apple.com/v1/apps/#{app.id}/#{kind}?limit=200&include=build"
+      while url
+        page = JSON.parse(get.(url))
+        page["data"].each do |item|
+          attributes = item["attributes"]
+          dir = File.join(ROOT, "build/feedback", build_names[item.dig("relationships", "build", "data", "id")])
+          stem = File.join(dir, Time.parse(attributes["createdDate"]).localtime.strftime("%Y-%m-%d %H%M%S"))
+          next if File.exist?("#{stem}.txt")
+
+          FileUtils.mkdir_p(dir)
+          (attributes["screenshots"] || []).each_with_index do |screenshot, i|
+            File.binwrite("#{stem}-#{i + 1}.jpg", get.(screenshot["url"]))
+          end
+          if kind == "betaFeedbackCrashSubmissions"
+            # Some crash submissions have no log.
+            crash_log = get.("https://api.appstoreconnect.apple.com/v1/#{kind}/#{item["id"]}/crashLog", missing_ok: true)
+            File.write("#{stem}.crash", JSON.parse(crash_log).dig("data", "attributes", "logText")) if crash_log
+          end
+          File.write("#{stem}.txt", <<~ITEM)
+            #{attributes["comment"]}
+
+            #{attributes["email"]} · #{attributes["deviceModel"]} · iOS #{attributes["osVersion"]} · #{attributes["createdDate"]}
+          ITEM
+          new_items += 1
+        end
+        url = page.dig("links", "next")
+      end
+    end
+    UI.success("#{new_items} new feedback items in build/feedback")
   end
 
   # agvtool can't manage the marketing version of a GENERATE_INFOPLIST_FILE

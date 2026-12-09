@@ -10,26 +10,39 @@ import Foundation
 import MapboxDirections
 import SwiftUI
 
-/// Picks how to travel: a segmented control with an icon beside each mode's name, or over it
-/// when the row is too narrow for that.
+/// Picks how to travel from a segmented control.
 struct ModePicker: View {
   @Binding var selectedMode: TravelMode
   @Namespace private var thumb
 
-  private let options: [(mode: TravelMode, title: String, systemImage: String)] = [
-    (.transit, "Transit", "bus.fill"),
-    (.car, "Drive", "car.fill"),
-    (.bike, "Bike", "bicycle"),
-    (.walk, "Walk", "figure.walk"),
+  private let options: [(mode: TravelMode, title: String)] = [
+    (.transit, "Transit"),
+    (.car, "Drive"),
+    (.bike, "Bike"),
+    (.walk, "Walk"),
   ]
 
   var body: some View {
-    ViewThatFits(in: .horizontal) {
-      segments(stacked: false)
-      segments(stacked: true)
+    if #available(iOS 26.0, *) {
+      Picker("Travel mode", selection: $selectedMode) {
+        ForEach(options, id: \.mode) { option in
+          Image(systemName: option.mode.systemImage)
+            .font(.title2)
+            .accessibilityLabel(option.title)
+            .tag(option.mode)
+        }
+      }
+      .pickerStyle(.segmented)
+      .controlSize(.extraLarge)
+      .frame(height: 52)
+    } else {
+      ViewThatFits(in: .horizontal) {
+        segments(stacked: false)
+        segments(stacked: true)
+      }
+      .padding(2)
+      .background(Color.hw_searchFieldBackground, in: RoundedRectangle(cornerRadius: 9))
     }
-    .padding(2)
-    .background(Color.hw_searchFieldBackground, in: RoundedRectangle(cornerRadius: 9))
   }
 
   private func segments(stacked: Bool) -> some View {
@@ -42,7 +55,7 @@ struct ModePicker: View {
           withAnimation(.snappy(duration: 0.25)) { selectedMode = option.mode }
         } label: {
           let label = layout {
-            Image(systemName: option.systemImage)
+            Image(systemName: option.mode.systemImage)
             Text(option.title)
           }
           // Sized as if selected, so the segments don't shift when the selection moves.
@@ -91,6 +104,8 @@ struct StopFieldSet: View {
   @State private var newStopBefore: TripStop.ID?
   /// The row being dragged by its handle to a new place in the list.
   @State private var reorder: Reorder?
+  /// The stop whose place is being searched for anew.
+  @State private var changingStop: TripStop.ID?
 
   private enum Row: Hashable {
     case stop(TripStop.ID)
@@ -159,7 +174,10 @@ struct StopFieldSet: View {
           }
         }
         .background { rowBackground }
-        .reorderable(isDragged: reorder?.row == row, offset: reorderOffset(of: position))
+        .reorderable(
+          isDragged: reorder?.row == row, offset: reorderOffset(of: position),
+          railWidth: railWidth
+        )
         .animation(.easeOut(duration: 0.15), value: reorderTarget)
       }
     }
@@ -167,8 +185,8 @@ struct StopFieldSet: View {
     .background(alignment: .topLeading) {
       railLine.animation(.easeOut(duration: 0.15), value: reorderTarget)
     }
-    .background(Color.white)
-    .clipShape(RoundedRectangle(cornerRadius: 8))
+    .background(Color.hw_contentArea)
+    .clipShape(RoundedRectangle(cornerRadius: Color.hw_contentAreaCornerRadius))
     .sheet(isPresented: isSearchingForNewStop) {
       PlaceSearchSheet(title: "Add a Stop", placeholder: "Stop", isPresented: isSearchingForNewStop)
       {
@@ -195,19 +213,30 @@ struct StopFieldSet: View {
     let stop = tripPlan.stops[index]
     let canRemove = tripPlan.stops.count > 2
     return HStack(spacing: 0) {
-      // A tap shows the stop on the map.
-      reorderHandle(
+      // A tap on the marker shows the stop on the map; anywhere else changes it.
+      holdToReorder(
         .stop(stop.id), from: position,
-        onTap: {
+        onTap: { x in
+          guard x < railWidth else {
+            changingStop = stop.id
+            return
+          }
           guard let place = stop.place else { return }
           tripPlan.focusedStep = TripPlan.FocusedStep(
             location: place.location, label: .text(place.name))
         }
       ) {
-        StopDot(index: index, count: tripPlan.stops.count, isSet: stop.place != nil)
+        HStack(spacing: 0) {
+          railMarker(.stop(stop.id)) {
+            StopDot(index: index, count: tripPlan.stops.count, isSet: stop.place != nil)
+          }
+          PlaceField(
+            label: label(index), place: place(of: stop),
+            searchIsPresented: isChanging(stop)
+          )
+          .accessibilityIdentifier("stop")
+        }
       }
-      PlaceField(label: label(index), place: place(of: stop))
-        .accessibilityIdentifier("stop")
       Button {
         remove(stop)
       } label: {
@@ -226,6 +255,12 @@ struct StopFieldSet: View {
     .padding(.trailing, Space.xs)
     .background { rowBackground }
     .frame(height: rowHeight)
+  }
+
+  private func isChanging(_ stop: TripStop) -> Binding<Bool> {
+    Binding(
+      get: { changingStop == stop.id },
+      set: { changingStop = $0 ? stop.id : nil })
   }
 
   /// The rail beside the rows: a line from the first stop's marker to the last's, as they'd sit
@@ -249,19 +284,23 @@ struct StopFieldSet: View {
   }
 
   /// A row's background, leaving the rail beside it to show through, even while it's lifted.
+  @ViewBuilder
   private var rowBackground: some View {
-    Color.white.padding(.leading, railWidth)
+    if #available(iOS 26.0, *) {
+      // The see-through content area is behind every row already.
+      Color.clear
+    } else {
+      Color.white.padding(.leading, railWidth)
+    }
   }
 
-  /// Holding what's at the head of a row lifts the row, to drag it elsewhere. A quick drag
-  /// scrolls instead, which is what's more often meant.
-  private func reorderHandle<Handle: View>(
-    _ row: Row, from position: Int, onTap: @escaping () -> Void,
-    @ViewBuilder handle: () -> Handle
+  /// Holding a row lifts it, to drag it elsewhere. A quick drag scrolls instead, which is what's
+  /// more often meant. `onTap` gets how far in from the row's leading edge it landed.
+  private func holdToReorder<Content: View>(
+    _ row: Row, from position: Int, onTap: @escaping (CGFloat) -> Void,
+    @ViewBuilder content: () -> Content
   ) -> some View {
-    handle()
-      .frame(width: railWidth)
-      .frame(maxHeight: .infinity)
+    content()
       .overlay(
         HoldToDrag(
           onTap: onTap,
@@ -274,6 +313,15 @@ struct StopFieldSet: View {
           onDrag: { reorder?.dy = $0 },
           onDrop: drop)
       )
+  }
+
+  /// What sits on the rail at the head of a row.
+  private func railMarker<Marker: View>(_ row: Row, @ViewBuilder marker: () -> Marker)
+    -> some View
+  {
+    marker()
+      .frame(width: railWidth)
+      .frame(maxHeight: .infinity)
       .accessibilityLabel("Reorder")
       .accessibilityIdentifier(row == .newStop ? "reorder-new-stop" : "reorder-stop")
   }
@@ -300,28 +348,29 @@ struct StopFieldSet: View {
 
   private func addStopRow(position: Int) -> some View {
     HStack(spacing: 0) {
-      // A tap adds a stop, like the row beside it.
-      reorderHandle(
+      holdToReorder(
         .newStop, from: position,
-        onTap: { insertingAt = stopIds(rows[..<position]).count }
+        onTap: { _ in insertingAt = stopIds(rows[..<position]).count }
       ) {
-        Image(systemName: "plus.circle.fill")
-          .font(.body)
-          .foregroundStyle(Color.hw_fieldLabel)
-          .background(Circle().fill(Color.white))
-      }
-      Button {
-        insertingAt = stopIds(rows[..<position]).count
-      } label: {
-        HStack(spacing: Space.m) {
-          Text("Add stop").foregroundColor(.black)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 0) {
+          railMarker(.newStop) {
+            Image(systemName: "plus.circle.fill")
+              .font(.body)
+              .foregroundStyle(Color.hw_fieldLabel)
+              .background(Circle().fill(Color.white))
+          }
+          Button {
+            insertingAt = stopIds(rows[..<position]).count
+          } label: {
+            Text("Add stop").foregroundColor(.black)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.leading, Space.xs)
+              .frame(maxHeight: .infinity)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
         }
-        .padding(.leading, Space.xs)
-        .frame(maxHeight: .infinity)
-        .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
     }
     .padding(.trailing, Space.xs)
     .frame(height: rowHeight)
@@ -390,7 +439,7 @@ struct StopFieldSet: View {
 /// A tap, or a hold that then drags. UIKit's long press leaves a quick drag to the scroll view
 /// around it, where a SwiftUI gesture takes it.
 private struct HoldToDrag: UIViewRepresentable {
-  var onTap: () -> Void
+  var onTap: (CGFloat) -> Void
   var onLift: () -> Void
   /// How far the finger has moved down since the hold began.
   var onDrag: (CGFloat) -> Void
@@ -419,7 +468,7 @@ private struct HoldToDrag: UIViewRepresentable {
 
     init(parent: HoldToDrag) { self.parent = parent }
 
-    @objc func tapped() { parent.onTap() }
+    @objc func tapped(_ tap: UITapGestureRecognizer) { parent.onTap(tap.location(in: tap.view).x) }
 
     @objc func held(_ hold: UILongPressGestureRecognizer) {
       // In the window's space, which doesn't move with the row.
@@ -437,8 +486,15 @@ private struct HoldToDrag: UIViewRepresentable {
 
 extension View {
   /// A row of the stop list, lifted while dragged and moved to make room for one that is.
-  fileprivate func reorderable(isDragged: Bool, offset: CGFloat) -> some View {
+  fileprivate func reorderable(isDragged: Bool, offset: CGFloat, railWidth: CGFloat) -> some View {
     self
+      .background {
+        if #available(iOS 26.0, *) {
+          if isDragged {
+            Rectangle().fill(.regularMaterial).padding(.leading, railWidth)
+          }
+        }
+      }
       .shadow(color: .black.opacity(isDragged ? 0.2 : 0), radius: 4, y: 2)
       .offset(y: offset)
       .zIndex(isDragged ? 1 : 0)
@@ -560,6 +616,8 @@ struct TripPlanView: View {
   @State var tripDate: TripDateMode = .departNow
   @EnvironmentObject var preferences: Preferences
   var didCompleteTrip: () -> Void
+  /// Lays the trips out side by side, for a sheet with room for one.
+  var showsTripsAsCarousel = false
 
   var body: some View {
     let showRouteSheet = Binding(
@@ -648,7 +706,7 @@ struct TripPlanView: View {
         Text("Unable to get directions — \(error.localizedDescription)")
       }
     case .success(let trips):
-      TripList(tripPlan: tripPlan, trips: .constant(trips))
+      TripList(tripPlan: tripPlan, trips: .constant(trips), isCarousel: showsTripsAsCarousel)
     }
   }
 
@@ -765,17 +823,61 @@ final class TripSearchManager {
 struct TripPlanSheetContents: View {
   @ObservedObject var tripPlan: TripPlan
   var didCompleteTrip: () -> Void
-  @State private var detent: PresentationDetent = .medium
+  @State private var detent: PresentationDetent = Self.tripsDetent
+  /// Where the trip carousel ends, from the top of the scrolling content, once measured.
+  @State private var carouselBottom: CGFloat?
+  /// How far the content is inset under the sheet's header, once measured. Readings of none are
+  /// passed over: the sheet reports them at some heights, which would undo the height it's
+  /// measured for.
+  @State private var headerHeight: CGFloat?
+
+  static let contentSpace = "tripPlanContent"
+
+  /// Just tall enough for the trips. One detent whose height follows them, as swapping in a new
+  /// detent for each height drops the sheet to its smallest on the way.
+  private static let tripsDetent = PresentationDetent.custom(TripsDetent.self)
+
+  private var tripsHeight: CGFloat? {
+    guard let carouselBottom, let headerHeight, !hasNoTrips else {
+      return nil
+    }
+    return (headerHeight + carouselBottom).rounded()
+  }
+
+  /// Done looking, with nothing to show: the last trips' height no longer fits.
+  private var hasNoTrips: Bool {
+    guard !tripPlan.isLoadingTrips else {
+      return false
+    }
+    return switch tripPlan.trips {
+    case .success(let trips): trips.isEmpty
+    case .failure: true
+    }
+  }
 
   var body: some View {
     SheetContents(
-      title: "Directions", onClose: { tripPlan.clear() }, currentDetent: $detent
+      title: "Directions", onClose: { tripPlan.clear() },
+      middleDetent: Self.tripsDetent, currentDetent: $detent
     ) {
       ScrollView {
-        TripPlanView(tripPlan: tripPlan, didCompleteTrip: didCompleteTrip)
-          .padding(.horizontal, 16)
+        TripPlanView(
+          tripPlan: tripPlan, didCompleteTrip: didCompleteTrip,
+          showsTripsAsCarousel: detent != .large
+        )
+        .padding(.horizontal, 16)
+        .coordinateSpace(name: Self.contentSpace)
+        .environment(\.reportCarouselBottom) { carouselBottom = $0 }
+        // Back down to the carousel, showing the picked trip over the map.
+        .environment(\.didPickTripFromList) {
+          if detent == .large {
+            detent = Self.tripsDetent
+          }
+        }
       }
+      .measuringHeaderHeight($headerHeight)
     }
+    .background(TripsDetent.Updater(height: tripsHeight))
     .sheet(item: $tripPlan.stopCandidate) { place in
       StopCandidateSheet(place: place, tripPlan: tripPlan)
     }
@@ -787,16 +889,97 @@ struct TripPlanSheetContents: View {
     }
     .onChange(of: tripPlan.isShowingSteps) { isShowingSteps in
       if isShowingSteps && detent == .large {
-        detent = .medium
+        detent = Self.tripsDetent
       }
     }
     // The map moves to show a tapped step, which is no use behind a full-height sheet.
     .onChange(of: tripPlan.focusedStep) { focusedStep in
       if focusedStep != nil && detent == .large {
-        detent = .medium
+        detent = Self.tripsDetent
       }
     }
   }
+}
+
+/// As tall as the trips need, or medium until they're measured.
+private struct TripsDetent: CustomPresentationDetent {
+  /// Set by `Updater`: the sheet asks for a detent's height without the view's state at hand.
+  nonisolated(unsafe) private static var measuredHeight: CGFloat?
+
+  static func height(in context: Context) -> CGFloat? {
+    measuredHeight ?? context.maxDetentValue / 2
+  }
+
+  /// Resizes the sheet it's in to `height`, which the sheet otherwise wouldn't notice.
+  struct Updater: UIViewRepresentable {
+    let height: CGFloat?
+
+    /// The height the sheet was last told of.
+    final class Coordinator {
+      var appliedHeight: CGFloat??
+    }
+
+    func makeCoordinator() -> Coordinator {
+      Coordinator()
+    }
+
+    func makeUIView(context: Context) -> UIView {
+      UIView()
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+      let coordinator = context.coordinator
+      guard coordinator.appliedHeight != .some(height) else {
+        return
+      }
+      // Once the view is in the sheet, on first appearance.
+      DispatchQueue.main.async {
+        guard let sheet = view.sheetPresentationController else {
+          return
+        }
+        // The sheet adds room for the home indicator below a detent, which the trips don't need
+        // all of.
+        let homeIndicatorRoom = (view.window?.safeAreaInsets.bottom ?? 0) - Space.l
+        TripsDetent.measuredHeight = height.map { $0 - max(homeIndicatorRoom, 0) }
+        coordinator.appliedHeight = .some(height)
+        sheet.animateChanges { sheet.invalidateDetents() }
+      }
+    }
+  }
+}
+
+extension UIView {
+  /// The sheet this view is presented in, if any.
+  fileprivate var sheetPresentationController: UISheetPresentationController? {
+    var responder: UIResponder? = self
+    while let next = responder?.next {
+      if let controller = next as? UIViewController, controller.presentingViewController != nil {
+        return controller.sheetPresentationController
+      }
+      responder = next
+    }
+    return nil
+  }
+}
+
+extension View {
+  /// How far the scroll view's content is inset under the sheet's glass header. Unmeasured
+  /// without one.
+  @ViewBuilder
+  fileprivate func measuringHeaderHeight(_ height: Binding<CGFloat?>) -> some View {
+    if #available(iOS 26.0, *) {
+      self.onScrollGeometryChange(for: CGFloat.self) {
+        $0.contentInsets.top
+      } action: { _, inset in
+        if inset > 0 {
+          height.wrappedValue = inset
+        }
+      }
+    } else {
+      self
+    }
+  }
+
 }
 
 #Preview("Walk Trips") {

@@ -9,6 +9,7 @@ import Contacts
 import Foundation
 
 struct AddressFormatter {
+  /// Laid out the way addresses are in the place's country.
   func format(place: Place, includeCountry: Bool = false) -> String? {
     let address = CNMutablePostalAddress()
 
@@ -25,24 +26,31 @@ struct AddressFormatter {
     if let locality = place.locality {
       address.city = locality
     }
-    if let region = place.region {
+    if let region = place.regionA ?? place.region {
       address.state = region
     }
     if let postalCode = place.postalcode {
       address.postalCode = postalCode
     }
-    // This might not be right -
     if let countryCode = place.countryCode {
-      address.isoCountryCode = countryCode
-    }
-    let formatted = CNPostalAddressFormatter.string(from: address, style: .mailingAddress)
-    guard !formatted.isEmpty else {
-      return nil
+      address.isoCountryCode = countryCode.lowercased()
     }
     if includeCountry, let country = place.country {
-      return "\(formatted)\n\(country)"
-    } else {
-      return formatted
+      address.country = country
     }
+    let formatted =
+      address.isoCountryCode == "us"
+      ? Self.usFormat(address)
+      : CNPostalAddressFormatter.string(from: address, style: .mailingAddress)
+    return formatted.isEmpty ? nil : formatted
+  }
+
+  /// Like the system's, but "Seattle, WA 98122" rather than its mailing style's "Seattle WA 98122".
+  private static func usFormat(_ address: CNPostalAddress) -> String {
+    let regionLine = [address.state, address.postalCode].filter { !$0.isEmpty }
+      .joined(separator: " ")
+    let cityLine = [address.city, regionLine].filter { !$0.isEmpty }.joined(separator: ", ")
+    return [address.street, cityLine, address.country].filter { !$0.isEmpty }
+      .joined(separator: "\n")
   }
 }

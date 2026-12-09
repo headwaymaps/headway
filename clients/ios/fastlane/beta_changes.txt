@@ -1,7 +1,11 @@
-Trips can have stops along the way now! In directions, tap "Add stop", or long-press anywhere on the map and add that spot as a stop. To reorder your stops, hold a stop's dot until it lifts, then drag it.
+We've really upset the Apple cart. It's long overdue, but on iOS 26, maps.earth now uses Apple's Liquid Glass design.
 
-Transit directions have been streamlined. When the same bus or train leaves every few minutes, it's now one row with its departure times underneath, instead of a pile of near-identical rows.
+I also took the opportunity to work through a laundry list of tweaks and polish:
 
-Long-pressing the map drops a pin with a little flourish, and navigation zooms in closer so you can see the next turn coming.
+When the trip picker is minimized, trips are shown side by side, so you can see your trip _and_ the map. Pull it up to see them all as a list.
 
-We also reorganized the trip list so the most important stuff comes first: how long it takes, and when you'll get there.
+While picking a trip, each one's duration is shown right on the map, so the most important information is a glance away.
+
+Route lines have a darker edge so they stand out from the map.
+
+Longpress any of a place's details, like its phone number or address, to copy it.

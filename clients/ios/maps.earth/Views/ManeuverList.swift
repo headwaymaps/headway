@@ -247,12 +247,21 @@ struct ManeuverListSheetContents: View {
   var onClose: () -> Void
 
   var body: some View {
-    // No taller than medium, so the map stays in view while scrolling through the steps.
-    SheetContents(
-      title: "Steps", onClose: onClose, presentationDetents: [.medium, minDetentHeight],
-      currentDetent: $currentDetent
-    ) {
+    SheetContents(title: "Steps", onClose: onClose, currentDetent: $currentDetent) {
       ManeuverList(trip: trip, tripPlan: tripPlan, maneuvers: maneuvers, onGo: onGo)
+    }
+    // The map moves to show a tapped step or climb, which is no use behind a full-height sheet.
+    .onChange(of: tripPlan.focusedStep) { focusedStep in
+      if focusedStep != nil { dropFromFullHeight() }
+    }
+    .onChange(of: tripPlan.focusedClimb) { focusedClimb in
+      if focusedClimb != nil { dropFromFullHeight() }
+    }
+  }
+
+  private func dropFromFullHeight() {
+    if currentDetent == .large {
+      currentDetent = .medium
     }
   }
 }

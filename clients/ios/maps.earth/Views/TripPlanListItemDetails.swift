@@ -12,7 +12,7 @@ struct NonTransitPlanItem: View {
   var onGo: (() -> Void)
 
   var body: some View {
-    HStack(alignment: .top, spacing: Space.xs) {
+    TripRowLayout(spacing: Space.xs) {
       VStack(alignment: .leading, spacing: 2) {
         TripRowFigures(trip: trip)
         if let elevation = trip.elevation {
@@ -24,15 +24,60 @@ struct NonTransitPlanItem: View {
             ).frame(height: 40)
             ElevationTotals(trip: trip, elevation: elevation, isStacked: true)
               .hwText(.caption).fontWeight(.medium)
-          }.padding(.vertical, 4)
-        }
-        if let substantialRoadNames = trip.substantialStreetNames {
-          Text(substantialRoadNames).hwText(.secondary)
+          }
+          // The climbs' labels stand above the chart.
+          .padding(.top, Space.m)
+          .padding(.bottom, Space.xs)
         }
       }
-      Spacer(minLength: 0)
       GoButton(action: onGo).scenePadding(.trailing)
+      if let substantialRoadNames = trip.substantialStreetNames {
+        Text(substantialRoadNames).hwText(.secondary).scenePadding(.trailing)
+      }
     }.padding(.bottom, Space.s)
+  }
+}
+
+/// A trip row's figures beside its button, and a footer across both: the figures sink to the
+/// button's bottom when it's taller, so the footer sits snug under each.
+struct TripRowLayout: Layout {
+  var spacing: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let width = proposal.replacingUnspecifiedDimensions().width
+    return CGSize(width: width, height: placements(width: width, subviews: subviews).height)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    for (subview, frame) in zip(
+      subviews, placements(width: bounds.width, subviews: subviews).frames)
+    {
+      subview.place(
+        at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+        proposal: ProposedViewSize(frame.size))
+    }
+  }
+
+  /// Figures, button, then footer if there is one.
+  private func placements(width: CGFloat, subviews: Subviews) -> (frames: [CGRect], height: CGFloat)
+  {
+    let button = subviews[1].sizeThatFits(.unspecified)
+    let figuresWidth = max(width - button.width - spacing, 0)
+    let figures = subviews[0].sizeThatFits(ProposedViewSize(width: figuresWidth, height: nil))
+    let top = max(figures.height, button.height)
+    var frames = [
+      CGRect(x: 0, y: top - figures.height, width: figuresWidth, height: figures.height),
+      CGRect(x: width - button.width, y: 0, width: button.width, height: button.height),
+    ]
+    var height = top
+    if subviews.count > 2 {
+      let footer = subviews[2].sizeThatFits(ProposedViewSize(width: width, height: nil))
+      frames.append(CGRect(x: 0, y: top + 2, width: width, height: footer.height))
+      height = top + 2 + footer.height
+    }
+    return (frames, height)
   }
 }
 
@@ -44,14 +89,23 @@ struct TripRowFigures<Departure: View>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
-      HStack(spacing: Space.xs) {
-        Text(trip.durationFormatted).hwText(.figure)
-        if !trip.routePreferences.isEmpty {
-          RoutePreferenceBadges(preferences: trip.routePreferences)
-        }
+      // The badges go under the duration when they won't fit beside it.
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: Space.xs) { durationAndBadges }
+        VStack(alignment: .leading, spacing: Space.xs) { durationAndBadges }
       }
       departure
       Text(trip.summaryFormatted).hwText(.secondary)
+    }
+  }
+}
+
+extension TripRowFigures {
+  @ViewBuilder
+  private var durationAndBadges: some View {
+    Text(trip.durationFormatted).hwText(.figure)
+    if !trip.routePreferences.isEmpty {
+      RoutePreferenceBadges(preferences: trip.routePreferences).fixedSize()
     }
   }
 }
@@ -250,13 +304,14 @@ struct RoutePill: View {
       .overlay(
         Self.shape.strokeBorder((routes.first?.color ?? .activeRoute).color, lineWidth: 1.5))
     case .selfPowered(let emoji, let minutes):
+      let colors = Self.selfPoweredColors
       HStack(spacing: 0) {
-        Text("\(minutes)").font(.system(size: 13)).foregroundStyle(.black)
+        Text("\(minutes)").font(.system(size: 13)).foregroundStyle(Color(uiColor: .label))
           .padding(.leading, 6).padding(.trailing, 4)
-        vehicleDisc(emoji)
+        vehicleDisc(emoji, fill: colors.disc)
       }
       .frame(height: Self.height)
-      .background(Color(gray: 0.894), in: Self.shape)
+      .background(colors.pill, in: Self.shape)
     }
   }
 
@@ -274,13 +329,22 @@ struct RoutePill: View {
           ], startPoint: .leading, endPoint: .trailing))
   }
 
+  /// Walking and cycling legs: a gray pill, darker where the card behind it is see-through.
+  private static var selfPoweredColors: (pill: Color, disc: Color) {
+    if #available(iOS 26.0, *) {
+      (Color(uiColor: .systemGray3), Color(uiColor: .systemBackground))
+    } else {
+      (Color(uiColor: .systemGray5), Color(uiColor: .systemBackground))
+    }
+  }
+
   /// Like the vehicle markers on the map - a white disc, ringed by the pill's color - but flat.
-  private func vehicleDisc(_ emoji: String) -> some View {
+  private func vehicleDisc(_ emoji: String, fill: Color = .white) -> some View {
     Text(emoji).font(.system(size: 11))
       // The bike sits low in its glyph.
       .offset(y: emoji == TravelMode.bike.emoji ? -1 : 0)
       .frame(width: 18, height: 18)
-      .background(.white, in: Circle())
+      .background(fill, in: Circle())
       .padding(.leading, 1).padding(.trailing, 3)
   }
 }
@@ -314,10 +378,10 @@ struct DepartureChips: View {
         let isSelected = trip == selected
         Button(trip.departureTimeFormatted) { onSelect(trip) }
           .hwText(.label)
-          .foregroundColor(isSelected ? .white : .primary)
+          // Like the trips' duration labels on the map.
+          .foregroundColor(isSelected ? .white : .hw_tripPick)
           .padding(.horizontal, 10).padding(.vertical, 5)
-          .background(isSelected ? Color.hw_blue : .clear, in: Capsule())
-          .overlay(Capsule().stroke(isSelected ? Color.clear : Color.secondary, lineWidth: 1))
+          .background(isSelected ? Color.hw_tripPick : .white, in: Capsule())
           // Its own target, rather than the row's.
           .buttonStyle(.borderless)
           .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -371,13 +435,24 @@ struct GoButton: View {
   var action: (() -> Void)
 
   var body: some View {
-    Button(action: action) {
-      Text(title).padding(.horizontal, 8).frame(minWidth: 56, minHeight: 56)
+    if #available(iOS 26.0, *) {
+      // A green glass capsule.
+      Button(action: action) {
+        Text(title).font(.system(size: 18, weight: .bold)).frame(minWidth: 44, minHeight: 32)
+      }
+      .buttonStyle(.glassProminent)
+      .buttonBorderShape(.capsule)
+      .controlSize(.large)
+      .tint(Color.hw_go)
+    } else {
+      Button(action: action) {
+        Text(title).padding(.horizontal, 8).frame(minWidth: 56, minHeight: 56)
+      }
+      .font(.system(size: 20, weight: .bold))
+      .foregroundColor(.white)
+      .background(Color.hw_go)
+      .cornerRadius(8)
     }
-    .font(.system(size: 20, weight: .bold))
-    .foregroundColor(.white)
-    .background(Color.hw_go)
-    .cornerRadius(8)
   }
 }
 

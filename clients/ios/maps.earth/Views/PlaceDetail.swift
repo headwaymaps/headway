@@ -21,27 +21,19 @@ struct PlaceDetailSheet: View {
 
   @EnvironmentObject var userLocationManager: UserLocationManager
   @State private var detailedPlace: Place?
-  @State private var isLoadingDetails = false
+  @State private var hasFetchedDetails = false
+
+  /// A favorite is saved without its details, like its phone and website, so they're fetched.
+  private var isLoadingDetails: Bool { fromFavorite && !hasFetchedDetails }
 
   var body: some View {
     let shareButton = ShareLink(item: UniversalLink.place(placeID: place.id).url) {
-      // Copied from SheetButton. Using a SheetButton directly, looks fine, but
-      // it seems like the button handler overrides the ShareLink tap behavior - no share sheet is presented.
-      // So instead we just copy the styling.
-      let width: CGFloat = 32
-      return ZStack {
-        Circle().frame(width: width - 2)
-        Image(systemName: "square.and.arrow.up.circle.fill")
-          .resizable()
-          .aspectRatio(contentMode: .fill)
-          .frame(width: width, height: width)
-          .tint(.hw_sheetCloseBackground)
-      }.tint(Color.hw_sheetCloseForeground)
+      SheetButtonLabel(systemName: "square.and.arrow.up").frame(width: 31, height: 31)
     }
-    .padding(.trailing)
     return SheetContents(
       title: place.name,
       onClose: onClose,
+      headerStyle: .growing,
       currentDetent: $presentationDetent,
       navigationAccessoryContent: { shareButton }
     ) {
@@ -74,37 +66,20 @@ struct PlaceDetailSheet: View {
       // of the place. If I actually want to dismiss, it's easy enough to hit the X
       .interactiveDismissDisabled(true)
     }
-    .onAppear {
-      if fromFavorite {
-        fetchPlaceDetails()
+    .task {
+      if isLoadingDetails {
+        await fetchPlaceDetails()
       }
     }
   }
 
-  private func fetchPlaceDetails() {
-    guard !isLoadingDetails else { return }
-    isLoadingDetails = true
-
-    Task {
-      do {
-        let geocodeClient = GeocodeClient()
-        if let fetchedPlace = try await geocodeClient.details(placeID: place.id) {
-          await MainActor.run {
-            detailedPlace = fetchedPlace
-            isLoadingDetails = false
-          }
-        } else {
-          await MainActor.run {
-            isLoadingDetails = false
-          }
-        }
-      } catch {
-        print("Failed to fetch place details: \(error)")
-        await MainActor.run {
-          isLoadingDetails = false
-        }
-      }
+  private func fetchPlaceDetails() async {
+    do {
+      detailedPlace = try await GeocodeClient().details(placeID: place.id)
+    } catch {
+      print("Failed to fetch place details: \(error)")
     }
+    hasFetchedDetails = true
   }
 }
 
@@ -115,6 +90,11 @@ struct PlaceDetail: View {
   var didSelectNavigateTo: (Place) -> Void
   var didCompleteTrip: () -> Void
   @EnvironmentObject var preferences: Preferences
+
+  /// Short enough for a tile sharing the row, where there is one.
+  private var directionsTitle: String {
+    if #available(iOS 26.0, *) { "Route" } else { "Directions" }
+  }
 
   @State private var showingCustomNameAlert = false
   @State private var customName = ""
@@ -131,47 +111,60 @@ struct PlaceDetail: View {
     VStack(alignment: .leading) {
       HStack {
         Button(action: { didSelectNavigateTo(place) }) {
-          Text("Directions")
+          PlaceActionLabel(title: directionsTitle) {
+            if #available(iOS 26.0, *) {
+              // How directions will be given: the way last chosen.
+              Image(systemName: preferences.preferredTravelMode.systemImage)
+            }
+          }
         }
-        .padding()
-        .foregroundColor(.white)
-        .background(Color.hw_blue)
-        .cornerRadius(4)
+        .placeActionStyle(prominent: true)
+        .accessibilityLabel("Directions")
         .sheet(isPresented: isShowingDirections) {
           TripPlanSheetContents(tripPlan: tripPlan, didCompleteTrip: didCompleteTrip)
             .interactiveDismissDisabled()
         }
-        Spacer()
+        if #unavailable(iOS 26.0) {
+          Spacer()
+        }
+        if let phoneURL = place.phoneURL {
+          Link(destination: phoneURL) {
+            PlaceActionLabel(title: "Call") {
+              Image(systemName: "phone.fill").foregroundStyle(Color.hw_blue)
+            }
+          }
+          .placeActionStyle(prominent: false)
+        }
+        if let websiteURL = place.websiteURL {
+          Link(destination: websiteURL) {
+            PlaceActionLabel(title: "Website") {
+              Image(systemName: "safari.fill").foregroundStyle(Color.hw_blue)
+            }
+          }
+          .placeActionStyle(prominent: false)
+        }
         if let favoritePlace = preferences.favoritePlaces.first(where: { $0.placeId == place.id }) {
           Button(action: {
             Task {
               await preferences.removeFavoritePlace(place: place)
             }
           }) {
-            HStack {
+            PlaceActionLabel(title: "Saved") {
               favoritePlace.saveButtonIcon.foregroundStyle(Color.hw_blue)
-              Text("Save")
             }
           }
-          .padding()
-          .foregroundColor(.primary)
-          .background(Color.white)
-          .cornerRadius(4)
+          .placeActionStyle(prominent: false)
         } else {
           Button(action: {
             Task {
               await preferences.addFavoritePlace(place: place, as: .other(place.name))
             }
           }) {
-            HStack {
+            PlaceActionLabel(title: "Save") {
               Image(systemName: "star").foregroundStyle(Color.hw_blue)
-              Text("Save")
             }
           }
-          .padding()
-          .foregroundColor(.primary)
-          .background(Color.white)
-          .cornerRadius(4)
+          .placeActionStyle(prominent: false)
           .contextMenu {
             Button(action: {
               Task {
@@ -197,7 +190,12 @@ struct PlaceDetail: View {
             }
           }
         }
-      }.scenePadding(.bottom)
+      }
+      .scenePadding(.bottom)
+      // Revealed once the details have filled in, rather than gaining buttons as they arrive.
+      .opacity(isLoadingDetails ? 0 : 1)
+      .allowsHitTesting(!isLoadingDetails)
+      .animation(.easeIn(duration: 0.15), value: isLoadingDetails)
 
       PlaceDetailsSection(place: place, isLoadingDetails: isLoadingDetails)
     }.scenePadding(.leading)
@@ -216,12 +214,67 @@ struct PlaceDetail: View {
   }
 }
 
+/// A place's action, like Directions or Save: on glass, a tile with its icon over its title.
+private struct PlaceActionLabel<Icon: View>: View {
+  let title: String
+  @ViewBuilder let icon: Icon
+
+  var body: some View {
+    if #available(iOS 26.0, *) {
+      // Sharing the row, however many there are.
+      VStack(spacing: 2) {
+        icon.font(.body)
+        Text(title).font(.caption.weight(.semibold)).lineLimit(1)
+      }
+      .frame(maxWidth: .infinity)
+      .padding(.vertical, 2)
+    } else {
+      HStack {
+        icon
+        Text(title)
+      }
+    }
+  }
+}
+
+extension View {
+  /// A place's action, like Directions or Save: `prominent` for the main one.
+  @ViewBuilder
+  fileprivate func placeActionStyle(prominent: Bool) -> some View {
+    if #available(iOS 26.0, *) {
+      if prominent {
+        self.buttonStyle(.glassProminent).tint(Color.hw_blue)
+          .buttonBorderShape(.roundedRectangle(radius: 14))
+      } else {
+        self.buttonStyle(.glass).foregroundStyle(.primary)
+          .buttonBorderShape(.roundedRectangle(radius: 14))
+      }
+    } else {
+      self.padding()
+        .foregroundColor(prominent ? .white : .primary)
+        .background(prominent ? Color.hw_blue : .white)
+        .cornerRadius(4)
+    }
+  }
+}
+
 /// How to reach a place, and where it is.
 struct PlaceDetailsSection: View {
   var place: Place
   var isLoadingDetails: Bool = false
 
   var body: some View {
+    if isLoadingDetails || hasDetails {
+      section
+    }
+  }
+
+  private var hasDetails: Bool {
+    place.phoneURL != nil || place.websiteURL != nil
+      || addressFormatter.format(place: place, includeCountry: true) != nil
+  }
+
+  private var section: some View {
     VStack(alignment: .leading) {
       Text("Details").hwText(.heading)
       VStack(alignment: .leading) {
@@ -234,26 +287,31 @@ struct PlaceDetailsSection: View {
           }
           .padding(.vertical, Space.s)
         } else {
-          if let phoneNumber = place.phoneNumber {
-            let readableFormat = phoneNumberKit.format(phoneNumber, toType: .national)
-            let e164 = phoneNumberKit.format(phoneNumber, toType: .e164)
-            if let phoneURL = URL(string: "tel://\(e164)") {
-              Text("Phone").hwText(.secondary)
-              Link(readableFormat, destination: phoneURL)
-              Divider()
+          if let phoneNumber = place.phoneNumber, let phoneURL = place.phoneURL {
+            let readable = phoneNumberKit.format(phoneNumber, toType: .national)
+            CopyableDetail(title: "Phone", text: readable) {
+              Link(readable, destination: phoneURL)
             }
+            Divider()
           }
           if let websiteURL = place.websiteURL {
-            Text("Website").hwText(.secondary)
-            Link(websiteURL.absoluteString, destination: websiteURL)
+            CopyableDetail(title: "Website", text: websiteURL.absoluteString) {
+              Link(websiteURL.absoluteString, destination: websiteURL)
+            }
             Divider()
           }
           if let formattedAddress = addressFormatter.format(place: place, includeCountry: true) {
-            Text("Address").hwText(.secondary)
-            Text(formattedAddress)
+            CopyableDetail(title: "Address", text: formattedAddress) {
+              Text(formattedAddress)
+            }
           }
         }
-      }.padding().background(Color.white).cornerRadius(8)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding()
+      .background(
+        Color.hw_contentArea, in: RoundedRectangle(cornerRadius: Color.hw_contentAreaCornerRadius)
+      )
     }
   }
 }
@@ -266,7 +324,8 @@ struct StopCandidateSheet: View {
 
   var body: some View {
     SheetContents(
-      title: place.name, onClose: { tripPlan.stopCandidate = nil }, currentDetent: $detent
+      title: place.name, onClose: { tripPlan.stopCandidate = nil }, headerStyle: .growing,
+      currentDetent: $detent
     ) {
       ScrollView {
         VStack(alignment: .leading, spacing: Space.l) {
@@ -295,5 +354,102 @@ struct StopCandidateSheet: View {
     PlaceDetailSheet(
       place: FixtureData.places[.zeitgeist], fromFavorite: false, tripPlan: TripPlan(),
       presentationDetent: .constant(.medium), onClose: {}, didCompleteTrip: {})
+  }
+}
+
+/// One of a place's details: held, it offers to copy all of `text`, marked while the menu is up.
+private struct CopyableDetail<Value: View>: View {
+  let title: String
+  let text: String
+  @ViewBuilder let value: Value
+  @State private var isCopying = false
+  @State private var menuRequests = 0
+
+  var body: some View {
+    VStack(alignment: .leading) {
+      Text(title).hwText(.secondary)
+      value
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(CopyMenu(text: text, requests: menuRequests, isShowing: $isCopying))
+    .padding(Space.s)
+    .background(
+      Color.primary.opacity(isCopying ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 10)
+    )
+    .scaleEffect(isCopying ? 1.03 : 1)
+    .padding(-Space.s)
+    .animation(.snappy(duration: 0.2), value: isCopying)
+    .contentShape(Rectangle())
+    // Over a link's tap, which still goes through when the press is short.
+    .highPriorityGesture(LongPressGesture().onEnded { _ in menuRequests += 1 })
+    .accessibilityAction(named: "Copy \(title)") { UIPasteboard.general.string = text }
+  }
+}
+
+/// Shows the edit menu, offering to copy all of `text`, each time `requests` goes up.
+private struct CopyMenu: UIViewRepresentable {
+  let text: String
+  let requests: Int
+  @Binding var isShowing: Bool
+
+  func makeCoordinator() -> Coordinator {
+    Coordinator()
+  }
+
+  func makeUIView(context: Context) -> UIView {
+    let view = UIView()
+    let interaction = UIEditMenuInteraction(delegate: context.coordinator)
+    view.addInteraction(interaction)
+    context.coordinator.interaction = interaction
+    context.coordinator.requests = requests
+    return view
+  }
+
+  func updateUIView(_ view: UIView, context: Context) {
+    let coordinator = context.coordinator
+    coordinator.text = text
+    coordinator.isShowing = $isShowing
+    guard requests != coordinator.requests else {
+      return
+    }
+    coordinator.requests = requests
+    // After this update, which the menu's marking the detail would otherwise be part of.
+    DispatchQueue.main.async {
+      coordinator.interaction?.presentEditMenu(
+        with: UIEditMenuConfiguration(
+          identifier: nil, sourcePoint: CGPoint(x: view.bounds.midX, y: view.bounds.minY)))
+    }
+  }
+
+  final class Coordinator: NSObject, UIEditMenuInteractionDelegate {
+    var text = ""
+    var requests = 0
+    var isShowing: Binding<Bool>?
+    weak var interaction: UIEditMenuInteraction?
+
+    func editMenuInteraction(
+      _ interaction: UIEditMenuInteraction,
+      willPresentMenuFor configuration: UIEditMenuConfiguration,
+      animator: UIEditMenuInteractionAnimating
+    ) {
+      isShowing?.wrappedValue = true
+    }
+
+    func editMenuInteraction(
+      _ interaction: UIEditMenuInteraction,
+      willDismissMenuFor configuration: UIEditMenuConfiguration,
+      animator: UIEditMenuInteractionAnimating
+    ) {
+      isShowing?.wrappedValue = false
+    }
+
+    func editMenuInteraction(
+      _ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
+      suggestedActions: [UIMenuElement]
+    ) -> UIMenu? {
+      UIMenu(children: [
+        UIAction(title: "Copy") { [text] _ in UIPasteboard.general.string = text }
+      ])
+    }
   }
 }

@@ -38,11 +38,13 @@ struct TripDatePicker: View {
 
   var body: some View {
     VStack {
-      HStack {
-        ModeButton(mode: .departNow, selectedMode: $mode)
-        ModeButton(mode: .departAt(date), selectedMode: $mode)
-        ModeButton(mode: .arriveBy(date), selectedMode: $mode)
+      Picker("When", selection: Binding(get: { mode.kind }, set: { mode = $0.mode(at: date) })) {
+        Text("Leave Now").tag(TripDateMode.Kind.departNow)
+        Text("Leave At").tag(TripDateMode.Kind.departAt)
+        Text("Arrive By").tag(TripDateMode.Kind.arriveBy)
       }
+      .pickerStyle(.segmented)
+      .padding(.horizontal)
       .padding(.bottom, -16)
       Spacer()
       DatePicker(
@@ -84,34 +86,6 @@ struct TripDatePicker: View {
       Spacer()
     }
   }
-
-  // MARK: Private Views
-  struct ModeButton: View {
-    var mode: TripDateMode
-
-    @Binding
-    var selectedMode: TripDateMode
-
-    var body: some View {
-      let button = Button(action: {
-        selectedMode = mode
-      }) {
-        let text =
-          switch mode {
-          case .arriveBy: "Arrive By"
-          case .departAt: "Depart At"
-          case .departNow: "Depart Now"
-          }
-        Text(text)
-      }.padding(.horizontal, 8).padding(.vertical, 4)
-
-      if selectedMode.sameMode(mode) {
-        button.background(Color.hw_blue).foregroundColor(.white).cornerRadius(4)
-      } else {
-        button
-      }
-    }
-  }
 }
 
 enum TripDateMode: Equatable {
@@ -119,27 +93,31 @@ enum TripDateMode: Equatable {
   case departAt(Date)
   case arriveBy(Date)
 
-  func sameMode(_ other: Self) -> Bool {
-    switch self {
-    case .departNow:
-      if case .departNow = other {
-        return true
-      } else {
-        return false
-      }
-    case .departAt(_):
-      if case .departAt(_) = other {
-        return true
-      } else {
-        return false
-      }
-    case .arriveBy(_):
-      if case .arriveBy(_) = other {
-        return true
-      } else {
-        return false
+  enum Kind {
+    case departNow
+    case departAt
+    case arriveBy
+
+    /// The mode of this kind, leaving or arriving at `date`.
+    func mode(at date: Date) -> TripDateMode {
+      switch self {
+      case .departNow: .departNow
+      case .departAt: .departAt(date)
+      case .arriveBy: .arriveBy(date)
       }
     }
+  }
+
+  var kind: Kind {
+    switch self {
+    case .departNow: .departNow
+    case .departAt: .departAt
+    case .arriveBy: .arriveBy
+    }
+  }
+
+  func sameMode(_ other: Self) -> Bool {
+    kind == other.kind
   }
 }
 

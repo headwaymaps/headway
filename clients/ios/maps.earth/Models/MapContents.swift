@@ -131,40 +131,52 @@ struct MapTrip: MapContent {
     init(trip: Trip, isSelected: Bool) {
       self.trip = trip
       self.isSelected = isSelected
-      self.legLayers = trip.legs.enumerated().flatMap { idx, leg -> [LegLayer] in
-        let identifier = TripLegId(tripId: trip.id, legIdx: idx, isSelected: isSelected)
-        let lines = isSelected ? leg.selectedGeometry : MultiLineString([leg.geometry.coordinates])
-        let polyline = lines.multiPolylineFeature(identifier: identifier.asString)
-
-        // We want to style each leg independently, so we can style the dashed line for walking.
-        // It's also sufficient for styling routeColor (once we support that)
-        // But it ends up being a lot of source/layers. Rather than a source/layer for *each* leg of the trip,
-        // maybe we can put in the whole trip (or all the trips?!) and use a runtime MGLVectorStyleeLayer.predicate
-        // to filter out the subset of features we want to style as dashed.
-        // Or maybe we can figure out why MGL doesn't support "data properties" for dynamic line type styling.
-        let source = MLNShapeSource(
-          identifier: identifier.asString, features: [polyline], options: nil)
-
-        let styleLayer = lineStyleLayer(
-          source: source, identifier: identifier.asString, leg: leg, isSelected: isSelected)
-        let legLayer = LegLayer(source: source, styleLayer: styleLayer)
-
-        guard isSelected else {
-          return [legLayer]
-        }
-        let prefix = "trip-route-\(trip.id)-leg-\(idx)"
-        // In draw order: the rest of the route under the ridden portion, steep stretches over the
-        // line, the stops over all of it.
-        let lineLayers: [LegLayer] =
-          [contextLayer(tripId: trip.id, legIdx: idx, leg: leg)].compactMap { $0 } + [legLayer]
-        return lineLayers
-          + leg.steepLayers(identifierPrefix: "\(prefix)-steep")
-          + [
-            leg.contextStopsLayer(identifier: "\(prefix)-context-stops"),
-            leg.riddenStopsLayer(identifier: "\(prefix)-ridden-stops"),
-            leg.onOffStopsLayer(identifier: "\(prefix)-on-off-stops"),
-          ].compactMap { $0 }
+      let lines = { (leg: TripLeg) in
+        isSelected ? leg.selectedGeometry : MultiLineString([leg.geometry.coordinates])
       }
+      // Under every leg's line, so one leg's casing never cuts across the next leg's line.
+      let casings = trip.legs.enumerated().compactMap { idx, leg in
+        leg.casingLayer(
+          identifier:
+            "\(TripLegId(tripId: trip.id, legIdx: idx, isSelected: isSelected).asString)-casing",
+          lines: lines(leg), isSelected: isSelected)
+      }
+      self.legLayers =
+        casings
+        + trip.legs.enumerated().flatMap { idx, leg -> [LegLayer] in
+          let identifier = TripLegId(tripId: trip.id, legIdx: idx, isSelected: isSelected)
+          let lines = lines(leg)
+          let polyline = lines.multiPolylineFeature(identifier: identifier.asString)
+
+          // We want to style each leg independently, so we can style the dashed line for walking.
+          // It's also sufficient for styling routeColor (once we support that)
+          // But it ends up being a lot of source/layers. Rather than a source/layer for *each* leg of the trip,
+          // maybe we can put in the whole trip (or all the trips?!) and use a runtime MGLVectorStyleeLayer.predicate
+          // to filter out the subset of features we want to style as dashed.
+          // Or maybe we can figure out why MGL doesn't support "data properties" for dynamic line type styling.
+          let source = MLNShapeSource(
+            identifier: identifier.asString, features: [polyline], options: nil)
+
+          let styleLayer = lineStyleLayer(
+            source: source, identifier: identifier.asString, leg: leg, isSelected: isSelected)
+          let legLayer = LegLayer(source: source, styleLayer: styleLayer)
+
+          guard isSelected else {
+            return [legLayer]
+          }
+          let prefix = "trip-route-\(trip.id)-leg-\(idx)"
+          // In draw order: the rest of the route under the ridden portion, steep stretches over the
+          // line, the stops over all of it.
+          let lineLayers: [LegLayer] =
+            [contextLayer(tripId: trip.id, legIdx: idx, leg: leg)].compactMap { $0 } + [legLayer]
+          return lineLayers
+            + leg.steepLayers(identifierPrefix: "\(prefix)-steep")
+            + [
+              leg.contextStopsLayer(identifier: "\(prefix)-context-stops"),
+              leg.riddenStopsLayer(identifier: "\(prefix)-ridden-stops"),
+              leg.onOffStopsLayer(identifier: "\(prefix)-on-off-stops"),
+            ].compactMap { $0 }
+        }
       self.climbAnnotations =
         isSelected
         ? trip.legs.flatMap { leg in
@@ -388,8 +400,10 @@ let contextOpacity: Float = 0.45
 
 enum LineWidth {
   static let active: Float = 8
-  static let inactive: Float = 4
+  static let inactive: Float = 6
   static let walking: Float = 6
+  /// How far a line's darker casing shows on each side of it.
+  static let casing: Float = 1.5
   /// Narrower than the active width, so the ridden portion drawn over it reads as the emphasized
   /// part of the same line.
   static let context: Float = 5
@@ -402,6 +416,7 @@ func lineStyleLayer(
 {
   let styleLayer = MLNLineStyleLayer(identifier: identifier, source: source)
   styleLayer.lineJoin = NSExpression(forConstantValue: "round")
+  styleLayer.lineCap = NSExpression(forConstantValue: "round")
   styleLayer.lineColor = NSExpression(
     forConstantValue: UIColor(isSelected ? leg.activeLineColor : Color.hw_inactiveRoute))
   if leg.isGraded {
@@ -413,6 +428,30 @@ func lineStyleLayer(
       forConstantValue: NSNumber(value: isSelected ? LineWidth.active : LineWidth.inactive))
   }
   return styleLayer
+}
+
+extension TripLeg {
+  /// A darker edge under the line, so it stands off the map. Dotted legs have none.
+  func casingLayer(identifier: String, lines: MultiLineString, isSelected: Bool)
+    -> MapTrip.TripLayers.LegLayer?
+  {
+    guard !isDotted else {
+      return nil
+    }
+    let source = MLNShapeSource(
+      identifier: identifier, features: [lines.multiPolylineFeature(identifier: identifier)],
+      options: nil)
+    let styleLayer = MLNLineStyleLayer(identifier: identifier, source: source)
+    styleLayer.lineJoin = NSExpression(forConstantValue: "round")
+    styleLayer.lineCap = NSExpression(forConstantValue: "round")
+    let color = (isSelected ? activeLineColor : Color.hw_inactiveRoute).darkened(by: 0.3)
+    styleLayer.lineColor = NSExpression(forConstantValue: UIColor(color))
+    let width =
+      !isSelected ? LineWidth.inactive : isGraded ? LineWidth.walking : LineWidth.active
+    styleLayer.lineWidth = NSExpression(
+      forConstantValue: NSNumber(value: width + 2 * LineWidth.casing))
+    return MapTrip.TripLayers.LegLayer(source: source, styleLayer: styleLayer)
+  }
 }
 
 /// Round-capped, and dotted when walking or cycling to and from transit.

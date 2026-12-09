@@ -14,7 +14,7 @@ struct PlaceField: View {
   /// "From" or "To" for the trip's ends, for VoiceOver; a stop along the way is unlabeled.
   var label: String?
   @Binding var place: Place?
-  @State var searchIsPresented: Bool = false
+  @Binding var searchIsPresented: Bool
 
   var body: some View {
     Button(action: { searchIsPresented = true }) {
@@ -48,7 +48,8 @@ struct PlaceSearchSheet: View {
 
   var body: some View {
     SheetContents(
-      title: title, onClose: { isPresented = false }, currentDetent: .constant(.large)
+      title: title, onClose: { isPresented = false }, headerStyle: .large,
+      currentDetent: .constant(.large)
     ) {
       ScrollView {
         PlaceSearch(
@@ -73,14 +74,18 @@ struct PlaceSearchSheet: View {
 }
 
 #Preview("long name") {
-  PlaceField(label: "From", place: .constant(FixtureData.places[.santaLucia]))
+  PlaceField(
+    label: "From", place: .constant(FixtureData.places[.santaLucia]),
+    searchIsPresented: .constant(false))
 }
 #Preview("short name") {
-  PlaceField(label: "To", place: .constant(FixtureData.places[.zeitgeist]))
+  PlaceField(
+    label: "To", place: .constant(FixtureData.places[.zeitgeist]),
+    searchIsPresented: .constant(false))
 }
 
 #Preview("empty place field") {
-  PlaceField(label: "From", place: .constant(nil))
+  PlaceField(label: "From", place: .constant(nil), searchIsPresented: .constant(false))
 }
 
 #Preview("searching") {

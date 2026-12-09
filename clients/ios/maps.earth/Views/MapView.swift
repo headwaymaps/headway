@@ -126,36 +126,59 @@ struct MapView: View {
   @Binding var pendingMapFocus: MapFocus?
   @ObservedObject var tripPlan: TripPlan
   @EnvironmentObject var userLocationManager: UserLocationManager
+  @EnvironmentObject var preferences: Preferences
   @Binding var showOfflineDownloadPrompt: Bool
-
-  var topPadding: CGFloat {
-    let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
-    guard let safeAreaInsets = scene?.keyWindow?.safeAreaInsets else {
-      assertionFailure("safe area insets was unexpectedly nil")
-      return 40
-    }
-    return safeAreaInsets.top + 16
-  }
+  @StateObject private var mapHeading = MapHeading()
+  @ObservedObject private var sheetFrames = SheetFrames.shared
 
   var body: some View {
-    ZStack {
-      ZStack(alignment: .topTrailing) {
+    GeometryReader { geometry in
+      let screen = geometry.frame(in: .global)
+      let screenHeight = screen.maxY
+      let sheetTop = sheetFrames.top ?? screenHeight
+      let sides = sheetFrames.sides
+      ZStack {
         MapViewWrapper(
           searchResults: $searchResults, selectedPlace: $selectedPlace,
           pendingMapFocus: $pendingMapFocus, tripPlan: tripPlan,
           userLocationManager: _userLocationManager,
-          showOfflineDownloadPrompt: $showOfflineDownloadPrompt)
-        if #available(iOS 17.0, *) {
-          TopControls(pendingMapFocus: $pendingMapFocus).frame(width: 32)
-            // I'm not sure why I have to add safeAreaPadding to my topPadding calculation, but without it, the compass is placed behind the status bar,
-            // as if safeArea is being ignored for the top controls
-            .safeAreaPadding(.top, topPadding)
-            .safeAreaPadding(.trailing, 12)
-        } else {
-          TopControls(pendingMapFocus: $pendingMapFocus).frame(width: 32).padding(topPadding)
+          showOfflineDownloadPrompt: $showOfflineDownloadPrompt,
+          mapHeading: mapHeading)
+        // An invisible twin of the controls drawn on the sheet, to take their taps.
+        HStack(alignment: .bottom) {
+          MapCompass()
+            .environmentObject(mapHeading)
+          Spacer()
+          MapControls(pendingMapFocus: $pendingMapFocus)
         }
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .padding(.leading, Self.sideMargin(sides.map { $0.lowerBound - screen.minX }))
+        .padding(.trailing, Self.sideMargin(sides.map { screen.maxX - $0.upperBound }))
+        .opacity(0.011)
+        .allowsHitTesting(!sheetFrames.isHidden)
+        .padding(.bottom, screenHeight - sheetTop + 12)
       }
+      .ignoresSafeArea()
     }
+    .onAppear {
+      sheetFrames.overlay = AnyView(
+        HStack(alignment: .bottom) {
+          MapCompass()
+            .environmentObject(mapHeading)
+          Spacer()
+          MapControls(pendingMapFocus: $pendingMapFocus)
+        }
+        .padding(.horizontal, 12)
+        .environmentObject(preferences)
+        .environmentObject(userLocationManager))
+    }
+  }
+}
+
+extension MapView {
+  /// The controls' distance from the screen's side, given the sheet's.
+  fileprivate static func sideMargin(_ sheetInset: CGFloat?) -> CGFloat {
+    max(sheetInset ?? 0, 12)
   }
 }
 
@@ -167,6 +190,7 @@ struct MapViewWrapper {
   @EnvironmentObject var userLocationManager: UserLocationManager
   @EnvironmentObject var preferences: Preferences
   @Binding var showOfflineDownloadPrompt: Bool
+  let mapHeading: MapHeading
 }
 
 extension MapViewWrapper: UIViewRepresentable {
@@ -248,17 +272,8 @@ extension MapViewWrapper: UIViewRepresentable {
     mlnMapView.locationManager.delegate = context.coordinator
     context.coordinator.originalLocationManagerDelegate = originalLocationManagerDelegate
 
-    do {
-      let controlMargin: CGFloat = 8
-      // We want the compass to appear below our controls,
-      // To Debug:
-      //     mapView.compassView.compassVisibility = .visible
-      // This math is a bit fickle and might not be semantically correct, but looks about right emperically.
-      let bottomOfTopControl = TopControls.controlHeight * 3 - mlnMapView.contentInset.top + 16
-
-      mlnMapView.compassViewMargins = CGPoint(
-        x: controlMargin, y: bottomOfTopControl + controlMargin)
-    }
+    // MapControls draws its own compass.
+    mlnMapView.compassView.compassVisibility = .hidden
 
     // FIXME: pull from storage, else start somewhere interesting.
     mlnMapView.setCenter(
@@ -542,6 +557,71 @@ extension MapViewWrapper: UIViewRepresentable {
       self.mapView.tripPlan.scrubFraction = leg.fractionNearest(coordinate)
     }
 
+    private var durationAnnotations: [TripDurationAnnotation] = []
+    /// Where each trip's label goes, worked out once per set of trips: placing them is slow, and
+    /// picking another trip shouldn't move them.
+    private var labelPlacements: (tripIds: [UUID], placements: [UUID: TripLabelPlacement])?
+    /// The trips whose labels are being placed, off the main thread.
+    private var placingTripIds: [UUID]?
+
+    /// Labels each trip on the map with how long it takes, once their places are worked out.
+    @MainActor
+    func updateTripDurations(mapView: MLNMapView) {
+      let shown: [(trip: Trip, isSelected: Bool)] =
+        switch mapContents {
+        case .trips(let selected, let unselected):
+          [(selected.trip, true)] + unselected.map { ($0.trip, false) }
+        case .pins, .empty: []
+        }
+      guard case .success(let trips) = self.mapView.tripPlan.trips, !shown.isEmpty else {
+        showDurations([], mapView: mapView)
+        return
+      }
+      let tripIds = trips.map(\.id)
+      guard let labelPlacements, labelPlacements.tripIds == tripIds else {
+        showDurations([], mapView: mapView)
+        placeLabels(for: trips, mapView: mapView)
+        return
+      }
+      guard shown.map(\.trip.id) != durationAnnotations.map(\.trip.id) else {
+        return
+      }
+      showDurations(
+        shown.compactMap { trip, isSelected in
+          labelPlacements.placements[trip.id].map {
+            TripDurationAnnotation(trip: trip, isSelected: isSelected, placement: $0)
+          }
+        }, mapView: mapView)
+    }
+
+    @MainActor
+    private func showDurations(_ annotations: [TripDurationAnnotation], mapView: MLNMapView) {
+      mapView.removeAnnotations(durationAnnotations)
+      durationAnnotations = annotations
+      mapView.addAnnotations(annotations)
+    }
+
+    @MainActor
+    private func placeLabels(for trips: [Trip], mapView: MLNMapView) {
+      let tripIds = trips.map(\.id)
+      guard placingTripIds != tripIds else {
+        return
+      }
+      placingTripIds = tripIds
+      Task { [weak self, weak mapView] in
+        let placements = await Task.detached(priority: .userInitiated) {
+          TripLabelPlacement.placements(for: trips)
+        }.value
+        // Newer trips may have arrived meanwhile.
+        guard let self, let mapView, self.placingTripIds == tripIds else {
+          return
+        }
+        self.placingTripIds = nil
+        self.labelPlacements = (tripIds, placements)
+        self.updateTripDurations(mapView: mapView)
+      }
+    }
+
     private var viaAnnotations: [ViaAnnotation] = []
 
     @MainActor
@@ -653,23 +733,29 @@ extension MapViewWrapper: UIViewRepresentable {
       case .pins, .empty:
         self.vehicleOverlay.stop()
       }
+      updateTripDurations(mapView: mapView)
     }
 
     @MainActor
     func mapView(_ mapView: MLNMapView, didTapTripLegId tripLegId: TripLegId) {
+      selectGroup(ofTrip: tripLegId.tripId)
+    }
+
+    /// Picks the next departure of a trip tapped on the map, as its group's row shows: the map
+    /// draws each group of departures once.
+    @MainActor
+    func selectGroup(ofTrip tripId: UUID) {
       AssertMainThread()
       guard case Result.success(let trips) = self.mapView.tripPlan.trips else {
         assertionFailure("no trips found")
         return
       }
-      // The line is drawn once per group of departures, so it picks the group's next one, as
-      // the group's row shows.
       guard
         let group = TripGroup.group(trips).first(where: {
-          $0.trips.contains { $0.id == tripLegId.tripId }
+          $0.trips.contains { $0.id == tripId }
         })
       else {
-        assertionFailure("no trip found for tapped id: \(tripLegId)")
+        assertionFailure("no trip found for tapped id: \(tripId)")
         return
       }
       self.mapView.tripPlan.selectedTrip = group.nextDeparture(at: .now)
@@ -782,7 +868,13 @@ extension MapViewWrapper: UIViewRepresentable {
 extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
   @MainActor
   func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+    self.mapView.mapHeading.update(direction: mapView.direction)
     updateOfflineDownloadPrompt(mapView: mapView)
+  }
+
+  @MainActor
+  func mapViewRegionIsChanging(_ mapView: MLNMapView) {
+    self.mapView.mapHeading.update(direction: mapView.direction)
   }
 
   @MainActor
@@ -815,6 +907,13 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
   func mapView(_ mapView: MLNMapView, didSelect annotation: MLNAnnotation) {
     if let vehicle = annotation as? TransitVehicleAnnotation {
       self.selectTrip(runningPattern: vehicle.vehicle.patternCode)
+      return
+    }
+    if let duration = annotation as? TripDurationAnnotation {
+      mapView.deselectAnnotation(annotation, animated: false)
+      if !duration.isSelected {
+        self.selectGroup(ofTrip: duration.trip.id)
+      }
       return
     }
     if let climbAnnotation = annotation as? SteepClimbAnnotation {
@@ -914,6 +1013,11 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
     }
     if let callout = annotation as? StepCalloutAnnotation {
       return StepCalloutView(label: callout.label)
+    }
+    if let duration = annotation as? TripDurationAnnotation {
+      return TripDurationView(
+        duration: duration.trip.durationFormatted, isSelected: duration.isSelected,
+        tail: CalloutTail(labelAngle: duration.bearing - mapView.direction))
     }
     if annotation is ViaAnnotation {
       return ViaMarkerView()
@@ -1107,7 +1211,8 @@ struct OfflineDownloadPrompt: View {
     searchResults: searchQueue.mostRecentResults, selectedPlace: tripPlan.projectedValue.navigateTo,
     pendingMapFocus: .constant(nil),
     tripPlan: tripPlan.wrappedValue,
-    showOfflineDownloadPrompt: .constant(false)
+    showOfflineDownloadPrompt: .constant(false),
+    mapHeading: MapHeading()
   )
   .edgesIgnoringSafeArea(.all)
 }

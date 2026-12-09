@@ -35,6 +35,19 @@ extension Color {
   }
 }
 
+extension Color {
+  /// This color, `fraction` of the way to black.
+  func darkened(by fraction: CGFloat) -> Color {
+    var red: CGFloat = 0
+    var green: CGFloat = 0
+    var blue: CGFloat = 0
+    var alpha: CGFloat = 0
+    UIColor(self).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
+    let keep = 1 - fraction
+    return Color(red: red * keep, green: green * keep, blue: blue * keep, opacity: alpha)
+  }
+}
+
 // Color Palette
 extension Color {
   static let hw_darkGray = Color(gray: 0.5)
@@ -48,6 +61,9 @@ extension Color {
   static let hw_searchFieldPlaceholderForeground = Color(rgb: 0x7B7E82)
   static let hw_activeRoute = Color(rgb: 0x1296FF)
   static let hw_inactiveRoute = Color(rgb: 0x6FC1EE)
+  /// For picking between trips: a shade under the route line, to read as its label rather than
+  /// part of it.
+  static let hw_tripPick = hw_activeRoute.darkened(by: 0.15)
 
   // Accents for describing things, clear of the blue that means "selected" and
   // the green that means "go". 50 and 100 are washes to sit type on, 500 is for
@@ -70,6 +86,20 @@ extension Color {
 
   /// The fill of a trip's GO and Steps buttons.
   static let hw_go = Color(rgb: 0x2CA84B)
+
+  /// Behind a group of rows in a sheet, like a place's details.
+  static var hw_contentArea: Color {
+    if #available(iOS 26.0, *) {
+      Color(uiColor: .tertiarySystemFill)
+    } else {
+      .white
+    }
+  }
+
+  /// How round a content area's corners are.
+  static var hw_contentAreaCornerRadius: CGFloat {
+    if #available(iOS 26.0, *) { 16 } else { 8 }
+  }
 
   var uiColor: UIColor {
     UIColor(self)

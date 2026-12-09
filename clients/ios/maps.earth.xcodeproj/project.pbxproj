@@ -32,7 +32,7 @@
 		455363EE2B687D90006DF291 /* MapLibre in Frameworks */ = {isa = PBXBuildFile; productRef = 455363ED2B687D90006DF291 /* MapLibre */; };
 		455363F02B687EF0006DF291 /* MapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 455363EF2B687EF0006DF291 /* MapView.swift */; };
 		455CDFF42BAA5E4A00D72FF6 /* PhoneNumberKit in Frameworks */ = {isa = PBXBuildFile; productRef = 455CDFF32BAA5E4A00D72FF6 /* PhoneNumberKit */; };
-		455CDFF82BAB99D600D72FF6 /* TopControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 455CDFF72BAB99D600D72FF6 /* TopControls.swift */; };
+		455CDFF82BAB99D600D72FF6 /* MapControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 455CDFF72BAB99D600D72FF6 /* MapControls.swift */; };
 		4562F34A2BA50BBB00FD8621 /* SheetContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4562F3492BA50BBB00FD8621 /* SheetContent.swift */; };
 		4563B9F32B687AA4005A677A /* maps_earthApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4563B9F22B687AA4005A677A /* maps_earthApp.swift */; };
 		4563B9F52B687AA4005A677A /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4563B9F42B687AA4005A677A /* HomeView.swift */; };
@@ -73,6 +73,7 @@
 		45992B4F2B9A9D1B00A64AEE /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45992B4E2B9A9D1B00A64AEE /* AppConfig.swift */; };
 		45992B512B9B5B4300A64AEE /* TripPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45992B502B9B5B4300A64AEE /* TripPlan.swift */; };
 		45992B562B9BC3BC00A64AEE /* MarkerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45992B552B9BC3BC00A64AEE /* MarkerViews.swift */; };
+		D0A7E1B2C3D4E5F600000001 /* TripDurationLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A7E1B2C3D4E5F600000002 /* TripDurationLabels.swift */; };
 		45A33C792C8919E9007FB635 /* MLNBounds+Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45A33C782C8919E9007FB635 /* MLNBounds+Extensions.swift */; };
 		45AA00012E7A00010000AAAA /* TransitVehicle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45AA00022E7A00010000AAAA /* TransitVehicle.swift */; };
 		45AA00032E7A00010000AAAA /* VehicleOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45AA00042E7A00010000AAAA /* VehicleOverlay.swift */; };
@@ -150,7 +151,7 @@
 		45520EEF2E8C9ACB0001779A /* OfflineRegion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineRegion.swift; sourceTree = "<group>"; };
 		45520EF12E8C9AEB0001779A /* OfflineRegionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OfflineRegionManager.swift; sourceTree = "<group>"; };
 		455363EF2B687EF0006DF291 /* MapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapView.swift; sourceTree = "<group>"; };
-		455CDFF72BAB99D600D72FF6 /* TopControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TopControls.swift; sourceTree = "<group>"; };
+		455CDFF72BAB99D600D72FF6 /* MapControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapControls.swift; sourceTree = "<group>"; };
 		4562F3492BA50BBB00FD8621 /* SheetContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SheetContent.swift; sourceTree = "<group>"; };
 		4563B9EF2B687AA4005A677A /* maps.earth.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = maps.earth.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4563B9F22B687AA4005A677A /* maps_earthApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = maps_earthApp.swift; sourceTree = "<group>"; };
@@ -192,6 +193,7 @@
 		45992B502B9B5B4300A64AEE /* TripPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripPlan.swift; sourceTree = "<group>"; };
 		45992B542B9B651900A64AEE /* maps-earth-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "maps-earth-Info.plist"; sourceTree = SOURCE_ROOT; };
 		45992B552B9BC3BC00A64AEE /* MarkerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkerViews.swift; sourceTree = "<group>"; };
+		D0A7E1B2C3D4E5F600000002 /* TripDurationLabels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripDurationLabels.swift; sourceTree = "<group>"; };
 		45A33C782C8919E9007FB635 /* MLNBounds+Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MLNBounds+Extensions.swift"; sourceTree = "<group>"; };
 		45AA00022E7A00010000AAAA /* TransitVehicle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TransitVehicle.swift; sourceTree = "<group>"; };
 		45AA00042E7A00010000AAAA /* VehicleOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VehicleOverlay.swift; sourceTree = "<group>"; };
@@ -394,6 +396,7 @@
 				4545AA762BA3B88D00958306 /* ManeuverList.swift */,
 				455363EF2B687EF0006DF291 /* MapView.swift */,
 				45992B552B9BC3BC00A64AEE /* MarkerViews.swift */,
+				D0A7E1B2C3D4E5F600000002 /* TripDurationLabels.swift */,
 				45AA000A2E7A00010000BBBB /* TransitVehicleMarker.swift */,
 				F8BA65EDB9FD5594B8040EDC /* SteepClimbMarker.swift */,
 				456A19E02C825C9900E7E7EA /* MENavigationView.swift */,
@@ -406,7 +409,7 @@
 				45DD17132BE598260085D2B1 /* PlaceSearch.swift */,
 				45520EEC2E8C937A0001779A /* SettingsView.swift */,
 				4562F3492BA50BBB00FD8621 /* SheetContent.swift */,
-				455CDFF72BAB99D600D72FF6 /* TopControls.swift */,
+				455CDFF72BAB99D600D72FF6 /* MapControls.swift */,
 				45BFF55F2DD5585E00810E0D /* TripCompleteBanner.swift */,
 				4571DB8C2BD9A8C000C919D8 /* TripDatePicker.swift */,
 				45E0C3AC2BFFD44B00C6388C /* TripList.swift */,
@@ -699,6 +702,7 @@
 				455363F02B687EF0006DF291 /* MapView.swift in Sources */,
 				4586A33B2C2F55E100AC7825 /* UserLocationManager.swift in Sources */,
 				45992B562B9BC3BC00A64AEE /* MarkerViews.swift in Sources */,
+				D0A7E1B2C3D4E5F600000001 /* TripDurationLabels.swift in Sources */,
 				45AA00092E7A00010000BBBB /* TransitVehicleMarker.swift in Sources */,
 				A215A47AD78905ADA5D30F41 /* SteepClimbMarker.swift in Sources */,
 				45971AC52B71A6FF0050BECE /* PlaceRow.swift in Sources */,
@@ -740,7 +744,7 @@
 				45831E392BCDC940007E7AA4 /* Logging.swift in Sources */,
 				450C5F1D2B961DFC00394697 /* Trip.swift in Sources */,
 				45CA4C6E2B7ECB6400DB08BF /* TripPlanView.swift in Sources */,
-				455CDFF82BAB99D600D72FF6 /* TopControls.swift in Sources */,
+				455CDFF82BAB99D600D72FF6 /* MapControls.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -916,7 +920,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = maps.earth/maps.earth.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_ASSET_PATHS = "\"maps.earth/Preview Content\"";
 				DEVELOPMENT_TEAM = CSBZ6R9U39;
 				ENABLE_PREVIEWS = YES;
@@ -934,7 +938,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.19;
+				MARKETING_VERSION = 1.21;
 				PRODUCT_BUNDLE_IDENTIFIER = "earth.maps.maps-earth";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -950,7 +954,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = maps.earth/maps.earth.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_ASSET_PATHS = "\"maps.earth/Preview Content\"";
 				DEVELOPMENT_TEAM = CSBZ6R9U39;
 				ENABLE_PREVIEWS = YES;
@@ -968,7 +972,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.19;
+				MARKETING_VERSION = 1.21;
 				PRODUCT_BUNDLE_IDENTIFIER = "earth.maps.maps-earth";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -983,7 +987,7 @@
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = CSBZ6R9U39;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.2;
@@ -1003,7 +1007,7 @@
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = CSBZ6R9U39;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.2;
@@ -1022,7 +1026,7 @@
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = CSBZ6R9U39;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
@@ -1040,7 +1044,7 @@
 			buildSettings = {
 				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = CSBZ6R9U39;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 1.0;
