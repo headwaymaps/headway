@@ -191,6 +191,12 @@ struct MapViewWrapper {
   @EnvironmentObject var preferences: Preferences
   @Binding var showOfflineDownloadPrompt: Bool
   let mapHeading: MapHeading
+  @Environment(\.isMapRevealed) var isMapRevealed
+
+  /// Whether the map has yet to center on the user's location.
+  var isAwaitingUserLocation: Bool {
+    pendingMapFocus == .userLocation && userLocationManager.state != .denied
+  }
 }
 
 extension MapViewWrapper: UIViewRepresentable {
@@ -225,6 +231,7 @@ extension MapViewWrapper: UIViewRepresentable {
     // create the mapview
     let mlnMapView = MLNMapView(frame: .zero, styleURL: styleURL)
     context.coordinator.mlnMapView = mlnMapView
+    context.coordinator.revealMap = context.environment.revealMap
 
     mlnMapView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     mlnMapView.logoView.isHidden = true
@@ -342,7 +349,7 @@ extension MapViewWrapper: UIViewRepresentable {
             return
           }
           self.pendingMapFocus = nil
-          mapView.setCenter(location.coordinate, zoomLevel: 14, animated: true)
+          mapView.setCenter(location.coordinate, zoomLevel: 14, animated: self.isMapRevealed)
         case .viewport(let viewport):
           self.pendingMapFocus = nil
           if self.userLocationManager.state == .following {
@@ -438,6 +445,7 @@ extension MapViewWrapper: UIViewRepresentable {
 
     let mapView: MapViewWrapper
     weak var mlnMapView: MLNMapView?
+    var revealMap: @MainActor () -> Void = {}
 
     var mapContents: MapContents = .empty
     let vehicleOverlay = VehicleOverlay()
@@ -951,6 +959,12 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
       return
     }
     tripPlan.selectedTrip = trip
+  }
+
+  @MainActor
+  func mapViewDidFinishRenderingMap(_ mapView: MLNMapView, fullyRendered: Bool) {
+    guard fullyRendered, !self.mapView.isAwaitingUserLocation else { return }
+    revealMap()
   }
 
   @MainActor

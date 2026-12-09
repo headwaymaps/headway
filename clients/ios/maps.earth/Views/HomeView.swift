@@ -21,6 +21,7 @@ struct HomeView: View {
 
   @ObservedObject @MainActor var tripPlan: TripPlan
   @EnvironmentObject var preferences: Preferences
+  @Environment(\.isMapRevealed) var isMapRevealed
 
   @StateObject var searchQueue: SearchQueue = SearchQueue()
   @State var queryText: String = ""
@@ -49,7 +50,7 @@ struct HomeView: View {
     )
     .environmentObject(userLocationManager)
     .edgesIgnoringSafeArea(.all)
-    .sheet(isPresented: .constant(true)) {
+    .sheet(isPresented: .constant(isMapRevealed)) {
       if showOfflineDownloadPrompt {
         OfflineDownloadPrompt(isPresented: $showOfflineDownloadPrompt)
           .presentationDetents([minDetentHeight])
