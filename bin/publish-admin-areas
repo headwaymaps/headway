@@ -23,8 +23,8 @@ fi
 cd "$(git rev-parse --show-toplevel)"
 source bin/_admin-areas.sh
 
-INPUT_DIR="data/admin-areas/${ADMIN_AREAS_RELEASE}"
-OUTPUT_DIR="/srv/www/data.maps.earth/build_fixtures/admin-areas/${ADMIN_AREAS_RELEASE}"
+INPUT_DIR="data/admin-areas/${PLANET_ADMIN_AREAS_RELEASE}"
+OUTPUT_DIR="/srv/www/data.maps.earth/build_fixtures/admin-areas/${PLANET_ADMIN_AREAS_RELEASE}"
 
 if [ ! -f "${INPUT_DIR}/SHA256SUMS" ]; then
   echo "No admin areas at ${INPUT_DIR}"
@@ -46,3 +46,6 @@ rsync -a --partial --progress --exclude SHA256SUMS "${INPUT_DIR}/" "${destinatio
 rsync -a "${INPUT_DIR}/SHA256SUMS" "${destination}/"
 
 echo "Publishing complete."
+if [ "$PLANET_ADMIN_AREAS_RELEASE" != "$ADMIN_AREAS_RELEASE" ]; then
+  echo "Pack builds still read ${ADMIN_AREAS_RELEASE}. To use this release, set ADMIN_AREAS_RELEASE=${PLANET_ADMIN_AREAS_RELEASE} in bin/_admin-areas.sh"
+fi
