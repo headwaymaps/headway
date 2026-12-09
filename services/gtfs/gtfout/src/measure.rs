@@ -16,6 +16,9 @@ use serde::{Deserialize, Serialize};
 /// Some agency servers regenerate the zip on demand, so be generous.
 const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(300);
 
+/// A dropped connection shouldn't fail a whole build.
+const DOWNLOAD_ATTEMPTS: u32 = 3;
+
 /// What we learned about one feed's location.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "outcome", rename_all = "snake_case")]
@@ -97,15 +100,37 @@ pub fn fetch_feed(
     auth: Option<&AuthKind>,
     config: &FeedConfig,
 ) -> Result<Vec<u8>> {
-    let response = authenticated_request(client, url, feed_id, auth, config)?
-        .send()
-        .map_err(reqwest::Error::without_url)?
-        .error_for_status()
-        .map_err(reqwest::Error::without_url)?;
-    Ok(response
-        .bytes()
-        .map_err(reqwest::Error::without_url)?
-        .to_vec())
+    let mut attempt = 1;
+    loop {
+        let fetched = authenticated_request(client, url, feed_id, auth, config)?
+            .send()
+            .and_then(reqwest::blocking::Response::error_for_status)
+            .and_then(reqwest::blocking::Response::bytes);
+        match fetched {
+            Ok(bytes) => return Ok(bytes.to_vec()),
+            Err(error)
+                if attempt < DOWNLOAD_ATTEMPTS
+                    && !error.status().is_some_and(|s| s.is_client_error()) =>
+            {
+                eprintln!("attempt {attempt} failed, retrying: {}", describe(error));
+                std::thread::sleep(Duration::from_secs(10 * attempt as u64));
+                attempt += 1;
+            }
+            Err(error) => return Err(describe(error).into()),
+        }
+    }
+}
+
+/// A transfer error with its causes, which reqwest's own message leaves out.
+fn describe(error: reqwest::Error) -> String {
+    let error = error.without_url();
+    let mut message = error.to_string();
+    let mut source = std::error::Error::source(&error);
+    while let Some(cause) = source {
+        message.push_str(&format!(": {cause}"));
+        source = cause.source();
+    }
+    message
 }
 
 /// Verifies that a feed endpoint accepts its configured credential.

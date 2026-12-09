@@ -165,11 +165,6 @@
           }
         }
       ]
-    },
-    {
-      "feed_onestop_id": "f-lax~flyaway",
-      "provider": "f-lax~flyaway",
-      "url": "https://laxtransportation.ridesystems.net/Secure/Admin/Reports/GTFSDownload.aspx"
     }
   ]
 }
