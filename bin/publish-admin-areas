@@ -42,8 +42,8 @@ fi
 
 echo "${INPUT_DIR} -> ${destination}"
 # SHA256SUMS last: a build only trusts a release once its checksums are there.
-rsync -a --partial --progress --exclude SHA256SUMS "${INPUT_DIR}/" "${destination}/"
-rsync -a "${INPUT_DIR}/SHA256SUMS" "${destination}/"
+rsync -a --chmod=Da+rx,Fa+r --partial --progress --exclude SHA256SUMS "${INPUT_DIR}/" "${destination}/"
+rsync -a --chmod=Fa+r "${INPUT_DIR}/SHA256SUMS" "${destination}/"
 
 echo "Publishing complete."
 if [ "$PLANET_ADMIN_AREAS_RELEASE" != "$ADMIN_AREAS_RELEASE" ]; then
