@@ -111,21 +111,29 @@ if [ -d data/elevation ]; then
     USE_ELEVATION_FLAG="--elevation data/elevation"
 fi
 
-USE_BUILD_FIXTURES_FLAG=""
-if [ -n "${HEADWAY_BUILD_FIXTURES_URL:-}" ]; then
-    USE_BUILD_FIXTURES_FLAG="--build-fixtures-url=${HEADWAY_BUILD_FIXTURES_URL}"
+if [ -f .bin-env ]; then
+    set -a
+    source .bin-env
+    set +a
 fi
 
 USE_OPENADDRESSES_FLAG=""
 if [ "$HEADWAY_COUNTRIES" = ALL ]; then
-    set -a
-    source .bin-env
-    set +a
     if [ -z "${DEPLOYMENT_ARTIFACT_ROOT:-}" ]; then
         echo "set DEPLOYMENT_ARTIFACT_ROOT in .bin-env to download OpenAddresses" >&2
         exit 1
     fi
     USE_OPENADDRESSES_FLAG="--openaddresses-url=${DEPLOYMENT_ARTIFACT_ROOT}/openaddresses"
+fi
+
+# Read fixtures from the asset host directly when we know where it is.
+if [ -n "${DEPLOYMENT_ARTIFACT_ROOT:-}" ]; then
+    HEADWAY_BUILD_FIXTURES_URL="${HEADWAY_BUILD_FIXTURES_URL:-${DEPLOYMENT_ARTIFACT_ROOT}/build_fixtures}"
+fi
+
+USE_BUILD_FIXTURES_FLAG=""
+if [ -n "${HEADWAY_BUILD_FIXTURES_URL:-}" ]; then
+    USE_BUILD_FIXTURES_FLAG="--build-fixtures-url=${HEADWAY_BUILD_FIXTURES_URL}"
 fi
 
 source bin/_admin-areas.sh

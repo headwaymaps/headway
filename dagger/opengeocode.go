@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"dagger/headway/internal/dagger"
+	"fmt"
+	"strings"
 )
 
 /**
@@ -34,7 +36,8 @@ func (h *Headway) OpengeocodePack(ctx context.Context) *Artifact {
 	command := []string{"open-geocode", "pack", "build", "--input", "/data/data.osm.pbf", "--pack", "/output/pack", "--admin-areas", adminAreas}
 	container := slimContainer("ca-certificates").
 		WithFile("/usr/local/bin/open-geocode", opengeocodeBinaries().File("open-geocode"), dagger.ContainerWithFileOpts{Permissions: 0755}).
-		WithMountedFile("/data/data.osm.pbf", h.OSMExport.File)
+		WithMountedFile("/data/data.osm.pbf", h.OSMExport.File).
+		WithDirectory("/output/pack/admin-areas", adminAreasRelease(ctx, adminAreas))
 	if h.OpenaddressesUrl != "" {
 		container = container.WithMountedFile("/data/collection-global.zip", downloadFile(h.OpenaddressesUrl+"/openaddr-collected-global.zip"))
 		command = append(command, "--openaddresses-zip", "/data/collection-global.zip")
@@ -45,6 +48,27 @@ func (h *Headway) OpengeocodePack(ctx context.Context) *Artifact {
 		WithoutDirectory("typed-queries")
 
 	return DirectoryArtifact(h.Area+"-opengeocode", pack)
+}
+
+// The admin areas release's index and data parts, laid out as og's download cache.
+func adminAreasRelease(ctx context.Context, url string) *dagger.Directory {
+	sums, err := downloadFile(url + "/SHA256SUMS").Contents(ctx)
+	if err != nil {
+		panic(fmt.Sprintf("reading %s/SHA256SUMS: %v", url, err))
+	}
+	release := dag.Directory()
+	for _, line := range strings.Split(strings.TrimSpace(sums), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) != 2 {
+			panic(fmt.Sprintf("unexpected line in %s/SHA256SUMS: %q", url, line))
+		}
+		name := strings.TrimPrefix(fields[1], "*")
+		if strings.HasSuffix(name, ".report.json") {
+			continue
+		}
+		release = release.WithFile(name, downloadFile(url+"/"+name))
+	}
+	return release
 }
 
 // OpengeocodeAdminAreas builds the worldwide admin areas asset that Pack builds take their enclosing areas from.
