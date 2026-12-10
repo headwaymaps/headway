@@ -62,7 +62,7 @@
 </template>
 
 <script lang="ts">
-import { getBaseMap } from 'src/components/BaseMap.vue';
+import { getBaseMap, map as rawMap } from 'src/components/BaseMap.vue';
 import type { BaseMapInterface } from 'src/components/BaseMap.vue';
 import { TravelMode } from 'src/utils/models';
 import Prefs from 'src/utils/Prefs';
@@ -73,6 +73,7 @@ import SingleModeSteps from 'src/components/SingleModeSteps.vue';
 import MultiModalSteps from 'src/components/MultiModalSteps.vue';
 import SearchBox from 'src/components/SearchBox.vue';
 import TripLayerId from 'src/models/TripLayerId';
+import BikeParking from 'src/models/BikeParking';
 import VehicleOverlay from 'src/models/VehicleOverlay';
 import Markers, {
   focusTripStep,
@@ -192,6 +193,12 @@ export default defineComponent({
         'destination_marker',
         Markers.tripEnd().setLngLat(this.toPlace.point),
       );
+      if (this.mode === TravelMode.Bike && rawMap) {
+        const stops = [...this.viaPlaces, this.toPlace].map(
+          (place) => place.point,
+        );
+        new BikeParking(stops).show(rawMap);
+      }
     }
     this.viaPlaces.forEach((place, idx) => {
       map.pushMarker(
@@ -201,6 +208,7 @@ export default defineComponent({
     });
   },
   unmounted: function () {
+    if (rawMap) BikeParking.hide(rawMap);
     this.stopVehicleOverlay();
     showSteepClimbBadges([]);
   },
