@@ -127,6 +127,8 @@ struct MapTrip: MapContent {
     let markers: [PlaceMarker]
     /// Where the selected trip's steepest climbs begin.
     let climbAnnotations: [SteepClimbAnnotation]
+    /// Where to leave the bike, for the selected bike trip.
+    let bikeParking: BikeParkingLayer?
 
     init(trip: Trip, isSelected: Bool) {
       self.trip = trip
@@ -197,6 +199,12 @@ struct MapTrip: MapContent {
         markers.append(PlaceMarker(place: trip.from.intoMarkerLocation, style: .start))
       }
       self.markers = markers
+      self.bikeParking =
+        isSelected && trip.raw.mode == .bike
+        ? BikeParkingLayer(
+          identifier: "bike-parking-\(trip.id)",
+          stops: (trip.vias + [trip.to]).map(\.location.asCoordinate))
+        : nil
     }
   }
 
@@ -254,6 +262,7 @@ struct MapTrip: MapContent {
         style.addLayer(legLayer.styleLayer)
       }
     }
+    tripLayers.bikeParking?.add(to: style)
     for marker in tripLayers.markers {
       marker.add(to: mapView)
     }
@@ -272,10 +281,61 @@ struct MapTrip: MapContent {
       // this errors in the canvas preview
       try! style.removeSource(legLayer.source, error: ())
     }
+    tripLayers.bikeParking?.remove(from: style)
     for marker in tripLayers.markers {
       marker.remove(from: mapView)
     }
     mapView.removeAnnotations(tripLayers.climbAnnotations)
+  }
+}
+
+/// The bicycle parking within a short walk of where a bike trip stops, drawn only up close.
+struct BikeParkingLayer {
+  let identifier: String
+  /// Each stop after the start: the vias, then the destination.
+  let stops: [CLLocationCoordinate2D]
+
+  static let walkingDistanceMeters = 50
+  static let minimumZoomLevel: Float = 15
+  static let imageName = "BikeParking"
+  static let sourceIdentifier = "openmaptiles"
+
+  func add(to style: MLNStyle) {
+    guard let source = style.source(withIdentifier: Self.sourceIdentifier) else {
+      assertionFailure("the style has no openmaptiles source")
+      return
+    }
+    if style.image(forName: Self.imageName) == nil {
+      style.setImage(UIImage(named: Self.imageName)!, forName: Self.imageName)
+    }
+    let layer = MLNSymbolStyleLayer(identifier: identifier, source: source)
+    layer.sourceLayerIdentifier = "poi"
+    layer.minimumZoomLevel = Self.minimumZoomLevel
+    layer.predicate = predicate
+    layer.iconImageName = NSExpression(forConstantValue: Self.imageName)
+    layer.iconAllowsOverlap = NSExpression(forConstantValue: true)
+    style.addLayer(layer)
+  }
+
+  var predicate: NSPredicate {
+    NSPredicate(mglJSONObject: [
+      "all",
+      ["==", ["get", "class"], "bicycle_parking"],
+      [
+        "<=",
+        [
+          "distance",
+          ["type": "MultiPoint", "coordinates": stops.map { [$0.longitude, $0.latitude] }],
+        ],
+        Self.walkingDistanceMeters,
+      ],
+    ])
+  }
+
+  func remove(from style: MLNStyle) {
+    if let layer = style.layer(withIdentifier: identifier) {
+      style.removeLayer(layer)
+    }
   }
 }
 

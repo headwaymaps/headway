@@ -311,6 +311,7 @@ struct MENavigationView: View {
   let styleURL: URL
   let stopNavigation: (_ didComplete: Bool) -> Void
   let navigationCamera: MapViewCamera
+  let bikeParking: BikeParkingLayer?
 
   @StateObject private var session: NavigationSession
   @State private var camera: MapViewCamera
@@ -325,6 +326,13 @@ struct MENavigationView: View {
     self.stopNavigation = stopNavigation
     self.styleURL = Env.current.preferences.tileserverStyleUrl
     self.navigationCamera = travelMode.navigationCamera
+    self.bikeParking =
+      travelMode == .bike
+      ? BikeParkingLayer(
+        identifier: "navigation-bike-parking",
+        stops: ((mlnRoute.routeOptions as? TravelmuxRouteOptions)?.vias ?? []).map(\.asCoordinate)
+          + [mlnRoute.legs.last!.destination.coordinate])
+      : nil
 
     _session = StateObject(
       wrappedValue: NavigationSession(
@@ -379,6 +387,9 @@ struct MENavigationView: View {
         .strokeWidth(1)
         .strokeColor(.white)
         .circleStrokeOpacity(0.5)
+      if let bikeParking {
+        bikeParking.navigationLayer
+      }
     }
 
     return mapView.navigationMapViewRouteOverlay(routeOverlay: NavigationRouteLayer.overlay)
@@ -463,5 +474,19 @@ struct NavigationRouteLayer: StyleLayerCollection {
         stops: NSExpression(forConstantValue: [14: 3, 18: 16])
       )
       .renderBelow(.symbols)
+  }
+}
+
+extension BikeParkingLayer {
+  /// The same layer, for the navigation map.
+  var navigationLayer: SymbolStyleLayer {
+    // Stands in for the style's own tiles, which the layer is drawn from.
+    let tiles = MLNVectorTileSource(
+      identifier: Self.sourceIdentifier, tileURLTemplates: [], options: nil)
+    return SymbolStyleLayer(identifier: identifier, source: tiles, sourceLayerIdentifier: "poi")
+      .predicate(predicate)
+      .minimumZoomLevel(Self.minimumZoomLevel)
+      .iconImage(UIImage(named: Self.imageName)!)
+      .iconAllowsOverlap(true)
   }
 }
