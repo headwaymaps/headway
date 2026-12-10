@@ -5,6 +5,9 @@
 //  Created by Michael Kirk on 3/14/24.
 //
 
+import FerrostarCore
+import FerrostarCoreFFI
+import MapKit
 import SwiftUI
 
 struct ManeuverElement: Identifiable {
@@ -165,27 +168,14 @@ struct ManeuverList: View {
               tripPlan.focusedStep = TripPlan.FocusedStep(
                 location: maneuver.startPoint.lngLat, label: .text(maneuver.instruction ?? ""))
             } label: {
-              maneuverRow(maneuver)
+              ManeuverRow(
+                type: maneuver.type, instruction: maneuver.instruction,
+                detail: maneuver.verbalPostTransitionInstruction)
             }.buttonStyle(.plain)
           }
         }.hwListStyle()
       }
     }
-  }
-
-  private func maneuverRow(_ maneuver: Maneuver) -> some View {
-    HStack(spacing: Space.l) {
-      image(maneuverType: maneuver.type).imageScale(.large)
-      VStack(alignment: .leading) {
-        if let instruction = maneuver.instruction {
-          Text(instruction)
-        }
-        if let verbalPostTransitionInstruction = maneuver.verbalPostTransitionInstruction {
-          Text(verbalPostTransitionInstruction).hwText(.secondary)
-        }
-      }
-      Spacer()
-    }.contentShape(Rectangle())
   }
 
   /// The leg's steep stretches, collapsed under how far it climbs and descends in all.
@@ -262,6 +252,187 @@ struct ManeuverListSheetContents: View {
   private func dropFromFullHeight() {
     if currentDetent == .large {
       currentDetent = .medium
+    }
+  }
+}
+
+/// A turn in a list of steps: its icon, what to do, and what follows.
+struct ManeuverRow: View {
+  var type: ManeuverType
+  var instruction: String?
+  var detail: String?
+
+  var body: some View {
+    HStack(spacing: Space.l) {
+      image(maneuverType: type).imageScale(.large)
+      VStack(alignment: .leading) {
+        if let instruction {
+          Text(instruction)
+        }
+        if let detail {
+          Text(detail).hwText(.secondary)
+        }
+      }
+      Spacer()
+    }.contentShape(Rectangle())
+  }
+}
+
+/// While the user is navigating in CarPlay, the phone shows a simplified UI.
+struct CarPlayDriveSteps: View {
+  @ObservedObject var session: NavigationSession
+  @Binding var detent: PresentationDetent
+  var onEnd: () -> Void
+
+  /// A turn, and the drive until the next one.
+  private struct Turn {
+    let type: ManeuverType
+    let instruction: String
+    let distanceAfter: Double?
+  }
+
+  /// Just tall enough for the trip's progress and End.
+  static let progressDetent = PresentationDetent.height(96)
+
+  var body: some View {
+    let turns = self.turns
+    let next = nextTurnIndex
+    VStack(alignment: .leading) {
+      if session.hasArrived {
+        TripCompleteBanner(destinationName: session.destination.name, onTapExit: onEnd)
+      } else {
+        HStack {
+          progress
+          Spacer()
+          GoButton(kind: .endDrive, action: onEnd)
+        }
+      }
+      if !session.hasArrived, detent != Self.progressDetent {
+        Text(session.destination.name ?? "").hwText(.heading).padding(.top)
+        ScrollViewReader { scroller in
+          List(turns.indices, id: \.self) { idx in
+            let turn = turns[idx]
+            ManeuverRow(
+              type: turn.type, instruction: turn.instruction,
+              detail: turn.distanceAfter.map {
+                "Continue for \(Self.distanceFormatter.string(fromDistance: $0))."
+              }
+            )
+            .fontWeight(idx == next ? .semibold : nil)
+            .opacity(next.map { idx < $0 } ?? false ? 0.5 : 1)
+            .listRowBackground(idx == next ? Color.hw_activeRoute.opacity(0.15) : nil)
+          }
+          .hwListStyle()
+          .onAppear {
+            if let next { scroller.scrollTo(next, anchor: .center) }
+          }
+          .onChange(of: next) { next in
+            if let next { withAnimation { scroller.scrollTo(next, anchor: .center) } }
+          }
+        }
+      }
+    }
+    .frame(maxHeight: .infinity, alignment: .top)
+    .onChange(of: session.hasArrived) { hasArrived in
+      if hasArrived { withAnimation { detent = .medium } }
+    }
+  }
+
+  /// When we'll arrive, and how long and far until then.
+  private var progress: some View {
+    let progress = session.navigationState?.currentProgress
+    return HStack(spacing: 20) {
+      stat(
+        progress.map {
+          Date.now.addingTimeInterval($0.durationRemaining).formatted(
+            date: .omitted, time: .shortened)
+        }, "Arrival")
+      stat(
+        progress.flatMap {
+          DateComponentsFormatter.hoursMinutes.string(from: $0.durationRemaining)
+        },
+        "Duration")
+      stat(
+        progress.map { Self.distanceFormatter.string(fromDistance: $0.distanceRemaining) },
+        "Distance")
+    }
+  }
+
+  private func stat(_ value: String?, _ label: String) -> some View {
+    VStack {
+      Text(value ?? "–").hwText(.heading).monospacedDigit()
+      Text(label).hwText(.caption)
+    }
+  }
+
+  /// The start, then the turn ending each step, as the car announces it. The route ends with a
+  /// step of its own for arriving, which the step before it already announces.
+  private var turns: [Turn] {
+    let steps = session.route.steps
+    let start = Turn(
+      type: .start, instruction: steps.first?.roadName.map { "Start on \($0)" } ?? "Start",
+      distanceAfter: steps.first?.distance)
+    return [start]
+      + steps.indices.dropLast().compactMap { idx in
+        guard let banner = steps[idx].visualInstructions.first?.primaryContent else { return nil }
+        let distanceAfter = steps[idx + 1].distance
+        return Turn(
+          type: ManeuverType(banner.maneuverType, banner.maneuverModifier),
+          instruction: banner.text,
+          distanceAfter: distanceAfter > 0 ? distanceAfter : nil)
+      }
+  }
+
+  /// The turn ending the step we're on, or arriving once we're on the last.
+  private var nextTurnIndex: Int? {
+    let steps = session.route.steps
+    guard let remaining = session.navigationState?.remainingSteps, !remaining.isEmpty else {
+      return nil
+    }
+    return min(steps.count - remaining.count + 1, steps.count - 1)
+  }
+
+  private static let distanceFormatter = MKDistanceFormatter()
+}
+
+extension DateComponentsFormatter {
+  /// e.g. "1 hr, 5 min"
+  static let hoursMinutes: DateComponentsFormatter = {
+    let formatter = DateComponentsFormatter()
+    formatter.unitsStyle = .abbreviated
+    formatter.allowedUnits = [.hour, .minute]
+    return formatter
+  }()
+}
+
+extension ManeuverType {
+  /// The nearest of ours to a turn the car announces.
+  init(_ type: FerrostarCoreFFI.ManeuverType?, _ modifier: FerrostarCoreFFI.ManeuverModifier?) {
+    switch (type, modifier) {
+    case (.depart, _): self = .start
+    case (.arrive, _): self = .destination
+    case (.roundabout, _), (.rotary, _), (.roundaboutTurn, _): self = .roundaboutEnter
+    case (.exitRoundabout, _), (.exitRotary, _): self = .roundaboutExit
+    case (.merge, _): self = .merge
+    case (.onRamp, .some(.left)), (.onRamp, .some(.slightLeft)), (.onRamp, .some(.sharpLeft)):
+      self = .rampLeft
+    case (.onRamp, .some(.right)), (.onRamp, .some(.slightRight)), (.onRamp, .some(.sharpRight)):
+      self = .rampRight
+    case (.offRamp, .some(.left)), (.offRamp, .some(.slightLeft)), (.offRamp, .some(.sharpLeft)):
+      self = .exitLeft
+    case (.offRamp, _): self = .exitRight
+    case (.fork, .some(.left)), (.fork, .some(.slightLeft)), (.fork, .some(.sharpLeft)):
+      self = .stayLeft
+    case (.fork, .some(.right)), (.fork, .some(.slightRight)), (.fork, .some(.sharpRight)):
+      self = .stayRight
+    case (_, .some(.uTurn)): self = .uturnLeft
+    case (_, .some(.sharpRight)): self = .sharpRight
+    case (_, .some(.right)): self = .right
+    case (_, .some(.slightRight)): self = .slightRight
+    case (_, .some(.slightLeft)): self = .slightLeft
+    case (_, .some(.left)): self = .left
+    case (_, .some(.sharpLeft)): self = .sharpLeft
+    default: self = .continue
     }
   }
 }

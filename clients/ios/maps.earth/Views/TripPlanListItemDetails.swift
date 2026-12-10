@@ -186,7 +186,7 @@ struct TransitPlanItem: View {
           }
         }
         Spacer(minLength: 0)
-        GoButton(title: "Steps", action: onShowNavigation)
+        GoButton(kind: .steps, action: onShowNavigation)
       }
       // Below the button rather than beside it, so they have the row's whole width.
       LegPills(group: group, trip: trip, onFocus: onFocus)
@@ -428,29 +428,56 @@ struct FlowLayout: Layout {
   }
 }
 
-/// Starts navigation, or shows a trip's steps. At least square, for a bigger target than a button
-/// sized to its title.
+/// Starts navigation, shows a trip's steps, or ends a drive in the car. At least square, for a
+/// bigger target than a button sized to its title.
 struct GoButton: View {
-  var title = "GO"
+  enum Kind {
+    case go, steps, endDrive
+  }
+
+  var kind = Kind.go
   var action: (() -> Void)
+  @ObservedObject private var carPlay = Env.current.carPlay
+
+  private var title: String {
+    switch kind {
+    case .go: "GO"
+    case .steps: "Steps"
+    case .endDrive: "End"
+    }
+  }
+
+  private var tint: Color {
+    kind == .endDrive ? .red : .hw_go
+  }
+
+  /// Navigation shows in the car, while one is connected.
+  private var label: some View {
+    HStack(spacing: 6) {
+      if carPlay.isConnected, kind != .steps {
+        Image.carPlay
+      }
+      Text(title)
+    }
+  }
 
   var body: some View {
     if #available(iOS 26.0, *) {
       // A green glass capsule.
       Button(action: action) {
-        Text(title).font(.system(size: 18, weight: .bold)).frame(minWidth: 44, minHeight: 32)
+        label.font(.system(size: 18, weight: .bold)).frame(minWidth: 44, minHeight: 32)
       }
       .buttonStyle(.glassProminent)
       .buttonBorderShape(.capsule)
       .controlSize(.large)
-      .tint(Color.hw_go)
+      .tint(tint)
     } else {
       Button(action: action) {
-        Text(title).padding(.horizontal, 8).frame(minWidth: 56, minHeight: 56)
+        label.padding(.horizontal, 8).frame(minWidth: 56, minHeight: 56)
       }
       .font(.system(size: 20, weight: .bold))
       .foregroundColor(.white)
-      .background(Color.hw_go)
+      .background(tint)
       .cornerRadius(8)
     }
   }
@@ -508,4 +535,31 @@ func shortDuration(from: Date, to: Date) -> String {
   return TransitPlanItem(group: group, trip: trip, onSelect: { _ in }, onFocus: { _ in }) {
     let _ = print("tapped")
   }
+}
+
+extension Image {
+  /// A tintable lookalike of the CarPlay logo, which iOS keeps out of the public SF Symbols.
+  static let carPlay: Image = {
+    let image = UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).image { context in
+      UIColor.black.set()
+      // A circle, open on the right like a C.
+      let outline = UIBezierPath(
+        arcCenter: CGPoint(x: 12, y: 12), radius: 10.3, startAngle: .pi / 5,
+        endAngle: -.pi / 5, clockwise: true)
+      outline.lineWidth = 2.4
+      outline.lineCapStyle = .round
+      outline.stroke()
+
+      let play = UIBezierPath()
+      play.move(to: CGPoint(x: 9.8, y: 8.3))
+      play.addLine(to: CGPoint(x: 9.8, y: 15.7))
+      play.addLine(to: CGPoint(x: 16, y: 12))
+      play.close()
+      play.lineJoinStyle = .round
+      play.lineWidth = 1.6
+      play.fill()
+      play.stroke()
+    }
+    return Image(uiImage: image.withRenderingMode(.alwaysTemplate))
+  }()
 }

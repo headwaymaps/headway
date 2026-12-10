@@ -40,13 +40,22 @@ public struct TripCompleteBanner: View {
           Text("You have arrived at your destination.").hwText(.heading)
         }
         if let onTapExit {
-          Button(action: onTapExit) {
-            Text("End Navigation")
-          }.padding(.vertical, 16)
-            .padding(.horizontal, 32)
-            .background(.red)  // TODO: theme
-            .cornerRadius( /*@START_MENU_TOKEN@*/3.0 /*@END_MENU_TOKEN@*/)
-            .foregroundColor(.white)  // TODO: theme
+          if #available(iOS 26.0, *) {
+            Button("End Navigation", action: onTapExit)
+              .font(.system(size: 18, weight: .bold))
+              .buttonStyle(.glassProminent)
+              .buttonBorderShape(.capsule)
+              .controlSize(.large)
+              .tint(.red)
+          } else {
+            Button(action: onTapExit) {
+              Text("End Navigation")
+            }.padding(.vertical, 16)
+              .padding(.horizontal, 32)
+              .background(.red)  // TODO: theme
+              .cornerRadius( /*@START_MENU_TOKEN@*/3.0 /*@END_MENU_TOKEN@*/)
+              .foregroundColor(.white)  // TODO: theme
+          }
         }
       }
       Spacer()

@@ -24,11 +24,53 @@ struct AppWithEnv: View {
   @State
   var error: Swift.Error? = nil
 
-  /// Created once preferences have loaded, so it starts in the rider's preferred mode.
   @State
-  var tripPlan: TripPlan? = nil
+  var isLoaded = false
 
-  func load() async throws {
+  /// Whether the loading screen has given way to the map.
+  @State
+  var isMapRevealed = false
+
+  var body: some View {
+    ZStack {
+      if isLoaded {
+        HomeView(tripPlan: Env.current.tripPlan)
+          .environmentObject(Env.current.preferences)
+          .environment(\.isMapRevealed, isMapRevealed)
+          .environment(\.revealMap, revealMap)
+          .task {
+            try? await Task.sleep(for: .seconds(4))
+            revealMap()
+          }
+      }
+      if !isMapRevealed {
+        LoadingView(error: error)
+          .transition(.opacity)
+      }
+    }.task {
+      do {
+        try await AppStartup.loaded.value
+        isLoaded = true
+      } catch {
+        self.error = error
+      }
+    }
+  }
+
+  func revealMap() {
+    guard !isMapRevealed else { return }
+    withAnimation(.easeOut(duration: 0.3)) {
+      isMapRevealed = true
+    }
+  }
+}
+
+/// Loads the environment once, for whichever scene (phone or CarPlay) needs it first.
+@MainActor
+enum AppStartup {
+  static let loaded = Task { try await load() }
+
+  private static func load() async throws {
     // Enable logging for the headway lib
     enableLogging(subsystem: "headway.earth.maps", logLevel: .info)
 
@@ -58,43 +100,6 @@ struct AppWithEnv: View {
       throw AssertionError("Local server startup was missing status")
     }
     print("✅ local server started with status: \(response)")
-  }
-
-  /// Whether the loading screen has given way to the map.
-  @State
-  var isMapRevealed = false
-
-  var body: some View {
-    ZStack {
-      if let tripPlan {
-        HomeView(tripPlan: tripPlan)
-          .environmentObject(Env.current.preferences)
-          .environment(\.isMapRevealed, isMapRevealed)
-          .environment(\.revealMap, revealMap)
-          .task {
-            try? await Task.sleep(for: .seconds(4))
-            revealMap()
-          }
-      }
-      if !isMapRevealed {
-        LoadingView(error: error)
-          .transition(.opacity)
-      }
-    }.task {
-      do {
-        try await self.load()
-        tripPlan = TripPlan(mode: Env.current.preferences.preferredTravelMode)
-      } catch {
-        self.error = error
-      }
-    }
-  }
-
-  func revealMap() {
-    guard !isMapRevealed else { return }
-    withAnimation(.easeOut(duration: 0.3)) {
-      isMapRevealed = true
-    }
   }
 }
 

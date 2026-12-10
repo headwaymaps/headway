@@ -7,5 +7,7 @@
 		<string>applinks:maps.earth</string>
 		<string>applinks:dev.maps.earth</string>
 	</array>
+	<key>com.apple.developer.carplay-maps</key>
+	<true/>
 </dict>
 </plist>

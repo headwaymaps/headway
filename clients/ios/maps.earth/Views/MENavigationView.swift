@@ -135,12 +135,11 @@ extension FerrostarCoreFFI.VisualInstruction {
       FerrostarCoreFFI.VisualInstructionContent(mapboxVisualInstruction: secondaryInstruction)
     }
 
-    // TODO: Integrate a reasonable default upstream
-    let triggerDistanceBeforeManeuver: Double = 100
-
+    // Like ferrostar's OSRM parser: OSRM's distanceAlongGeometry is the distance before the
+    // maneuver at which to show the banner.
     self.init(
       primaryContent: primaryContent, secondaryContent: secondaryContent, subContent: nil,
-      triggerDistanceBeforeManeuver: triggerDistanceBeforeManeuver)
+      triggerDistanceBeforeManeuver: visualInstructionBanner.distanceAlongStep)
   }
 }
 
@@ -218,12 +217,18 @@ final class NavigationSession: ObservableObject {
   let route: FerrostarCoreFFI.Route
   let ferrostarCore: FerrostarCore
   let destination: MapboxDirections.Waypoint
+  let travelMode: TravelMode
+  /// The vias and destination.
+  let stops: [CLLocationCoordinate2D]
 
   // FerrostarCore is an NSObject with @Published fields, but it does not
   // conform to ObservableObject — so observing `ferrostarCore.state` directly
   // from a SwiftUI view doesn't trigger re-renders. We mirror it here so the
   // session's own objectWillChange drives the view.
   @Published private(set) var navigationState: NavigationState?
+  var hasArrived: Bool {
+    if case .complete = navigationState?.tripState { true } else { false }
+  }
 
   init(
     mapboxRoute mlnRoute: MapboxDirections.Route,
@@ -231,6 +236,10 @@ final class NavigationSession: ObservableObject {
     measurementSystem: MeasurementSystem
   ) {
     self.destination = mlnRoute.legs.last!.destination
+    self.travelMode = travelMode
+    self.stops =
+      ((mlnRoute.routeOptions as? TravelmuxRouteOptions)?.vias ?? []).map(\.asCoordinate)
+      + [destination.coordinate]
     let route = FerrostarCoreFFI.Route(mapboxRoute: mlnRoute)
     self.route = route
 
@@ -313,34 +322,21 @@ struct MENavigationView: View {
   let navigationCamera: MapViewCamera
   let bikeParking: BikeParkingLayer?
 
-  @StateObject private var session: NavigationSession
+  @ObservedObject private var session: NavigationSession
   @State private var camera: MapViewCamera
 
   @MainActor
   init(
-    route mlnRoute: MapboxDirections.Route,
-    travelMode: TravelMode,
-    measurementSystem: MeasurementSystem,
+    session: NavigationSession,
     stopNavigation: @escaping (_ didComplete: Bool) -> Void
   ) {
     self.stopNavigation = stopNavigation
     self.styleURL = Env.current.preferences.tileserverStyleUrl
-    self.navigationCamera = travelMode.navigationCamera
+    self.navigationCamera = session.travelMode.navigationCamera
     self.bikeParking =
-      travelMode == .bike
-      ? BikeParkingLayer(
-        identifier: "navigation-bike-parking",
-        stops: ((mlnRoute.routeOptions as? TravelmuxRouteOptions)?.vias ?? []).map(\.asCoordinate)
-          + [mlnRoute.legs.last!.destination.coordinate])
-      : nil
-
-    _session = StateObject(
-      wrappedValue: NavigationSession(
-        mapboxRoute: mlnRoute,
-        travelMode: travelMode,
-        measurementSystem: measurementSystem
-      )
-    )
+      session.travelMode == .bike
+      ? BikeParkingLayer(identifier: "navigation-bike-parking", stops: session.stops) : nil
+    self.session = session
 
     // I'd prefer to start navigation from "within" the current map, rather than popping a sheet with a new modal on it,
     // but to at least keep up the illusion of consistency, we start the new map with the same camera as the old camera.
@@ -439,9 +435,11 @@ struct MENavigationView: View {
   }
 }
 
-/// The route while navigating, styled like a selected trip's line.
+/// The route while navigating, styled like a trip's line.
 struct NavigationRouteLayer: StyleLayerCollection {
   let polyline: MLNPolyline
+  var identifier = "remaining-route-polyline"
+  var color = Color.hw_activeRoute
 
   @MapViewContentBuilder
   static func overlay(_ navigationState: NavigationState?) -> some StyleLayerCollection {
@@ -452,22 +450,22 @@ struct NavigationRouteLayer: StyleLayerCollection {
   }
 
   var layers: [StyleLayerDefinition] {
-    let source = ShapeSource(identifier: "remaining-route-polyline-source") { polyline }
+    let source = ShapeSource(identifier: "\(identifier)-source") { polyline }
     let casing = 2 * Double(LineWidth.casing)
-    LineStyleLayer(identifier: "remaining-route-polyline-casing", source: source)
+    LineStyleLayer(identifier: "\(identifier)-casing", source: source)
       .lineCap(.round)
       .lineJoin(.round)
-      .lineColor(UIColor(Color.hw_activeRoute.darkened(by: 0.3)))
+      .lineColor(UIColor(color.darkened(by: 0.3)))
       .lineWidth(
         interpolatedBy: .zoomLevel, curveType: .exponential,
         parameters: NSExpression(forConstantValue: 1.5),
         stops: NSExpression(forConstantValue: [14: 3 + casing, 18: 16 + casing])
       )
       .renderBelow(.symbols)
-    LineStyleLayer(identifier: "remaining-route-polyline", source: source)
+    LineStyleLayer(identifier: identifier, source: source)
       .lineCap(.round)
       .lineJoin(.round)
-      .lineColor(UIColor(Color.hw_activeRoute))
+      .lineColor(UIColor(color))
       .lineWidth(
         interpolatedBy: .zoomLevel, curveType: .exponential,
         parameters: NSExpression(forConstantValue: 1.5),

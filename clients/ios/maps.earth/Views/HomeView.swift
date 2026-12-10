@@ -40,6 +40,9 @@ struct HomeView: View {
   }
 
   @State var showOfflineDownloadPrompt = false
+  @ObservedObject var navigator = Env.current.navigator
+  @ObservedObject var carPlay = Env.current.carPlay
+  @State var driveDetent: PresentationDetent = .medium
 
   var body: some View {
     MapView(
@@ -51,7 +54,15 @@ struct HomeView: View {
     .environmentObject(userLocationManager)
     .edgesIgnoringSafeArea(.all)
     .sheet(isPresented: .constant(isMapRevealed)) {
-      if showOfflineDownloadPrompt {
+      if let session = navigator.session, carPlay.isConnected {
+        SheetContentsWithoutTitle(
+          presentationDetents: [.large, .medium, CarPlayDriveSteps.progressDetent],
+          currentDetent: $driveDetent
+        ) {
+          CarPlayDriveSteps(session: session, detent: $driveDetent) { navigator.stop() }
+        }
+        .interactiveDismissDisabled(true)
+      } else if showOfflineDownloadPrompt {
         OfflineDownloadPrompt(isPresented: $showOfflineDownloadPrompt)
           .presentationDetents([minDetentHeight])
           .presentationBackgroundInteraction(
@@ -136,6 +147,16 @@ struct HomeView: View {
       } else if searchQueue.mostRecentResults != nil || !preferences.favoritePlaces.isEmpty {
         // return to previous search results
         self.searchDetent = .medium
+      }
+    }.onChange(of: navigator.session == nil) { hasEnded in
+      // The car clears the drive's plan; its destination goes with it.
+      if hasEnded, carPlay.isConnected {
+        selectedPlace = nil
+      }
+    }.onChange(of: tripPlan.navigateTo) { newValue in
+      // A trip planned in the car, shown on the phone from its destination as one planned here.
+      if let newValue, selectedPlace == nil {
+        selectedPlace = newValue
       }
     }.onChange(of: tripPlan.selectedTrip) { newValue in
       logger.debug(

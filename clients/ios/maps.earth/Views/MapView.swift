@@ -192,6 +192,7 @@ struct MapViewWrapper {
   @Binding var showOfflineDownloadPrompt: Bool
   let mapHeading: MapHeading
   @Environment(\.isMapRevealed) var isMapRevealed
+  @ObservedObject var navigator = Env.current.navigator
 
   /// Whether the map has yet to center on the user's location.
   var isAwaitingUserLocation: Bool {
@@ -366,7 +367,15 @@ extension MapViewWrapper: UIViewRepresentable {
     }
 
     let mapContents: MapContents
-    if case .success(let trips) = self.tripPlan.trips, let selectedTrip = self.tripPlan.selectedTrip
+    if navigator.session != nil {
+      // Render the destination as a pin over the route.
+      mapContents = .pins(
+        selected: tripPlan.navigateTo.map {
+          PlaceMarker(place: $0.intoMarkerLocation, style: .pin)
+        },
+        unselected: [])
+    } else if case .success(let trips) = self.tripPlan.trips,
+      let selectedTrip = self.tripPlan.selectedTrip
     {
       let selected = MapTrip(trip: selectedTrip, isSelected: true)
       // A rider reading a trip's details has chosen: the routes they passed over are no longer
@@ -400,6 +409,7 @@ extension MapViewWrapper: UIViewRepresentable {
     context.coordinator.updateElevationScrubber(mapView: mapView, keepInView: !didFocus)
     context.coordinator.updateVias(mapView: mapView)
     context.coordinator.updateStopCandidate(mapView: mapView)
+    context.coordinator.updateDrive(navigator.session, mapView: mapView)
 
     switch userLocationManager.state {
     case .initial:
@@ -448,6 +458,34 @@ extension MapViewWrapper: UIViewRepresentable {
     var revealMap: @MainActor () -> Void = {}
 
     var mapContents: MapContents = .empty
+    /// The drive under way, drawn while the car shows its turns.
+    private weak var drawnDrive: NavigationSession?
+
+    func updateDrive(_ session: NavigationSession?, mapView: MLNMapView) {
+      guard let style = mapView.style, session !== drawnDrive else { return }
+      drawnDrive = session
+      let identifier = "drive-route"
+      if let layer = style.layer(withIdentifier: identifier) {
+        style.removeLayer(layer)
+      }
+      if let source = style.source(withIdentifier: identifier) {
+        style.removeSource(source)
+      }
+      guard let session else { return }
+      let coordinates = session.route.geometry.map {
+        CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng)
+      }
+      let source = MLNShapeSource(
+        identifier: identifier,
+        shape: MLNPolylineFeature(coordinates: coordinates, count: UInt(coordinates.count)))
+      style.addSource(source)
+      let layer = MLNLineStyleLayer(identifier: identifier, source: source)
+      layer.lineJoin = NSExpression(forConstantValue: "round")
+      layer.lineCap = NSExpression(forConstantValue: "round")
+      layer.lineColor = NSExpression(forConstantValue: UIColor(Color.hw_activeRoute))
+      layer.lineWidth = NSExpression(forConstantValue: NSNumber(value: LineWidth.active))
+      style.addLayer(layer)
+    }
     let vehicleOverlay = VehicleOverlay()
     var selectedTrips: [Trip: (MLNShapeSource, MLNLineStyleLayer)] = [:]
     var unselectedTrips: [Trip: (MLNShapeSource, MLNLineStyleLayer)] = [:]

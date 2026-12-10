@@ -90,6 +90,7 @@ struct PlaceDetail: View {
   var didSelectNavigateTo: (Place) -> Void
   var didCompleteTrip: () -> Void
   @EnvironmentObject var preferences: Preferences
+  @ObservedObject private var carPlay = Env.current.carPlay
 
   /// Short enough for a tile sharing the row, where there is one.
   private var directionsTitle: String {
@@ -113,8 +114,10 @@ struct PlaceDetail: View {
         Button(action: { didSelectNavigateTo(place) }) {
           PlaceActionLabel(title: directionsTitle) {
             if #available(iOS 26.0, *) {
-              // How directions will be given: the way last chosen.
-              Image(systemName: preferences.preferredTravelMode.systemImage)
+              // How directions will be given: in the car, or else the way last chosen.
+              Image(
+                systemName: carPlay.isConnected
+                  ? TravelMode.car.systemImage : preferences.preferredTravelMode.systemImage)
             }
           }
         }
@@ -191,6 +194,8 @@ struct PlaceDetail: View {
           }
         }
       }
+      // Every action as tall as the tallest.
+      .fixedSize(horizontal: false, vertical: true)
       .scenePadding(.bottom)
       // Revealed once the details have filled in, rather than gaining buttons as they arrive.
       .opacity(isLoadingDetails ? 0 : 1)
@@ -226,7 +231,7 @@ private struct PlaceActionLabel<Icon: View>: View {
         icon.font(.body)
         Text(title).font(.caption.weight(.semibold)).lineLimit(1)
       }
-      .frame(maxWidth: .infinity)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
       .padding(.vertical, 2)
     } else {
       HStack {

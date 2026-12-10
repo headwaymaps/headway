@@ -17,12 +17,15 @@ class Env {
   @MainActor
   static var current: Env!
 
-  let isMock: Bool
   var tripPlanClient: TripPlanClient
   var storageController: StorageController
   var preferencesController: PreferencesController
   var preferences: Preferences!
   var headwayServer: HeadwayServer!
+  let navigator = Navigator()
+  let carPlay = CarPlayLink()
+  /// The trip being planned, shared by the phone and a connected car.
+  var tripPlan: TripPlan!
   var mlnDirections: Directions {
     travelmuxDirectionsService
     //    valhallaDirectionsService
@@ -40,6 +43,8 @@ class Env {
     }.value
     self.headwayServer = headwayServer
     self.preferences = try await Preferences.load(controller: preferencesController)
+    tripPlan = TripPlan(mode: preferences.preferredTravelMode)
+    tripPlan.startQuerying()
   }
 
   lazy var mapboxDirectionsService: Directions = Directions.shared
@@ -54,7 +59,6 @@ class Env {
 
   @MainActor
   init() {
-    isMock = false
     simulateLocationForTesting = Platform.isSimulator
     tripPlanClient = TripPlanClient.RealClient()
     storageController = StorageController.OnDisk()
@@ -63,7 +67,6 @@ class Env {
 
   @MainActor
   init(offlineWithMockData: ()) {
-    isMock = true
     simulateLocationForTesting = true
     tripPlanClient = TripPlanClient.MockClient()
     let storageController = StorageController.InMemoryForTesting()
