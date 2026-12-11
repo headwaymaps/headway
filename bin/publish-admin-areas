@@ -3,28 +3,26 @@
 function usage() {
   cat << EOF2
 Copy the admin areas from bin/build-admin-areas to the asset host, for Pack builds to read
-usage: $0 [ --host remote.host.com ]
+usage: $0 <admin-areas-dir> [ --host remote.host.com ]
 examples:
     # Copy to asset root on this host
-    $0
+    $0 data/admin-areas/admin-areas-2026-11-09
     # Copy to asset root on remote host
-    $0 --host data.maps.internal
+    $0 data/admin-areas/admin-areas-2026-11-09 --host data.maps.internal
 EOF2
 }
 
 HOST=""
-if [ "$#" -eq 2 ] && [ "$1" = "--host" ]; then
-    HOST=$2
-elif [ "$#" -ne 0 ]; then
+if [ "$#" -eq 3 ] && [ "$2" = "--host" ]; then
+    HOST=$3
+elif [ "$#" -ne 1 ]; then
     usage
     exit 1
 fi
 
-cd "$(git rev-parse --show-toplevel)"
-source bin/_admin-areas.sh
-
-INPUT_DIR="data/admin-areas/${PLANET_ADMIN_AREAS_RELEASE}"
-OUTPUT_DIR="/srv/www/data.maps.earth/build_fixtures/admin-areas/${PLANET_ADMIN_AREAS_RELEASE}"
+INPUT_DIR="${1%/}"
+RELEASE=$(basename "$INPUT_DIR")
+OUTPUT_DIR="/srv/www/data.maps.earth/build_fixtures/admin-areas/${RELEASE}"
 
 if [ ! -f "${INPUT_DIR}/SHA256SUMS" ]; then
   echo "No admin areas at ${INPUT_DIR}"
@@ -46,6 +44,4 @@ rsync -a --chmod=Da+rx,Fa+r --partial --progress --exclude SHA256SUMS "${INPUT_D
 rsync -a --chmod=Fa+r "${INPUT_DIR}/SHA256SUMS" "${destination}/"
 
 echo "Publishing complete."
-if [ "$PLANET_ADMIN_AREAS_RELEASE" != "$ADMIN_AREAS_RELEASE" ]; then
-  echo "Pack builds still read ${ADMIN_AREAS_RELEASE}. To use this release, set ADMIN_AREAS_RELEASE=${PLANET_ADMIN_AREAS_RELEASE} in bin/_admin-areas.sh"
-fi
+echo "To build with it, set ADMIN_AREAS_RELEASE=${RELEASE} in bin/build"

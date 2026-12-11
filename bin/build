@@ -136,7 +136,8 @@ if [ -n "${HEADWAY_BUILD_FIXTURES_URL:-}" ]; then
     USE_BUILD_FIXTURES_FLAG="--build-fixtures-url=${HEADWAY_BUILD_FIXTURES_URL}"
 fi
 
-source bin/_admin-areas.sh
+# Which admin areas are used when building the geocoder
+ADMIN_AREAS_RELEASE=admin-areas-2026-11-09
 
 USE_ONLY_FLAG=""
 if [ ${#ONLY[@]} -gt 0 ]; then
