@@ -39,10 +39,9 @@ run_jq_test "Pelias place lookup" \
     "$HEADWAY_PUBLIC_URL/geocode/v1/place?ids=$encoded_gid" \
     ".features[0].properties.gid == \"$gid\""
 
-redirect=$(curl -sS -D - -o /dev/null "$HEADWAY_PUBLIC_URL/pelias/v1/autocomplete?text=x" | tr -d '\r')
-if ! grep -q '^HTTP/[^ ]* 307 ' <<< "$redirect" || ! grep -qi '^location: .*/geocode/v1/autocomplete?text=x$' <<< "$redirect"; then
-    echo "Pelias redirect failed: $redirect" >&2
-    exit 1
-fi
+run_jq_test "Pelias autocomplete at /pelias" \
+    "$HEADWAY_PUBLIC_URL/pelias/v1/autocomplete?text=$SEARCH_TEXT_URI" \
+    '.features | length > 0' \
+    '.features[0].properties.gid'
 
 print_test_summary "Geosearch"

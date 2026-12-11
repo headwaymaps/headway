@@ -49,8 +49,8 @@ http {
       proxy_pass ${HEADWAY_PELIAS_COMPAT_URL}/v1/;
     }
 
-    location ~ ^/pelias/(.*)$ {
-      return 307 /geocode/$1$is_args$args;
+    location ^~ /pelias/v1/ {
+      proxy_pass ${HEADWAY_PELIAS_COMPAT_URL}/v1/;
     }
 
     location ^~ /opengeocode/  {
