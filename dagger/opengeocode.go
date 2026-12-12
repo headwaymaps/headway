@@ -12,7 +12,8 @@ import (
  */
 
 const (
-	opengeocodeRepo   = "https://github.com/headwaymaps/open-geocode.git"
+	opengeocodeRepo = "https://github.com/headwaymaps/open-geocode.git"
+	// The tip of opengeocodeRepo's mkirk/headway-release branch.
 	opengeocodeCommit = "70ee4aa776d1560135b88401265ab83cb48554a7"
 	opengeocodePort   = 8080
 )
