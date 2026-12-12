@@ -17,6 +17,7 @@ struct TripList: View {
   var isCarousel = false
   /// The carousel's trip group in view.
   @State private var scrolledGroupId: UUID?
+  @State private var directionsError: Error?
   @Environment(\.reportCarouselBottom) private var reportCarouselBottom
   @Environment(\.didPickTripFromList) private var didPickTripFromList
 
@@ -156,6 +157,13 @@ struct TripList: View {
       }
       withAnimation { scrolledGroupId = group.id }
     }
+    .alert(
+      "Couldn't get directions",
+      isPresented: Binding(get: { directionsError != nil }, set: { _ in directionsError = nil })
+    ) {
+    } message: {
+      Text(directionsError?.localizedDescription ?? "")
+    }
   }
 
   /// A trip group's row: its shown departure, which a tap picks, or once picked, opens.
@@ -234,13 +242,14 @@ struct TripList: View {
     tripPlan.selectedTrip = trip
     Task {
       do {
-        self.tripPlan.selectedRoute = .success(
-          try await DirectionsService().route(
-            from: trip.from, vias: tripPlan.vias.map(\.location), to: trip.to, mode: tripPlan.mode,
-            transitWithBike: tripPlan.bringsBike, tripIdx: tripIdx))
+        let route = try await DirectionsService().route(
+          from: trip.from, vias: tripPlan.vias.map(\.location), to: trip.to, mode: tripPlan.mode,
+          transitWithBike: tripPlan.bringsBike, tripIdx: tripIdx)
+        Env.current.navigator.start(
+          route: route, travelMode: tripPlan.mode, measurementSystem: searcher.measurementSystem)
       } catch {
-        self.tripPlan.selectedRoute = .failure(error)
         print("error when getting directions: \(error)")
+        directionsError = error
       }
     }
   }

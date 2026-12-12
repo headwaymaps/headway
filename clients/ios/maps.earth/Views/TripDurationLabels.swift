@@ -12,17 +12,9 @@ struct TripLabelPlacement {
   /// One point per group of departures, which share a line.
   static func placements(for trips: [Trip]) -> [UUID: TripLabelPlacement] {
     let groups = TripGroup.group(trips)
-    let lines = groups.map(\.first)
-    var placed: [CLLocationCoordinate2D] = []
+    let lines = placements(for: groups.map(\.first.geometry))
     var placements: [UUID: TripLabelPlacement] = [:]
-    for (idx, group) in groups.enumerated() {
-      var others = lines
-      others.remove(at: idx)
-      guard let placement = TripLabelPlacement(trip: lines[idx], others: others, placed: placed)
-      else {
-        continue
-      }
-      placed.append(placement.point)
+    for (group, placement) in zip(groups, lines) {
       for trip in group.trips {
         placements[trip.id] = placement
       }
@@ -30,21 +22,55 @@ struct TripLabelPlacement {
     return placements
   }
 
-  /// Where to label the trip on the map: towards its middle, clear of the other trips' lines and
+  /// Where to label each trip on the map.
+  static func placements(for lines: [LineString], on screen: LabelScreen? = nil)
+    -> [TripLabelPlacement?]
+  {
+    var placed: [CLLocationCoordinate2D] = []
+    var placedFrames: [CGRect] = []
+    return lines.indices.map { idx in
+      var others = lines
+      others.remove(at: idx)
+      let clearance = screen.map { screen in
+        { (point: CLLocationCoordinate2D, bearing: CLLocationDirection) in
+          screen.clearance(
+            of: screen.labelFrame(of: idx, at: point, bearing: bearing), from: placedFrames)
+        }
+      }
+      let placement = TripLabelPlacement(
+        line: lines[idx], others: others, placed: placed, clearance: clearance)
+      if let placement {
+        placed.append(placement.point)
+        if let screen {
+          placedFrames.append(
+            screen.labelFrame(of: idx, at: placement.point, bearing: placement.bearing))
+        }
+      }
+      return placement
+    }
+  }
+
+  /// Where to label the line on the map: towards its middle, clear of the other lines and
   /// of the labels already placed, leaning off the line to whichever side is emptiest.
-  /// None for a trip that goes nowhere, with no line to label.
-  private init?(trip: Trip, others: [Trip], placed: [CLLocationCoordinate2D]) {
+  /// None for a line that goes nowhere.
+  private init?(
+    line: LineString, others otherLines: [LineString], placed: [CLLocationCoordinate2D],
+    clearance: ((CLLocationCoordinate2D, CLLocationDirection) -> LabelScreen.Clearance)?
+  ) {
     struct Sample {
       let point: CLLocationCoordinate2D
       let fraction: Double
       let separation: Double
       let isClearOfLabels: Bool
+      /// The most clearance any direction has for a label.
+      let clearance: LabelScreen.Clearance
+      /// The directions with that much clearance.
+      let diagonals: [CLLocationDirection]
     }
-    let line = trip.geometry
+    let allDiagonals: [CLLocationDirection] = [45, 315, 135, 225]
     guard let meters = line.distance(), meters > 0 else {
       return nil
     }
-    let otherLines = others.map(\.geometry)
     let lineClearance = max(25, meters * 0.02)
     let labelClearance = meters * 0.1
     let sampleCount = 40
@@ -55,26 +81,37 @@ struct TripLabelPlacement {
       let separation =
         otherLines.compactMap { $0.closestCoordinate(to: point)?.coordinate.distance(to: point) }
         .min() ?? .infinity
+      let clearances = allDiagonals.map { clearance?(point, $0) ?? .clear }
+      let best = clearances.max()!
       return Sample(
         point: point, fraction: fraction, separation: separation,
-        isClearOfLabels: placed.allSatisfy { $0.distance(to: point) > labelClearance })
+        isClearOfLabels: placed.allSatisfy { $0.distance(to: point) > labelClearance },
+        clearance: best,
+        diagonals: zip(allDiagonals, clearances).filter { $0.1 == best }.map(\.0))
     }
-    let unlabeled = samples.filter(\.isClearOfLabels)
-    let candidates = unlabeled.isEmpty ? samples : unlabeled
+    let candidates: [Sample]
+    if clearance != nil {
+      let best = samples.map(\.clearance).max()!
+      candidates = samples.filter { $0.clearance == best }
+    } else {
+      let unlabeled = samples.filter(\.isClearOfLabels)
+      candidates = unlabeled.isEmpty ? samples : unlabeled
+    }
     let clear = candidates.filter { $0.separation > lineClearance }
     let best =
       clear.min { abs($0.fraction - 0.5) < abs($1.fraction - 0.5) }
       ?? candidates.max { $0.separation < $1.separation }!
     point = best.point
     bearing = Self.clearestDiagonal(
-      from: best.point, lines: [line] + otherLines, labels: placed, within: labelClearance)
+      from: best.point, lines: [line] + otherLines, labels: placed, within: labelClearance,
+      among: best.diagonals)
   }
 
   /// Of the four diagonals from `point`, the one least crowded by lines and labels nearby,
   /// preferring above the line to below it.
   private static func clearestDiagonal(
     from point: CLLocationCoordinate2D, lines: [LineString], labels: [CLLocationCoordinate2D],
-    within radius: Double
+    within radius: Double, among diagonals: [CLLocationDirection]
   ) -> CLLocationDirection {
     let linePoints = lines.flatMap { line in
       stride(from: 0, through: line.distance() ?? 0, by: radius / 8).compactMap {
@@ -91,13 +128,83 @@ struct TripLabelPlacement {
       }
       return linePoints.reduce(0) { $0 + weighed($1, 1) } + labels.reduce(0) { $0 + weighed($1, 4) }
     }
-    let northEast: CLLocationDirection = 45
-    return [northEast, 315, 135, 225].min { crowding($0) < crowding($1) } ?? northEast
+    return diagonals.min { crowding($0) < crowding($1) }!
   }
 
   /// The signed difference between two bearings, from -180 to 180.
   private static func angle(from a: CLLocationDirection, to b: CLLocationDirection) -> Double {
     (b - a + 540).truncatingRemainder(dividingBy: 360) - 180
+  }
+}
+
+/// A north-up map on screen that labels must fit on, clear of the UI drawn over it.
+struct LabelScreen {
+  let bounds: CGRect
+  /// Covered by UI, so no place for a label.
+  let obstacles: [CGRect]
+  /// By line.
+  let labelSizes: [CGSize]
+  private let center: CGPoint
+  private let fitted: CGPoint
+  private let scale: Double
+
+  /// For a map that fits `box` into `frame`, as MapLibre frames a bounding box.
+  init(
+    bounds: CGRect, obstacles: [CGRect], labelSizes: [CGSize], fitting box: MLNCoordinateBounds,
+    into frame: CGRect
+  ) {
+    self.bounds = bounds
+    self.obstacles = obstacles
+    self.labelSizes = labelSizes
+    let sw = Self.mercator(box.sw)
+    let ne = Self.mercator(box.ne)
+    center = CGPoint(x: (sw.x + ne.x) / 2, y: (sw.y + ne.y) / 2)
+    fitted = CGPoint(x: frame.midX, y: frame.midY)
+    scale = min(
+      frame.width / max(ne.x - sw.x, .ulpOfOne), frame.height / max(sw.y - ne.y, .ulpOfOne))
+  }
+
+  func point(for coordinate: CLLocationCoordinate2D) -> CGPoint {
+    let m = Self.mercator(coordinate)
+    return CGPoint(x: fitted.x + (m.x - center.x) * scale, y: fitted.y + (m.y - center.y) * scale)
+  }
+
+  /// Where line `idx`'s label is drawn, its tail's corner on `coordinate`.
+  func labelFrame(
+    of idx: Int, at coordinate: CLLocationCoordinate2D, bearing: CLLocationDirection
+  ) -> CGRect {
+    let size = labelSizes[idx]
+    let tip = point(for: coordinate)
+    let tail = CalloutTail(labelAngle: bearing)
+    return CGRect(
+      origin: CGPoint(
+        x: tail.isLeading ? tip.x : tip.x - size.width,
+        y: tail.isBottom ? tip.y - size.height : tip.y),
+      size: size)
+  }
+
+  /// How well a label fits, best last.
+  enum Clearance: Comparable {
+    /// Over another label.
+    case overlapping
+    /// Off the screen or under its UI, though clear of the other labels.
+    case hidden
+    case clear
+  }
+
+  func clearance(of frame: CGRect, from placed: [CGRect]) -> Clearance {
+    if placed.contains(where: { $0.intersects(frame) }) { return .overlapping }
+    if !bounds.contains(frame) || obstacles.contains(where: { $0.intersects(frame) }) {
+      return .hidden
+    }
+    return .clear
+  }
+
+  /// In world widths, y growing south as on screen.
+  private static func mercator(_ c: CLLocationCoordinate2D) -> CGPoint {
+    CGPoint(
+      x: (c.longitude + 180) / 360,
+      y: (1 - asinh(tan(c.latitude * .pi / 180)) / .pi) / 2)
   }
 }
 

@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C4A9000000000000000000A2 /* Navigator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A9000000000000000000A1 /* Navigator.swift */; };
+		C4A9000000000000000000B2 /* CarPlaySceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A9000000000000000000B1 /* CarPlaySceneDelegate.swift */; };
+		C4A9000000000000000000C2 /* CarPlayController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4A9000000000000000000C1 /* CarPlayController.swift */; };
+		C4A9000000000000000000E2 /* FerrostarCarPlayUI in Frameworks */ = {isa = PBXBuildFile; productRef = C4A9000000000000000000E1 /* FerrostarCarPlayUI */; };
 		450855232BCF36BF00B7678C /* Bench.swift in Sources */ = {isa = PBXBuildFile; fileRef = 450855222BCF36BF00B7678C /* Bench.swift */; };
 		450855312BCF48F800B7678C /* StorageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 450855302BCF48F800B7678C /* StorageManager.swift */; };
 		450855332BCF4AC000B7678C /* PreferencesControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 450855322BCF4AC000B7678C /* PreferencesControllerTests.swift */; };
@@ -127,6 +131,9 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		C4A9000000000000000000A1 /* Navigator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Navigator.swift; sourceTree = "<group>"; };
+		C4A9000000000000000000B1 /* CarPlaySceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarPlaySceneDelegate.swift; sourceTree = "<group>"; };
+		C4A9000000000000000000C1 /* CarPlayController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarPlayController.swift; sourceTree = "<group>"; };
 		030D55C5B68004A0C999496B /* bicycle_grades_plan.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = bicycle_grades_plan.json; sourceTree = "<group>"; };
 		450855222BCF36BF00B7678C /* Bench.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Bench.swift; sourceTree = "<group>"; };
 		450855302BCF48F800B7678C /* StorageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageManager.swift; sourceTree = "<group>"; };
@@ -240,6 +247,7 @@
 				45520EF52E8F13C20001779A /* Headway in Frameworks */,
 				4587A4632DD54F9700C2822F /* MapboxDirections in Frameworks */,
 				456A19DF2C825AA300E7E7EA /* FerrostarSwiftUI in Frameworks */,
+				C4A9000000000000000000E2 /* FerrostarCarPlayUI in Frameworks */,
 				456A19DD2C825AA300E7E7EA /* FerrostarMapLibreUI in Frameworks */,
 				456A19DB2C825AA300E7E7EA /* FerrostarCore in Frameworks */,
 				455CDFF42BAA5E4A00D72FF6 /* PhoneNumberKit in Frameworks */,
@@ -263,6 +271,15 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		C4A9000000000000000000D1 /* CarPlay */ = {
+			isa = PBXGroup;
+			children = (
+				C4A9000000000000000000C1 /* CarPlayController.swift */,
+				C4A9000000000000000000B1 /* CarPlaySceneDelegate.swift */,
+			);
+			path = CarPlay;
+			sourceTree = "<group>";
+		};
 		455CDFF22BAA5E4A00D72FF6 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
@@ -296,6 +313,7 @@
 		4563B9F12B687AA4005A677A /* maps.earth */ = {
 			isa = PBXGroup;
 			children = (
+				C4A9000000000000000000D1 /* CarPlay */,
 				4586A3392C2F55CD00AC7825 /* Managers */,
 				45BB39BB2C0F8C6D007145CE /* maps.earth.entitlements */,
 				45F8A6412BED704E00CA83B4 /* Directions */,
@@ -435,6 +453,7 @@
 				45831E362BCDC8DB007E7AA4 /* SearchQueue.swift */,
 				450C5F1C2B961DFC00394697 /* Trip.swift */,
 				45992B502B9B5B4300A64AEE /* TripPlan.swift */,
+				C4A9000000000000000000A1 /* Navigator.swift */,
 				CFBE46DCE77568362D1EA239 /* Grade.swift */,
 				45BB39BC2C0FC005007145CE /* UniversalLink.swift */,
 			);
@@ -520,6 +539,7 @@
 				456A19DA2C825AA300E7E7EA /* FerrostarCore */,
 				456A19DC2C825AA300E7E7EA /* FerrostarMapLibreUI */,
 				456A19DE2C825AA300E7E7EA /* FerrostarSwiftUI */,
+				C4A9000000000000000000E1 /* FerrostarCarPlayUI */,
 				4587A4622DD54F9700C2822F /* MapboxDirections */,
 				45BFF55D2DD5533800810E0D /* Turf */,
 				45520EF42E8F13C20001779A /* Headway */,
@@ -694,6 +714,9 @@
 				45F5ECC62B9FC95C007A4657 /* UIHelper.swift in Sources */,
 				45831E352BCDC8A2007E7AA4 /* FrontPageSearch.swift in Sources */,
 				45992B512B9B5B4300A64AEE /* TripPlan.swift in Sources */,
+				C4A9000000000000000000A2 /* Navigator.swift in Sources */,
+				C4A9000000000000000000B2 /* CarPlaySceneDelegate.swift in Sources */,
+				C4A9000000000000000000C2 /* CarPlayController.swift in Sources */,
 				9A84EB1DE10AF8B3D7E9DAB2 /* Grade.swift in Sources */,
 				45971ABF2B719C620050BECE /* LngLat.swift in Sources */,
 				456C6CEE2B71B28E00AAFBE6 /* PlaceDetail.swift in Sources */,
@@ -928,7 +951,7 @@
 				INFOPLIST_FILE = "maps-earth-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Maps.Earth;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location is used to see where you are on the map and determines where navigation should start from. It's not used for any purpose other than operating the map for you.";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -962,7 +985,7 @@
 				INFOPLIST_FILE = "maps-earth-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Maps.Earth;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your location is used to see where you are on the map and determines where navigation should start from. It's not used for any purpose other than operating the map for you.";
-				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -1153,6 +1176,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		C4A9000000000000000000E1 /* FerrostarCarPlayUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 456A19D92C825AA300E7E7EA /* XCRemoteSwiftPackageReference "ferrostar" */;
+			productName = FerrostarCarPlayUI;
+		};
 		45520EF42E8F13C20001779A /* Headway */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = Headway;

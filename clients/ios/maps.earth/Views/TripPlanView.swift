@@ -613,38 +613,42 @@ struct TransitUnsupportedView: View {
 struct TripPlanView: View {
   @ObservedObject var tripPlan: TripPlan
 
-  @State var tripDate: TripDateMode = .departNow
   @EnvironmentObject var preferences: Preferences
+  @ObservedObject var navigator = Env.current.navigator
+  @ObservedObject var carPlay = Env.current.carPlay
   var didCompleteTrip: () -> Void
   /// Lays the trips out side by side, for a sheet with room for one.
   var showsTripsAsCarousel = false
+  @State private var isShowingCarOnlyToast = false
 
   var body: some View {
-    let showRouteSheet = Binding(
-      get: {
-        if case .success(_) = $tripPlan.selectedRoute.wrappedValue {
-          return true
-        } else {
-          return false
+    // With a car connected, the drive shows there, and the phone follows its steps.
+    let isNavigating = Binding(
+      get: { navigator.session != nil && !carPlay.isConnected },
+      set: { isNavigating in
+        if !isNavigating {
+          navigator.stop()
         }
-      },
-      set: { newValue in
-        print("new value for showRouteSheet: \(newValue)")
       }
     )
 
     return VStack(alignment: .leading) {
-      ModePicker(selectedMode: $tripPlan.mode).onChange(of: tripPlan.mode) { newValue in
-        // clear trips for previous mode
-        tripPlan.selectedTrip = nil
-        tripPlan.trips = .success([])
-        Task { await preferences.setPreferredTravelMode(newValue) }
-      }
+      ModePicker(selectedMode: Binding(get: { tripPlan.mode }, set: pick))
+        .overlay {
+          if isShowingCarOnlyToast {
+            Text("Only car directions are available during CarPlay")
+              .font(.subheadline.weight(.semibold))
+              .padding(.horizontal, 16)
+              .padding(.vertical, 10)
+              .background(.regularMaterial, in: Capsule())
+              .transition(.opacity)
+          }
+        }
 
       StopFieldSet(tripPlan: tripPlan)
 
       if tripPlan.mode == .transit {
-        TransitFilters(tripDate: $tripDate, transitWithBike: $tripPlan.transitWithBike)
+        TransitFilters(tripDate: $tripPlan.tripDate, transitWithBike: $tripPlan.transitWithBike)
       }
 
       if tripPlan.isLoadingTrips {
@@ -654,39 +658,37 @@ struct TripPlanView: View {
       }
     }
     .frame(maxHeight: .infinity, alignment: .top)
-    .onAppear {
-      // don't blow away mocked values in Preview
-      if !Env.current.isMock {
-        queryIfReady()
-      }
-    }.onChange(of: tripPlan.stops.map(\.place)) { _ in
-      queryIfReady()
-    }.onChange(of: tripDate) { newValue in
-      queryIfReady()
-    }.onChange(of: tripPlan.mode) { newValue in
-      queryIfReady()
-    }.onChange(of: tripPlan.transitWithBike) { newValue in
-      queryIfReady()
-    }.onDisappear {
+    .onDisappear {
       self.tripPlan.selectedTrip = nil
-    }.fullScreenCover(isPresented: showRouteSheet, onDismiss: { tripPlan.selectedRoute = nil }) {
-      if case .success(let route) = self.tripPlan.selectedRoute {
+    }.fullScreenCover(isPresented: isNavigating) {
+      if let session = navigator.session {
         MENavigationView(
-          route: route,
-          travelMode: tripPlan.mode,
-          measurementSystem: searcher.measurementSystem,
+          session: session,
           stopNavigation: { didComplete in
-            tripPlan.selectedRoute = nil
+            navigator.stop()
             if didComplete {
               self.tripPlan.clear()
               self.didCompleteTrip()
             }
           }
         )
-      } else {
-        let _ = assertionFailure("showing route sheet without a successful route.")
+        .id(ObjectIdentifier(session))
       }
     }
+  }
+
+  /// In the car, we only drive.
+  private func pick(_ mode: TravelMode) {
+    guard !carPlay.isConnected else {
+      withAnimation { isShowingCarOnlyToast = true }
+      Task {
+        try? await Task.sleep(for: .seconds(2))
+        withAnimation { isShowingCarOnlyToast = false }
+      }
+      return
+    }
+    tripPlan.switchMode(to: mode)
+    Task { await preferences.setPreferredTravelMode(mode) }
   }
 
   @ViewBuilder
@@ -709,45 +711,8 @@ struct TripPlanView: View {
       TripList(tripPlan: tripPlan, trips: .constant(trips), isCarousel: showsTripsAsCarousel)
     }
   }
-
-  func queryIfReady() {
-    guard let from = tripPlan.navigateFrom else {
-      return
-    }
-    guard let to = tripPlan.navigateTo else {
-      return
-    }
-
-    // TODO: track request_id, discard stale results
-    let keepsMapView = tripPlan.takeKeepsMapView()
-    tripPlan.pendingTripQueries += 1
-    Task {
-      defer { tripPlan.pendingTripQueries -= 1 }
-      do {
-        let trips = try await searcher.query(
-          from: from, vias: tripPlan.vias, to: to, mode: tripPlan.mode,
-          tripDate: tripDate,
-          transitWithBike: tripPlan.bringsBike)
-
-        await MainActor.run {
-          self.tripPlan.trips = trips.mapError { $0 as any Error }
-          if case .success(let trips) = trips {
-            self.tripPlan.tripKeepingMapView = keepsMapView ? trips.first : nil
-            self.tripPlan.selectedTrip = trips.first
-          }
-        }
-      } catch {
-        await MainActor.run {
-          print("error in query: \(error)")
-          self.tripPlan.trips = .failure(error)
-          self.tripPlan.selectedTrip = nil
-        }
-      }
-    }
-  }
 }
 
-typealias QueryID = UInt64
 @MainActor
 final class TripSearchManager {
 
@@ -764,9 +729,6 @@ final class TripSearchManager {
     }
   }
 
-  var mostRecentlyCompletedQuery: (id: QueryID, trips: [Trip])? = nil
-  var nextQueryID: QueryID = 1
-
   func query(
     from: Place, vias: [Place], to: Place, mode: TravelMode, tripDate: TripDateMode,
     transitWithBike: Bool
@@ -777,20 +739,12 @@ final class TripSearchManager {
     if transitWithBike {
       modes.append(.bike)
     }
-    let queryID = nextQueryID
-    nextQueryID += 1
     let result = try await tripPlanClient.query(
       from: from, vias: vias, to: to, modes: modes, measurementSystem: measurementSystem,
       tripDate: tripDate)
 
     guard case .success(let trips) = result else {
       return result
-    }
-
-    guard mostRecentlyCompletedQuery?.id ?? 0 < queryID else {
-      // slower request just now finished, return more recent results instead
-      print("slower request just now finished, return more recent results instead")
-      return .success(mostRecentlyCompletedQuery!.trips)
     }
 
     guard [TravelMode.bike, TravelMode.walk].contains(mode) else {
@@ -815,7 +769,6 @@ final class TripSearchManager {
       return trips
     }
 
-    self.mostRecentlyCompletedQuery = (id: queryID, trips: withElevation)
     return .success(withElevation)
   }
 }

@@ -15,4 +15,5 @@
 	url = git@github.com:headwaymaps/libheadway.git
 [submodule "DevDependencies/maplibre-native"]
 	path = DevDependencies/maplibre-native
-	url = https://github.com/maplibre/maplibre-native
+	url = https://github.com/michaelkirk/maplibre-native
+	branch = mkirk/carplay-smooth-tracking

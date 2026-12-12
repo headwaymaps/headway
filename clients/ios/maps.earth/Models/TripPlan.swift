@@ -5,6 +5,7 @@
 //  Created by Michael Kirk on 3/8/24.
 //
 
+import Combine
 import CoreLocation
 import Foundation
 import MapboxDirections
@@ -104,13 +105,15 @@ class TripPlan: ObservableObject {
   @Published var collapsesStops = false
 
   @Published var transitWithBike: Bool = false
+  @Published var tripDate: TripDateMode = .departNow
   /// The rider only brings a bike on transit, though the option outlives a switch to another mode.
   var bringsBike: Bool { mode == .transit && transitWithBike }
   @Published var bounds: Bounds?
   @Published var trips: Result<[Trip], Error>
   /// Route queries sent but not yet answered.
-  @Published var pendingTripQueries = 0
-  var isLoadingTrips: Bool { pendingTripQueries > 0 }
+  @Published private(set) var isLoadingTrips = false
+  /// The latest query, which supersedes any before it.
+  private var tripQuery: Task<Void, Never>?
   @Published var selectedTrip: Trip? {
     didSet {
       if selectedTrip == nil {
@@ -159,7 +162,6 @@ class TripPlan: ObservableObject {
     scrubFraction = elevation.midpointFraction(of: climb)
     focusedClimb = climb
   }
-  @Published var selectedRoute: Result<Route, Error>?
 
   /// Whether the rider has opened the selected trip's details.
   @Published var isShowingSteps: Bool = false
@@ -199,7 +201,62 @@ class TripPlan: ObservableObject {
     }
   }
 
+  /// Changes mode, clearing the old mode's trips.
+  func switchMode(to mode: TravelMode) {
+    guard self.mode != mode else { return }
+    selectedTrip = nil
+    trips = .success([])
+    self.mode = mode
+  }
+
+  private var querying: AnyCancellable?
+
+  /// Plans the trip anew whenever what it asks for changes, wherever it was changed from.
+  func startQuerying() {
+    querying = Publishers.Merge4(
+      $stops.map { $0.map(\.place) }.removeDuplicates().map { _ in () },
+      $mode.removeDuplicates().map { _ in () },
+      $tripDate.removeDuplicates().map { _ in () },
+      $transitWithBike.removeDuplicates().map { _ in () }
+    )
+    // After the change lands, once for changes made together.
+    .debounce(for: 0, scheduler: RunLoop.main)
+    .sink { [weak self] in self?.queryIfReady() }
+  }
+
+  private func queryIfReady() {
+    guard let from = navigateFrom, let to = navigateTo else {
+      return
+    }
+
+    let keepsMapView = takeKeepsMapView()
+    tripQuery?.cancel()
+    isLoadingTrips = true
+    tripQuery = Task {
+      do {
+        let trips = try await searcher.query(
+          from: from, vias: vias, to: to, mode: mode, tripDate: tripDate,
+          transitWithBike: bringsBike)
+        guard !Task.isCancelled else { return }
+        isLoadingTrips = false
+        self.trips = trips.mapError { $0 as any Error }
+        if case .success(let trips) = trips {
+          tripKeepingMapView = keepsMapView ? trips.first : nil
+          selectedTrip = trips.first
+        }
+      } catch {
+        guard !Task.isCancelled else { return }
+        isLoadingTrips = false
+        print("error in query: \(error)")
+        self.trips = .failure(error)
+        selectedTrip = nil
+      }
+    }
+  }
+
   func clear() {
+    tripQuery?.cancel()
+    isLoadingTrips = false
     self.stops = [TripStop(), TripStop()]
     self.stopCandidate = nil
     self.bounds = nil
