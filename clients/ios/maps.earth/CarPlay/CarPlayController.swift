@@ -41,6 +41,7 @@ final class CarPlayController: NSObject, CPMapTemplateDelegate, CPSearchTemplate
   private var sessionSubscription: AnyCancellable?
   private var tripPlanSubscription: AnyCancellable?
   private var navigationStateSubscription: AnyCancellable?
+  private var followingSubscription: AnyCancellable?
 
   init(interfaceController: CPInterfaceController, mapTemplate: CPMapTemplate, window: CPWindow) {
     self.interfaceController = interfaceController
@@ -69,6 +70,11 @@ final class CarPlayController: NSObject, CPMapTemplateDelegate, CPSearchTemplate
     // After the change lands, once for changes made together.
     .debounce(for: 0, scheduler: RunLoop.main)
     .sink { [weak self] in self?.tripPlanDidChange() }
+    followingSubscription = map.$camera.map(\.isFollowing).removeDuplicates().dropFirst()
+      .sink { [weak self] _ in
+        // After the change lands, since `updateButtons` reads it.
+        DispatchQueue.main.async { self?.updateButtons() }
+      }
     tripPlanDidChange()
     askToDriveSafely()
   }
@@ -180,9 +186,17 @@ final class CarPlayController: NSObject, CPMapTemplateDelegate, CPSearchTemplate
   }
 
   private func updateButtons() {
+    let isPanning = mapTemplate.isPanningInterfaceVisible
     // While driving, the bar gives the turn card the top until the screen is touched.
-    mapTemplate.automaticallyHidesNavigationBar = session != nil
-    if session != nil {
+    mapTemplate.automaticallyHidesNavigationBar = session != nil && !isPanning
+    if isPanning {
+      mapTemplate.leadingNavigationBarButtons = []
+      mapTemplate.trailingNavigationBarButtons = [
+        CPBarButton(title: "Done") { [weak self] _ in
+          self?.mapTemplate.dismissPanningInterface(animated: true)
+        }
+      ]
+    } else if session != nil {
       mapTemplate.leadingNavigationBarButtons = []
       mapTemplate.trailingNavigationBarButtons = [
         CPBarButton(title: "End") { [weak self] _ in self?.navigator.stop() }
@@ -200,20 +214,57 @@ final class CarPlayController: NSObject, CPMapTemplateDelegate, CPSearchTemplate
       mapTemplate.trailingNavigationBarButtons = []
     }
 
-    var mapButtons = [
-      CarPlayMapButtons.zoomIn { [weak self] in self?.map.zoom(by: 1) },
-      CarPlayMapButtons.zoomOut { [weak self] in self?.map.zoom(by: -1) },
-      CarPlayMapButtons.camera(
-        .showRecenter { [weak self] in self?.recenter() }),
-    ].compactMap { $0 }
-    if let spokenInstructions = session?.ferrostarCore.spokenInstructionObserver {
-      mapButtons.insert(
-        CarPlayMapButtons.toggleMute(spokenInstructions.isMuted) { [weak self] in
-          spokenInstructions.toggleMute()
-          self?.updateButtons()
-        }, at: 0)
+    let zoomIn = CarPlayMapButtons.zoomIn { [weak self] in self?.map.zoom(by: 1) }
+    let zoomOut = CarPlayMapButtons.zoomOut { [weak self] in self?.map.zoom(by: -1) }
+    guard !isPanning else {
+      mapTemplate.mapButtons = [zoomIn, zoomOut]
+      return
     }
-    mapTemplate.mapButtons = mapButtons
+    let mute = session.map { session in
+      let spokenInstructions = session.ferrostarCore.spokenInstructionObserver
+      return CarPlayMapButtons.toggleMute(spokenInstructions.isMuted) { [weak self] in
+        spokenInstructions.toggleMute()
+        self?.updateButtons()
+      }
+    }
+    let pan = CarPlayMapButtons.pan { [weak self] in
+      self?.mapTemplate.showPanningInterface(animated: true)
+    }
+    let recenter =
+      map.camera.isFollowing
+      ? nil : CarPlayMapButtons.camera(.showRecenter { [weak self] in self?.recenter() })
+    // CarPlay shows at most four, so while driving off the route, recentering displaces panning,
+    // which a drag still does.
+    let showsPan = mute == nil || recenter == nil
+    mapTemplate.mapButtons = [mute, showsPan ? pan : nil, zoomIn, zoomOut, recenter].compactMap {
+      $0
+    }
+  }
+
+  // MARK: Panning
+
+  func mapTemplateDidShowPanningInterface(_ mapTemplate: CPMapTemplate) {
+    updateButtons()
+  }
+
+  func mapTemplateDidDismissPanningInterface(_ mapTemplate: CPMapTemplate) {
+    updateButtons()
+  }
+
+  func mapTemplate(_ mapTemplate: CPMapTemplate, panWith direction: CPMapTemplate.PanDirection) {
+    map.nudge(direction)
+  }
+
+  /// `translation` is since the last update, not since the drag began.
+  func mapTemplate(
+    _ mapTemplate: CPMapTemplate, didUpdatePanGestureWithTranslation translation: CGPoint,
+    velocity: CGPoint
+  ) {
+    map.drag(by: CGVector(dx: translation.x, dy: translation.y))
+  }
+
+  func mapTemplate(_ mapTemplate: CPMapTemplate, didEndPanGestureWithVelocity velocity: CGPoint) {
+    map.endDrag()
   }
 
   // MARK: Destinations
@@ -410,6 +461,8 @@ final class CarPlayMap: ObservableObject {
     CLLocationManager().location.map { .center($0.coordinate, zoom: 16) }
     ?? browsingCamera
   @Published var navigationState: NavigationState?
+  /// The map as drawn, for moving it by screen points.
+  var proxy: MapViewProxy?
   private let navigatingLocation = StaticLocationManager(initialLocation: CLLocation())
   var locationManagers: NavigationLocationManagerConfiguration {
     NavigationLocationManagerConfiguration(navigatingLocationManager: navigatingLocation)
@@ -519,6 +572,57 @@ final class CarPlayMap: ObservableObject {
     labelPreviewRoutes()
   }
 
+  /// Moves the map a quarter of the screen toward `direction`, for the panning interface's arrows.
+  func nudge(_ direction: CPMapTemplate.PanDirection) {
+    let dx = screen.width / 4
+    let dy = screen.height / 4
+    var offset = CGVector.zero
+    if direction.contains(.left) { offset.dx += dx }
+    if direction.contains(.right) { offset.dx -= dx }
+    if direction.contains(.up) { offset.dy += dy }
+    if direction.contains(.down) { offset.dy -= dy }
+    move(by: offset, animated: true)
+    labelPreviewRoutes()
+  }
+
+  /// Moves the map's content with a finger dragging it by `offset`.
+  func drag(by offset: CGVector) {
+    move(by: offset, animated: false)
+  }
+
+  func endDrag() {
+    camera.animated = true
+    labelPreviewRoutes()
+  }
+
+  /// Moves the map's content by `offset` screen points, keeping a previewed area framed.
+  private func move(by offset: CGVector, animated: Bool) {
+    guard let proxy else { return }
+    let drawnCenter = proxy.centerCoordinate
+    let drawnCenterPoint = proxy.convert(drawnCenter, toPointTo: nil)
+    let target = proxy.convert(
+      CGPoint(x: drawnCenterPoint.x - offset.dx, y: drawnCenterPoint.y - offset.dy),
+      toCoordinateFrom: nil)
+    let dLat = target.latitude - drawnCenter.latitude
+    let dLng = target.longitude - drawnCenter.longitude
+    let shift = { (coordinate: CLLocationCoordinate2D) in
+      CLLocationCoordinate2D(
+        latitude: coordinate.latitude + dLat, longitude: coordinate.longitude + dLng)
+    }
+    // From the camera last set rather than the one drawn, which a drag can outpace.
+    switch camera.state {
+    case .rect(let box, let padding):
+      camera = .boundingBox(
+        MLNCoordinateBounds(sw: shift(box.sw), ne: shift(box.ne)), edgePadding: padding)
+    case .centered(let center, let zoom, let pitch, _, let direction):
+      camera = .center(shift(center), zoom: zoom, pitch: pitch, direction: direction)
+    default:
+      camera = .center(
+        target, zoom: proxy.zoomLevel, pitch: proxy.pitch, direction: proxy.direction)
+    }
+    camera.animated = animated
+  }
+
   func endPreview() {
     previewTrips = []
     previewLabels = []
@@ -553,6 +657,7 @@ struct CarPlayMapView: View {
       RoutePreviewLayers(
         trips: map.previewTrips, selected: map.selectedRoute, labels: map.previewLabels)
     }
+    .onMapViewProxyUpdate { [map] proxy in map.proxy = proxy }
     // Insets of the whole screen rather than ferrostar's of the safe area, so the map doesn't
     // recenter as CarPlay's bars come and go.
     .environment(\.mapContentInset, map.previewInset ?? .zero)
@@ -577,6 +682,18 @@ extension GeometryProxy {
     CGSize(
       width: size.width + safeAreaInsets.leading + safeAreaInsets.trailing,
       height: size.height + safeAreaInsets.top + safeAreaInsets.bottom)
+  }
+}
+
+extension MapViewCamera {
+  /// Following us, rather than where the map was moved to.
+  fileprivate var isFollowing: Bool {
+    switch state {
+    case .trackingUserLocation, .trackingUserLocationWithHeading, .trackingUserLocationWithCourse:
+      true
+    case .centered, .rect, .showcase:
+      false
+    }
   }
 }
 
