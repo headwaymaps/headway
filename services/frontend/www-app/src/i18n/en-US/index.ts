@@ -19,6 +19,7 @@ export default {
     'Unable to get directions for this trip — {message}',
   try_driving_directions: 'Try driving directions instead?',
   where_to_question: 'Where to?',
+  place_load_error: 'Sorry, unable to load this place.',
   show_$kind: 'Show {kind}',
   place_kinds: {
     trash: 'Trash can | Trash cans',

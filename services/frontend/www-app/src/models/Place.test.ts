@@ -1,8 +1,22 @@
 import { describe, expect, test } from 'vitest';
 import { LngLat } from 'maplibre-gl';
-import Place, { PlaceId } from './Place';
+import Place, { PlaceId, PlaceStorage } from './Place';
 import OSMID from './OSMID';
 import PlaceKind from './PlaceKind';
+
+test('a place preview is available before its details resolve', async () => {
+  const preview = Place.bareLocation(new LngLat(-122.3, 47.6));
+  const details = new Place(preview.id, preview.point, undefined, {
+    name: 'Coffee shop',
+  });
+  let resolveDetails!: (place: Place) => void;
+  const pending = new Promise<Place>((resolve) => (resolveDetails = resolve));
+  PlaceStorage.preview(preview, pending);
+  expect(PlaceStorage.takePreview(preview.serializedId())).toBe(preview);
+  const loaded = PlaceStorage.fetchFromSerializedId(preview.serializedId());
+  resolveDetails(details);
+  expect(await loaded).toBe(details);
+});
 
 test('PlaceId.gid', () => {
   expect(PlaceId.gid('openstreetmap:venue:way/206623301').serialized()).toBe(

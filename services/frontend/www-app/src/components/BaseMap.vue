@@ -62,7 +62,7 @@ import Config from 'src/utils/Config';
 import { mapFeatureToPlace } from 'src/utils/models';
 import { debounce } from 'lodash';
 import { medallionGrowth } from 'src/utils/Markers';
-import Place, { PlaceId } from 'src/models/Place';
+import Place, { PlaceId, PlaceStorage } from 'src/models/Place';
 import PlaceKindLayer from 'src/models/PlaceKindLayer';
 import TripLayerId from 'src/models/TripLayerId';
 import env from 'src/utils/env';
@@ -448,6 +448,20 @@ export default defineComponent({
         return;
       }
       const feature = event.features[0]!;
+      if (!this.placeSelectionHandler) {
+        const { coordinates } = feature.geometry as GeoJSON.Point;
+        const point = LngLat.convert(coordinates as [number, number]);
+        const preview = new Place(PlaceId.location(point), point, undefined, {
+          name: feature.properties?.name,
+        });
+        const details = mapFeatureToPlace(feature).then(
+          (place) => place ?? PlaceStorage.fetchFromId(preview.id),
+          () => PlaceStorage.fetchFromId(preview.id),
+        );
+        PlaceStorage.preview(preview, details);
+        this.selectPlace(preview.id);
+        return;
+      }
       const place = await mapFeatureToPlace(feature);
       if (place?.id.gid) {
         this.selectPlace(PlaceId.gid(place.id.gid));

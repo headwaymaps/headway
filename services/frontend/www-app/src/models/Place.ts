@@ -115,10 +115,30 @@ export class PlaceStorage {
   /// duplicated keys. I don't think "hashable" works how I expected.
   ///     static cache = new Map<PlaceId, Place>();
   static cache = new Map<string, Place>();
+  private static previews = new Map<string, Place>();
+  private static pending = new Map<string, Promise<Place>>();
+
+  /// A selection can be drawn before its full details have been fetched.
+  static preview(place: Place, details?: Promise<Place>): void {
+    const key = place.serializedId();
+    this.previews.set(key, place);
+    if (details) this.pending.set(key, details);
+  }
+
+  static takePreview(id: string): Place | undefined {
+    const preview = this.previews.get(id);
+    this.previews.delete(id);
+    return preview;
+  }
 
   public static async fetchFromSerializedId(
     serializedId: string,
   ): Promise<Place> {
+    const pending = this.pending.get(serializedId);
+    if (pending) {
+      this.pending.delete(serializedId);
+      return pending;
+    }
     const id = PlaceId.deserialize(serializedId);
     return PlaceStorage.fetchFromId(id);
   }

@@ -58,7 +58,7 @@
 <script lang="ts">
 import { getBaseMap } from 'src/components/BaseMap.vue';
 import SearchBox from 'src/components/SearchBox.vue';
-import Place from 'src/models/Place';
+import Place, { PlaceStorage } from 'src/models/Place';
 import Config from 'src/utils/Config';
 import { defineComponent } from 'vue';
 
@@ -79,6 +79,7 @@ export default defineComponent({
   methods: {
     searchBoxDidSelectPlace(place?: Place) {
       if (place) {
+        PlaceStorage.preview(place);
         this.$router.push(`/place/${place.urlEncodedId()}`);
       }
     },

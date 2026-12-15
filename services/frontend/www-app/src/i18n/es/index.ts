@@ -1,6 +1,7 @@
 export default {
   view_in_osm: 'Ver esto en OpenStreetMap',
   where_to_question: '¿adonde?',
+  place_load_error: 'Lo sentimos, no se pudo cargar este lugar.',
   show_$kind: 'Mostrar {kind}',
   place_kinds: {
     trash: 'Papelera | Papeleras',
