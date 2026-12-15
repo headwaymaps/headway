@@ -31,6 +31,9 @@ struct AppWithEnv: View {
   @State
   var isMapRevealed = false
 
+  @State
+  var isMapReady = false
+
   var body: some View {
     ZStack {
       if isLoaded {
@@ -44,8 +47,9 @@ struct AppWithEnv: View {
           }
       }
       if !isMapRevealed {
-        LoadingView(error: error)
-          .transition(.opacity)
+        LoadingView(error: error, isMapReady: isMapReady) {
+          isMapRevealed = true
+        }
       }
     }.task {
       do {
@@ -58,10 +62,8 @@ struct AppWithEnv: View {
   }
 
   func revealMap() {
-    guard !isMapRevealed else { return }
-    withAnimation(.easeOut(duration: 0.3)) {
-      isMapRevealed = true
-    }
+    guard !isMapReady else { return }
+    isMapReady = true
   }
 }
 
@@ -106,27 +108,70 @@ enum AppStartup {
 /// Continues the launch screen while the app and map load.
 struct LoadingView: View {
   let error: Swift.Error?
+  let isMapReady: Bool
+  let didReveal: () -> Void
 
-  @State
-  var showsProgress = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var showsProgress = false
+  @State private var scale: CGFloat = 0.03
+  @State private var opening: CGFloat = 0
+  @State private var isDeparting = false
+
+  // The launch glyph is 88 × 104⅔ points; its transparent windshield is centered at y = 44.
+  private let glyphSize = CGSize(width: 88, height: 314.0 / 3)
+  private let windshield = CGRect(x: 26.0 / 3, y: 76.0 / 3, width: 213.0 / 3, height: 112.0 / 3)
 
   var body: some View {
-    ZStack {
-      Color("LaunchScreenBackgroundColor")
-      // Centered on the full screen, as the launch screen centers it.
-      Image("LaunchGlyph")
-        .overlay(alignment: .bottom) {
-          status
-            .frame(width: 300)
-            .fixedSize(horizontal: false, vertical: true)
-            .alignmentGuide(.bottom) { _ in -24 }
+    GeometryReader { geometry in
+      let size = geometry.size
+      let exitScale = max(size.width / windshield.width, size.height / windshield.height) * 1.1
+      let offsetY = (glyphSize.height / 2 - windshield.midY) * scale
+      ZStack {
+        WindshieldBackdrop(scale: scale, opening: opening, windshield: windshield)
+          .fill(Color("LaunchScreenBackgroundColor"), style: FillStyle(eoFill: true))
+        Image("LaunchGlyph")
+          .resizable()
+          .frame(width: glyphSize.width, height: glyphSize.height)
+          .scaleEffect(scale)
+          .offset(y: offsetY)
+        status
+          .frame(width: 300)
+          .offset(y: 100)
+          .opacity(isDeparting ? 0 : 1)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .onChange(of: isMapReady) { ready in
+        if ready { depart(exitScale: exitScale) }
+      }
+      .onAppear {
+        if isMapReady {
+          depart(exitScale: exitScale)
+        } else if reduceMotion {
+          scale = 1
+        } else {
+          withAnimation(.easeOut(duration: 8)) { scale = 1.5 }
         }
+      }
     }
     .ignoresSafeArea()
     .task {
       try? await Task.sleep(for: .seconds(1.5))
       withAnimation { showsProgress = true }
     }
+  }
+
+  private func depart(exitScale: CGFloat) {
+    guard !isDeparting else { return }
+    isDeparting = true
+    if reduceMotion {
+      didReveal()
+      return
+    }
+    withAnimation(.easeIn(duration: 0.3)) {
+      scale = exitScale
+      opening = 1
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { didReveal() }
   }
 
   @ViewBuilder
@@ -144,6 +189,31 @@ struct LoadingView: View {
       ProgressView()
         .transition(.opacity)
     }
+  }
+}
+
+/// Covers the map except for the expanding windshield while the bus drives toward us.
+private struct WindshieldBackdrop: Shape {
+  var scale: CGFloat
+  var opening: CGFloat
+  let windshield: CGRect
+
+  var animatableData: AnimatablePair<CGFloat, CGFloat> {
+    get { AnimatablePair(scale, opening) }
+    set { scale = newValue.first; opening = newValue.second }
+  }
+
+  func path(in rect: CGRect) -> Path {
+    var path = Path()
+    path.addRect(rect)
+    let windowSize = CGSize(
+      width: windshield.width * scale * opening,
+      height: windshield.height * scale * opening)
+    let window = CGRect(
+      x: rect.midX - windowSize.width / 2, y: rect.midY - windowSize.height / 2,
+      width: windowSize.width, height: windowSize.height)
+    path.addRoundedRect(in: window, cornerSize: CGSize(width: 2 * scale, height: 2 * scale))
+    return path
   }
 }
 
