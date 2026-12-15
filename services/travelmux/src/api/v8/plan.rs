@@ -32,7 +32,7 @@ use crate::util::{
 use crate::valhalla::valhalla_api;
 use crate::valhalla::valhalla_api::{LonLat, ManeuverType};
 use crate::valhalla::ValhallaRouter;
-use crate::{DistanceUnit, Error, TravelMode};
+use crate::{DistanceUnit, Error, MeasurementSystem, TravelMode};
 use futures::future::join_all;
 
 #[derive(Debug, Deserialize, Clone, PartialEq)]
@@ -819,6 +819,14 @@ pub struct Maneuver {
     pub duration_seconds: f64,
     pub r#type: ManeuverType,
     pub verbal_post_transition_instruction: Option<String>,
+    /// Spoken just before the maneuver, e.g. "Turn left onto Main Street."
+    #[serde(skip_serializing)]
+    pub verbal_pre_transition_instruction: Option<String>,
+    /// Spoken well ahead of the maneuver, after the distance to it.
+    #[serde(skip_serializing)]
+    pub verbal_transition_alert_instruction: Option<String>,
+    #[serde(skip_serializing)]
+    pub measurement_system: MeasurementSystem,
     /// `[lon, lat]`.
     #[serde(serialize_with = "serialize_point_as_lon_lat_pair")]
     pub start_point: Point,
@@ -828,7 +836,12 @@ pub struct Maneuver {
 
 impl Maneuver {
     /// Arriving at `at`, after `before`.
-    fn arrival(instruction: &str, at: Point, before: &[Maneuver]) -> Self {
+    fn arrival(
+        instruction: &str,
+        at: Point,
+        before: &[Maneuver],
+        measurement_system: MeasurementSystem,
+    ) -> Self {
         let bearing = before
             .last()
             .and_then(|maneuver| bearing_at_end(&maneuver.geometry))
@@ -840,6 +853,9 @@ impl Maneuver {
             duration_seconds: 0.0,
             r#type: ManeuverType::Destination,
             verbal_post_transition_instruction: None,
+            verbal_pre_transition_instruction: Some(instruction.to_string()),
+            verbal_transition_alert_instruction: Some(instruction.to_string()),
+            measurement_system,
             start_point: at,
             geometry: LineString::new(vec![at.into()]),
             bearing_before: bearing,
@@ -870,6 +886,9 @@ impl Maneuver {
             r#type: valhalla.r#type,
             start_point: Point(leg_geometry[valhalla.begin_shape_index as usize]),
             verbal_post_transition_instruction: valhalla.verbal_post_transition_instruction,
+            verbal_pre_transition_instruction: valhalla.verbal_pre_transition_instruction,
+            verbal_transition_alert_instruction: valhalla.verbal_transition_alert_instruction,
+            measurement_system: units.measurement_system(),
             distance_meters: convert_to_meters(valhalla.length, units),
             bearing_before,
             bearing_after,
@@ -888,19 +907,26 @@ impl Maneuver {
             .relative_direction
             .unwrap_or(gtfs_graphql::RelativeDirection::Continue);
         let street_name = otp.street_name.clone().unwrap_or_default();
+        let has_generated_name = otp.bogus_name.unwrap_or(false);
         let distance_meters = otp.distance.unwrap_or(0.0);
 
+        // OTP names unnamed ways by their kind, e.g. "sidewalk".
+        let spoken_street_name = if has_generated_name {
+            format!("the {street_name}")
+        } else {
+            street_name.clone()
+        };
         let instruction = maneuver_instruction(
             leg.mode.as_ref(),
             relative_direction,
             otp.absolute_direction,
-            &street_name,
+            &spoken_street_name,
         );
 
         let verbal_post_transition_instruction =
             build_verbal_post_transition_instruction(distance_meters, instruction_units);
 
-        let street_names = if otp.bogus_name.unwrap_or(false) {
+        let street_names = if has_generated_name {
             None
         } else {
             Some(vec![street_name])
@@ -920,6 +946,9 @@ impl Maneuver {
         };
 
         Self {
+            verbal_pre_transition_instruction: instruction.clone(),
+            verbal_transition_alert_instruction: instruction.clone(),
+            measurement_system: instruction_units.measurement_system(),
             instruction,
             r#type: relative_direction.into(),
             street_names,
@@ -1059,7 +1088,12 @@ impl Leg {
                     otp_step.relative_direction == Some(gtfs_graphql::RelativeDirection::Depart);
                 if departs && !maneuvers.is_empty() {
                     let at = Point::new(otp_step.lon.unwrap_or(0.0), otp_step.lat.unwrap_or(0.0));
-                    maneuvers.push(Maneuver::arrival("Arrive at your stop.", at, &maneuvers));
+                    maneuvers.push(Maneuver::arrival(
+                        "Arrive at your stop.",
+                        at,
+                        &maneuvers,
+                        instruction_units.measurement_system(),
+                    ));
                 }
                 let step_geometry = segmenter
                     .next_segment(otp_step.distance.unwrap_or(0.0))
@@ -1086,6 +1120,7 @@ impl Leg {
                     "Arrive at your destination.",
                     to_place.location,
                     &maneuvers,
+                    instruction_units.measurement_system(),
                 ));
             }
 
@@ -1695,6 +1730,9 @@ mod tests {
             duration_seconds: 0.0,
             r#type: ManeuverType::Start,
             verbal_post_transition_instruction: None,
+            verbal_pre_transition_instruction: None,
+            verbal_transition_alert_instruction: None,
+            measurement_system: MeasurementSystem::Imperial,
             start_point: geometry.points().next().unwrap(),
             bearing_before: 0,
             bearing_after: 0,

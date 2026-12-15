@@ -103,7 +103,7 @@ mod tests {
         let banner_instruction = &banner_instructions[0];
         assert_relative_eq!(banner_instruction.distance_along_geometry, 19.15);
         let primary = &banner_instruction.primary;
-        assert_eq!(primary.text, "Turn right onto path.");
+        assert_eq!(primary.text, "Turn right onto the path.");
 
         let Some(osrm_api::BannerComponent::Text(first_component)) = &primary.components.first()
         else {
@@ -114,7 +114,7 @@ mod tests {
         };
         assert_eq!(
             first_component.text,
-            Some("Turn right onto path.".to_string())
+            Some("Turn right onto the path.".to_string())
         );
 
         let step_maneuver = &first_step.maneuver;
@@ -193,6 +193,59 @@ mod tests {
         assert_eq!(
             step_maneuver.location,
             geo::point!(x: -122.339216, y: 47.575836)
+        );
+    }
+
+    #[test]
+    fn voice_instructions_from_valhalla() {
+        let stubbed_response =
+            File::open("tests/fixtures/requests/valhalla_auto_route.json").unwrap();
+        let valhalla: valhalla_api::RouteResponse =
+            serde_json::from_reader(BufReader::new(stubbed_response)).unwrap();
+        let valhalla_response_result = valhalla_api::ValhallaRouteResponseResult::Ok(valhalla);
+        let plan_response =
+            PlanResponseOk::from_valhalla("valhalla", TravelMode::Car, valhalla_response_result)
+                .unwrap();
+        let directions_response = DirectionsResponseOk::from(plan_response);
+        let steps = &directions_response.routes[0].legs[0].steps;
+
+        let spoken = |step: &osrm_api::RouteStep| -> Vec<(f64, String)> {
+            step.voice_instructions
+                .iter()
+                .map(|v| {
+                    (
+                        (v.distance_along_geometry * 10.0).round() / 10.0,
+                        v.announcement.clone(),
+                    )
+                })
+                .collect()
+        };
+        assert_eq!(
+            spoken(&steps[0]),
+            [
+                (1760.6, "Drive north on WA 99, SR 99.".to_string()),
+                (
+                    628.7,
+                    "In a half mile, keep left to stay on WA 99.".to_string()
+                ),
+                (179.6, "Keep left to stay on WA 99.".to_string()),
+            ]
+        );
+        assert_eq!(
+            spoken(&steps[1]),
+            [
+                (6860.3, "Continue for 4 miles.".to_string()),
+                (
+                    645.9,
+                    "In a half mile, your destination will be on the right.".to_string()
+                ),
+                (184.5, "Your destination is on the right.".to_string()),
+            ]
+        );
+        assert!(steps[2].voice_instructions.is_empty());
+        assert_eq!(
+            steps[0].voice_instructions[0].ssml_announcement,
+            "<speak>Drive north on WA 99, SR 99.</speak>"
         );
     }
 }
