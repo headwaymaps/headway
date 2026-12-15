@@ -454,12 +454,13 @@ private func logFailure(_ success: Bool, _ error: Error?) {
 @MainActor
 final class CarPlayMap: ObservableObject {
   /// Top down, following us, for when we're not navigating.
-  static let browsingCamera = MapViewCamera.trackUserLocationWithCourse(zoom: 16, pitch: 0)
+  static let browsingCamera = MapViewCamera.trackUserLocationWithCourse(
+    zoom: startingZoom, pitch: 0)
 
-  /// Starts where we last were, so the map doesn't fly in from 0,0 before following us.
-  @Published var camera: MapViewCamera =
-    CLLocationManager().location.map { .center($0.coordinate, zoom: 16) }
-    ?? browsingCamera
+  /// Where we last were, so the map doesn't fly in from 0,0 before following us.
+  let startingCoordinate: CLLocationCoordinate2D?
+  static let startingZoom: Double = 16
+  @Published var camera: MapViewCamera
   @Published var navigationState: NavigationState?
   /// The map as drawn, for moving it by screen points.
   var proxy: MapViewProxy?
@@ -494,6 +495,9 @@ final class CarPlayMap: ObservableObject {
 
   init(window: CPWindow) {
     self.window = window
+    startingCoordinate = CLLocationManager().location?.coordinate
+    camera =
+      startingCoordinate.map { .center($0, zoom: Self.startingZoom) } ?? Self.browsingCamera
   }
 
   /// The column of map buttons, below the space CarPlay leaves above them.
@@ -657,6 +661,7 @@ struct CarPlayMapView: View {
       RoutePreviewLayers(
         trips: map.previewTrips, selected: map.selectedRoute, labels: map.previewLabels)
     }
+    .mapStart(at: map.startingCoordinate, zoom: CarPlayMap.startingZoom)
     .onMapViewProxyUpdate { [map] proxy in map.proxy = proxy }
     // Insets of the whole screen rather than ferrostar's of the safe area, so the map doesn't
     // recenter as CarPlay's bars come and go.

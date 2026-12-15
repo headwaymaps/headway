@@ -305,14 +305,28 @@ final class NavigationSession: ObservableObject {
 }
 
 extension TravelMode {
+  var navigationZoom: Double {
+    switch self {
+    case .car, .transit: 17
+    case .bike, .walk: 18
+    }
+  }
+
   /// The camera that follows the rider while navigating.
   var navigationCamera: MapViewCamera {
-    let zoom: Double =
-      switch self {
-      case .car, .transit: 17
-      case .bike, .walk: 18
-      }
-    return .automotiveNavigation(zoom: zoom)
+    .automotiveNavigation(zoom: navigationZoom)
+  }
+}
+
+extension View {
+  /// Opens the map at `coordinate`, rather than 0,0.
+  func mapStart(at coordinate: CLLocationCoordinate2D?, zoom: Double) -> some View {
+    unsafeMapViewControllerModifier { controller in
+      // The map's `camera` is applied asynchronously, and is dropped if the style loads first, when
+      // ferrostar starts following us.
+      guard let coordinate, controller.mapView.style == nil else { return }
+      controller.mapView.setCenter(coordinate, zoomLevel: zoom, animated: false)
+    }
   }
 }
 
@@ -321,6 +335,7 @@ struct MENavigationView: View {
   let stopNavigation: (_ didComplete: Bool) -> Void
   let navigationCamera: MapViewCamera
   let bikeParking: BikeParkingLayer?
+  private let startingCoordinate: CLLocationCoordinate2D
 
   @ObservedObject private var session: NavigationSession
   @State private var camera: MapViewCamera
@@ -338,14 +353,15 @@ struct MENavigationView: View {
       ? BikeParkingLayer(identifier: "navigation-bike-parking", stops: session.stops) : nil
     self.session = session
 
-    // I'd prefer to start navigation from "within" the current map, rather than popping a sheet with a new modal on it,
-    // but to at least keep up the illusion of consistency, we start the new map with the same camera as the old camera.
-    // NOTE: This still feels a little glitchy, beyond just the animation of presenting the sheet, the new map has to load
-    // in all the layers, so there's a little delay as the image in the newlyl popped "navigation" map catches up visually
-    // with the presented "MapView".
-    // Adding to this, there's also a zoom as we start the trip: zomming from "trip overview" to the "current location".
-    let currentCamera = Env.current.getMapCamera()!
-    _camera = State(initialValue: .center(currentCamera.centerCoordinate, zoom: 18))
+    let location =
+      session.navigationState?.preferredUserLocation?.clLocation
+      ?? CLLocation(
+        latitude: session.route.geometry[0].lat, longitude: session.route.geometry[0].lng)
+    self.startingCoordinate = location.coordinate
+    _camera = State(
+      initialValue: .center(
+        location.coordinate, zoom: session.travelMode.navigationZoom,
+        direction: max(0, location.course)))
   }
 
   var body: some View {
@@ -389,6 +405,7 @@ struct MENavigationView: View {
     }
 
     return mapView.navigationMapViewRouteOverlay(routeOverlay: NavigationRouteLayer.overlay)
+      .mapStart(at: startingCoordinate, zoom: session.travelMode.navigationZoom)
       .navigationViewProgressView({
         (navigationState: NavigationState?, onTapExit: (() -> Void)?) -> AnyView in
         if case .navigating = navigationState?.tripState,

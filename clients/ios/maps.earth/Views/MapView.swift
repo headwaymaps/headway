@@ -249,7 +249,6 @@ extension MapViewWrapper: UIViewRepresentable {
     mlnMapView.addGestureRecognizer(longPressGesture)
 
     Env.current.getMapFocus = { LngLat(coord: mlnMapView.centerCoordinate) }
-    Env.current.getMapCamera = { (mlnMapView.camera.copy() as! MLNMapCamera) }
     Env.current.getMapView = { mlnMapView }
     Env.current.refreshMap = { [weak mlnMapView] bounds in
       guard let mapView = mlnMapView else { return }
