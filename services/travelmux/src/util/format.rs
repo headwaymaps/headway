@@ -18,7 +18,7 @@ pub fn format_meters(meters: f64, output_system: MeasurementSystem) -> String {
             } else {
                 let kilometers = meters / 1000.0;
                 if meters < 9950.0 {
-                    format!("{kilometers:.1} kilometers")
+                    format!("{} kilometers", one_decimal(kilometers))
                 } else {
                     format!("{kilometers:.0} kilometers")
                 }
@@ -44,13 +44,22 @@ pub fn format_meters(meters: f64, output_system: MeasurementSystem) -> String {
                 if (0.95..1.1).contains(&miles) {
                     "1 mile".to_string()
                 } else if miles < 9.95 {
-                    format!("{miles:.1} miles")
+                    format!("{} miles", one_decimal(miles))
                 } else {
                     format!("{:.0} miles", miles.round())
                 }
             }
         }
     }
+}
+
+/// Formats to one decimal place, dropping a trailing ".0".
+fn one_decimal(value: f64) -> String {
+    let formatted = format!("{value:.1}");
+    formatted
+        .strip_suffix(".0")
+        .map(str::to_string)
+        .unwrap_or(formatted)
 }
 
 #[cfg(test)]
@@ -85,6 +94,10 @@ mod tests {
         assert_eq!(
             format_meters(1100.0, MeasurementSystem::Metric),
             "1.1 kilometers"
+        );
+        assert_eq!(
+            format_meters(1959.0, MeasurementSystem::Metric),
+            "2 kilometers"
         );
         assert_eq!(
             format_meters(9940.0, MeasurementSystem::Metric),
@@ -137,6 +150,10 @@ mod tests {
         assert_eq!(
             format_meters(2000.0, MeasurementSystem::Imperial),
             "1.2 miles"
+        );
+        assert_eq!(
+            format_meters(3218.0, MeasurementSystem::Imperial),
+            "2 miles"
         );
         assert_eq!(
             format_meters(16000.0, MeasurementSystem::Imperial),
