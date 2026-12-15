@@ -1,6 +1,22 @@
 export default {
   view_in_osm: 'Ver esto en OpenStreetMap',
   where_to_question: '¿adonde?',
+  show_$kind: 'Mostrar {kind}',
+  place_kinds: {
+    trash: 'Papelera | Papeleras',
+    'drinking-water': 'Fuente de agua potable | Fuentes de agua potable',
+    bathroom: 'Baño público | Baños públicos',
+    atm: 'Cajero automático | Cajeros automáticos',
+    recycling: 'Reciclaje | Reciclaje',
+    'post-box': 'Buzón | Buzones',
+    parking: 'Estacionamiento | Estacionamientos',
+    'bike-parking':
+      'Estacionamiento de bicicletas | Estacionamientos de bicicletas',
+    'ev-charging': 'Carga de coches eléctricos | Carga de coches eléctricos',
+    playground: 'Parque infantil | Parques infantiles',
+    'picnic-area': 'Zona de picnic | Zonas de picnic',
+    'dog-park': 'Parque para perros | Parques para perros',
+  },
   transit_unsupported_header:
     'Aún no hay indicaciones de transporte público aquí',
   transit_unsupported_available_in_$areas:

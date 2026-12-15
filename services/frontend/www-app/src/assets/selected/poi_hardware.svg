@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="75" height="75" viewBox="-3 -3 32 32">
+<defs><linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eb4c7c"/><stop offset="1" stop-color="#a1127f"/></linearGradient></defs>
+<circle cx="13" cy="13.90" r="11.799999999999999" fill="#000" opacity="0.10"/>
+<circle cx="13" cy="13.60" r="11.399999999999999" fill="#000" opacity="0.18"/>
+<path transform="translate(13 13.60)" d="M-4.73 10.15C-2.73 11.08 -1.5 12.10 -.6 13.70Q0 14.70 .6 13.70C1.5 12.10 2.73 11.08 4.73 10.15z" fill="#000" opacity="0.18"/>
+<circle cx="13" cy="13.00" r="11.2" fill="#fff"/>
+<path transform="translate(13 13.00)" d="M-4.73 10.15C-2.73 11.08 -1.5 12.10 -.6 13.70Q0 14.70 .6 13.70C1.5 12.10 2.73 11.08 4.73 10.15z" fill="#fff"/>
+<circle cx="13" cy="13.00" r="9.6" fill="url(#enamel)"/>
+<g fill="#fff" transform="translate(6.70 6.70) scale(0.840)"><g transform="rotate(45 7.5 7.5)"><path d="M11.4 .9H9.2V1.5H5.6C3.4 1.5 1.9 2.7 1.1 4.9C2.6 4.2 3.8 4.1 5.2 4.6H9.2V5.2H11.4z"/><path d="M6.9 4V14.6" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></g></g>
+</svg>

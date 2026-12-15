@@ -2,14 +2,18 @@ import { localizeAddress, DistanceUnits } from '../utils/models';
 import PeliasClient from 'src/services/PeliasClient';
 import { LngLat, LngLatBounds } from 'maplibre-gl';
 import OSMID from './OSMID';
+import PlaceKind from './PlaceKind';
 
 /// PlaceId can be either a LngLat or a gid (but not both).
 type GID = string;
 export class PlaceId {
   public readonly location?: LngLat | undefined;
   public readonly gid?: GID | undefined;
+  /// What kind of place it is, when it was found by searching for that kind.
+  public readonly kind?: PlaceKind | undefined;
 
-  constructor(location?: LngLat, gid?: GID) {
+  constructor(location?: LngLat, gid?: GID, kind?: PlaceKind) {
+    this.kind = kind;
     if (location) {
       this.location = location;
     } else if (gid) {
@@ -19,20 +23,19 @@ export class PlaceId {
     }
   }
 
-  static location(location: LngLat): PlaceId {
-    return new PlaceId(location, undefined);
+  static location(location: LngLat, kind?: PlaceKind): PlaceId {
+    return new PlaceId(location, undefined, kind);
   }
 
-  static gid(gid: GID): PlaceId {
-    return new PlaceId(undefined, gid);
+  static gid(gid: GID, kind?: PlaceKind): PlaceId {
+    return new PlaceId(undefined, gid, kind);
   }
 
   serialized(): string {
-    if (this.location) {
-      return `${this.location.lat},${this.location.lng}`;
-    } else {
-      return this.gid!;
-    }
+    const place = this.location
+      ? `${this.location.lat},${this.location.lng}`
+      : this.gid!;
+    return this.kind ? `${place},${this.kind.id}` : place;
   }
 
   public urlEncoded(): string {
@@ -45,11 +48,15 @@ export class PlaceId {
   }
 
   public static deserialize(serialized: string): PlaceId {
-    const location = PlaceId.parseLocation(serialized);
+    const kind = PlaceKind.all.find(({ id }) => serialized.endsWith(`,${id}`));
+    const place = kind
+      ? serialized.slice(0, -`,${kind.id}`.length)
+      : serialized;
+    const location = PlaceId.parseLocation(place);
     if (location) {
-      return PlaceId.location(location);
+      return PlaceId.location(location, kind);
     } else {
-      return PlaceId.gid(serialized);
+      return PlaceId.gid(place, kind);
     }
   }
 
@@ -140,12 +147,25 @@ export class PlaceStorage {
         // presumably if it was a gid, we'd hit something in pelias
         throw new Error(`missing location for id: ${id}`);
       }
-      const place = Place.bareLocation(id.location);
+      const place = new Place(id, id.location, undefined, {
+        name: id.kind?.name,
+      });
       this.cache.set(cacheKey, place);
       return place;
     }
 
-    const place = Place.fromFeature(id, feature);
+    let place = Place.fromFeature(id, feature);
+
+    if (id.location && id.kind) {
+      // Only the surroundings of what was found there apply.
+      const { countryCode, address, area } = place;
+      place = new Place(id, id.location, undefined, {
+        name: id.kind.name,
+        countryCode,
+        address: address ?? undefined,
+        area,
+      });
+    }
 
     // if user clicked on location, keep that precise location
     if (id.location) {

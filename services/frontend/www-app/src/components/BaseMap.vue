@@ -28,6 +28,7 @@
 import { defineComponent } from 'vue';
 import ScaleControl from 'src/ui/ScaleControl';
 import {
+  LngLat,
   AttributionControl,
   GeoJSONSource,
   Map as MaplibreMap,
@@ -45,7 +46,6 @@ import type {
   FlyToOptions,
   LayerSpecification,
   LineLayerSpecification,
-  LngLat,
   LngLatBounds,
   LngLatBoundsLike,
   LngLatLike,
@@ -61,7 +61,9 @@ import Prefs from 'src/utils/Prefs';
 import Config from 'src/utils/Config';
 import { mapFeatureToPlace } from 'src/utils/models';
 import { debounce } from 'lodash';
+import { medallionGrowth } from 'src/utils/Markers';
 import Place, { PlaceId } from 'src/models/Place';
+import PlaceKindLayer from 'src/models/PlaceKindLayer';
 import TripLayerId from 'src/models/TripLayerId';
 import env from 'src/utils/env';
 import WrapperControl from 'src/ui/WrapperControl';
@@ -173,6 +175,7 @@ export interface BaseMapInterface {
   hasMarker(key: string): boolean;
   removeMarker: (key: string) => void;
   removeAllMarkers: () => void;
+  releaseMarker: (key: string) => void;
   removeMarkersExcept: (keys: string[]) => void;
   pushLayer: (
     key: TripLayerId,
@@ -303,6 +306,7 @@ export default defineComponent({
       hasMarker: this.hasMarker,
       removeMarker: this.removeMarker,
       removeAllMarkers: this.removeAllMarkers,
+      releaseMarker: this.releaseMarker,
       removeMarkersExcept: this.removeMarkersExcept,
       pushLayer: this.pushLayer,
       pushTripLayer: this.pushTripLayer,
@@ -393,6 +397,15 @@ export default defineComponent({
     const closeContextMenu = () => (this.contextMenu = null);
     map.on('click', closeContextMenu);
     map.on('movestart', closeContextMenu);
+    const growMedallions = () =>
+      map
+        .getContainer()
+        .style.setProperty(
+          '--medallion-growth',
+          `${medallionGrowth(map.getZoom())}`,
+        );
+    map.on('zoom', growMedallions);
+    growMedallions();
     map.on('mouseup', () => clearAllTimeouts());
     map.on('mousemove', () => clearAllTimeouts());
     map.on('touchend', () => clearAllTimeouts());
@@ -434,17 +447,21 @@ export default defineComponent({
         console.warn('poi_click without features');
         return;
       }
-      const place = await mapFeatureToPlace(event.features[0]!);
+      const feature = event.features[0]!;
+      const place = await mapFeatureToPlace(feature);
       if (place?.id.gid) {
         this.selectPlace(PlaceId.gid(place.id.gid));
       } else {
         // There are certain OSM features that fail to reverse-geocode - maybe OSM
-        // entities which aren't in pelias? In that case, we just use the lng/lat
+        // entities which aren't in pelias? In that case, we just use its lng/lat
         // so the person can still get routing directions to it.
         console.warn(
           'Could not canonicalize map feature, falling back to lon/lat',
         );
-        this.selectPlace(PlaceId.location(event.lngLat));
+        const { coordinates } = feature.geometry as GeoJSON.Point;
+        this.selectPlace(
+          PlaceId.location(LngLat.convert(coordinates as [number, number])),
+        );
       }
     });
 
@@ -467,6 +484,7 @@ export default defineComponent({
             this.setCursor('');
           });
           this.on('click', layer.id, (event) => {
+            if (PlaceKindLayer.covers(map, event.point)) return;
             if (event.features && event.features[0]) {
               this.touchHandlers
                 .get('poi_click')
@@ -523,6 +541,9 @@ export default defineComponent({
     removeAllMarkers() {
       this.markers.forEach((marker) => marker.remove());
       this.markers = new Map();
+    },
+    releaseMarker(key: string) {
+      this.markers.delete(key);
     },
     removeMarkersExcept(keys: string[]) {
       this.markers.forEach((marker, key) => {

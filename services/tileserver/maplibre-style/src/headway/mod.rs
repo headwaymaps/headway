@@ -608,6 +608,10 @@ pub fn style(version: Version) -> Style {
         .text_color(hex!(0x663333))
         .text_halo(rgba!(255, 255, 255, 0.7), 1.0);
 
+    if version == Version::V5 {
+        pois::add_selected_layer(&mut style, openmaptiles.poi());
+    }
+
     style.validate();
     style
 }

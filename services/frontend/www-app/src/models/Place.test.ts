@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { LngLat } from 'maplibre-gl';
 import Place, { PlaceId } from './Place';
 import OSMID from './OSMID';
+import PlaceKind from './PlaceKind';
 
 test('PlaceId.gid', () => {
   expect(PlaceId.gid('openstreetmap:venue:way/206623301').serialized()).toBe(
@@ -23,6 +24,22 @@ test('PlaceId.gid', () => {
   expect(PlaceId.urlDecoded('openstreetmap%3Avenue%3Away%2F206623301')).toEqual(
     PlaceId.gid('openstreetmap:venue:way/206623301'),
   );
+});
+
+test('PlaceId.gid of a known kind', () => {
+  const parking = PlaceKind.withId('parking')!;
+  const id = PlaceId.gid('openstreetmap:venue:way/1234', parking);
+  expect(id.serialized()).toBe('openstreetmap:venue:way/1234,parking');
+  expect(PlaceId.deserialize(id.serialized())).toEqual(id);
+  expect(id.osmVenueId()).toEqual(OSMID.way(1234));
+});
+
+test('PlaceId.location of a known kind', () => {
+  const trash = PlaceKind.withId('trash')!;
+  const id = PlaceId.location(new LngLat(12.3, 45.6), trash);
+  expect(id.serialized()).toBe('45.6,12.3,trash');
+  expect(PlaceId.deserialize('45.6,12.3,trash')).toEqual(id);
+  expect(PlaceId.deserialize('45.6,12.3,bogus').location).toBeUndefined();
 });
 
 test('PlaceId.location', () => {

@@ -25,6 +25,7 @@ public class HeadwayProfile extends OpenMapTilesProfile {
     Roundabouts.tagJunctions(source, features);
     tagFootways(source, features);
     Pois.tagMajorParks(source, features);
+    Pois.tagCuisine(source, features);
   }
 
   /**

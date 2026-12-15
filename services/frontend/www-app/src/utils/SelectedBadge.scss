@@ -1,0 +1,50 @@
+@use 'sass:math';
+
+// The medallion of the place being looked at, raised so that its tail ends on the place.
+// generate-medallions.py draws it this size, with the tail's tip this far below its center.
+$size: 75px;
+$rise: 33.3px;
+$growth: 1.875;
+
+.selected-badge {
+  width: 0;
+  height: 0;
+  pointer-events: none;
+
+  img {
+    position: absolute;
+    left: -$size * 0.5;
+    top: -$rise - $size * 0.5;
+    width: $size;
+    height: $size;
+    transform-origin: 50% ($size * 0.5 + $rise);
+    scale: var(--medallion-growth);
+    animation: selected-badge-rise 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+// From where, and how big, it sits among the other places, with its tail tucked in.
+@keyframes selected-badge-rise {
+  from {
+    transform: translateY(math.div($rise, $growth)) scale(math.div(1, $growth));
+    clip-path: inset(0 0 10px);
+    rotate: 0deg;
+  }
+  35% {
+    rotate: 5deg;
+  }
+  65% {
+    rotate: -3deg;
+  }
+  85% {
+    rotate: 1deg;
+  }
+  to {
+    clip-path: inset(0);
+    rotate: 0deg;
+  }
+}

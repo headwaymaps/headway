@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 26 26">
+<defs><linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6662d5"/><stop offset="1" stop-color="#25528d"/></linearGradient></defs>
+<rect x="1.79" y="2.69" width="22.42" height="22.42" rx="4.96" fill="#000" opacity="0.10"/>
+<rect x="2.17" y="2.77" width="21.66" height="21.66" rx="4.79" fill="#000" opacity="0.18"/>
+
+<rect x="2.36" y="2.36" width="21.28" height="21.28" rx="4.70" fill="#fff"/>
+
+<rect x="3.88" y="3.88" width="18.24" height="18.24" rx="4.03" fill="url(#enamel)"/>
+<g fill="#fff" transform="translate(6.70 6.70) scale(0.840)"><path d="M9 .6L2.9 8.6h4L5.8 14.4l6.4-8.4H8.1z"/></g>
+</svg>

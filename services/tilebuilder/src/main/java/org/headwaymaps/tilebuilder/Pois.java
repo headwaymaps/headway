@@ -8,6 +8,7 @@ import com.onthegomap.planetiler.reader.SourceFeature;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,6 +21,8 @@ class Pois implements ForwardingProfile.LayerPostProcessor {
   static final int HIDDEN_RANK = 1001;
   /** Set on the parks that are large or well known. */
   static final String MAJOR = "major";
+  /** The main thing a place serves, like "pizza". */
+  static final String CUISINE = "cuisine";
 
   private static final double MAJOR_PARK_HECTARES = 5;
 
@@ -63,6 +66,24 @@ class Pois implements ForwardingProfile.LayerPostProcessor {
         feature.setAttr(MAJOR, 1);
       }
     }
+  }
+
+  /** Tags the places that serve food with their main cuisine. */
+  static void tagCuisine(SourceFeature source, FeatureCollector features) {
+    String cuisine = mainCuisine(source);
+    if (cuisine.isEmpty()) {
+      return;
+    }
+    for (var feature : features) {
+      if (Poi.LAYER_NAME.equals(feature.getLayer())) {
+        feature.setAttr(CUISINE, cuisine);
+      }
+    }
+  }
+
+  /** The first of the cuisines listed, or an empty string. */
+  static String mainCuisine(SourceFeature source) {
+    return source.getString(CUISINE, "").split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
   }
 
   static boolean isMajorPark(SourceFeature park) {

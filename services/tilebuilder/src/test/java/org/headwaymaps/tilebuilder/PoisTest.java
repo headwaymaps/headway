@@ -64,4 +64,11 @@ class PoisTest {
     assertEquals(true, Pois.isMajorPark(park(0.001, Map.of("leisure", "park", "wikidata", "Q1"))));
     assertEquals(true, Pois.isMajorPark(park(0.003, Map.of("leisure", "park"))));
   }
+
+  @Test
+  void mainCuisine() {
+    assertEquals("", Pois.mainCuisine(park(0.001, Map.of("amenity", "cafe"))));
+    assertEquals("pizza", Pois.mainCuisine(park(0.001, Map.of("cuisine", "pizza"))));
+    assertEquals("ice_cream", Pois.mainCuisine(park(0.001, Map.of("cuisine", "Ice_cream ;burger"))));
+  }
 }

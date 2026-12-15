@@ -1,20 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="39" height="39" viewBox="0 0 26 26">
-<defs>
-<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#f6dccb"/><stop offset="1" stop-color="#eb8947"/></linearGradient>
-<radialGradient id="enamel" cx="0.5" cy="0.28" r="0.8"><stop offset="0" stop-color="#ff8838"/><stop offset="0.55" stop-color="#f56200"/><stop offset="1" stop-color="#a84300"/></radialGradient>
-<linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.45"/><stop offset="1" stop-color="#fff" stop-opacity="0.04"/></linearGradient>
-<clipPath id="face"><circle cx="13" cy="13.00" r="9.6"/></clipPath>
-</defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 26 26">
+<defs><linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb83d"/><stop offset="1" stop-color="#b81f00"/></linearGradient></defs>
 <circle cx="13" cy="13.90" r="11.799999999999999" fill="#000" opacity="0.10"/>
 <circle cx="13" cy="13.60" r="11.399999999999999" fill="#000" opacity="0.18"/>
-<circle cx="13" cy="13.00" r="11.2" fill="#993d00"/>
-<circle cx="13" cy="13.00" r="10.799999999999999" fill="url(#rim)"/>
-<circle cx="13" cy="13.00" r="9.799999999999999" fill="#8f3900"/>
+
+<circle cx="13" cy="13.00" r="11.2" fill="#fff"/>
+
 <circle cx="13" cy="13.00" r="9.6" fill="url(#enamel)"/>
-<g clip-path="url(#face)">
-<path d="M13 13L29.80 13.00L29.74 14.46zM13 13L29.54 15.92L29.23 17.35zM13 13L28.79 18.75L28.23 20.10zM13 13L27.55 21.40L26.76 22.64zM13 13L25.87 23.80L24.88 24.88zM13 13L23.80 25.87L22.64 26.76zM13 13L21.40 27.55L20.10 28.23zM13 13L18.75 28.79L17.35 29.23zM13 13L15.92 29.54L14.46 29.74zM13 13L13.00 29.80L11.54 29.74zM13 13L10.08 29.54L8.65 29.23zM13 13L7.25 28.79L5.90 28.23zM13 13L4.60 27.55L3.36 26.76zM13 13L2.20 25.87L1.12 24.88zM13 13L0.13 23.80L-0.76 22.64zM13 13L-1.55 21.40L-2.23 20.10zM13 13L-2.79 18.75L-3.23 17.35zM13 13L-3.54 15.92L-3.74 14.46zM13 13L-3.80 13.00L-3.74 11.54zM13 13L-3.54 10.08L-3.23 8.65zM13 13L-2.79 7.25L-2.23 5.90zM13 13L-1.55 4.60L-0.76 3.36zM13 13L0.13 2.20L1.12 1.12zM13 13L2.20 0.13L3.36 -0.76zM13 13L4.60 -1.55L5.90 -2.23zM13 13L7.25 -2.79L8.65 -3.23zM13 13L10.08 -3.54L11.54 -3.74zM13 13L13.00 -3.80L14.46 -3.74zM13 13L15.92 -3.54L17.35 -3.23zM13 13L18.75 -2.79L20.10 -2.23zM13 13L21.40 -1.55L22.64 -0.76zM13 13L23.80 0.13L24.88 1.12zM13 13L25.87 2.20L26.76 3.36zM13 13L27.55 4.60L28.23 5.90zM13 13L28.79 7.25L29.23 8.65zM13 13L29.54 10.08L29.74 11.54z" fill="#fff" opacity="0.13"/>
-<ellipse cx="13" cy="5.6" rx="10.5" ry="6" fill="url(#gloss)"/>
-</g>
-<g fill="#702d00" opacity="0.75" transform="translate(6.70 7.40) scale(0.840)"><path d="M12,5h-2V3H2v4c0.0133,2.2091,1.8149,3.9891,4.024,3.9758C7.4345,10.9673,8.7362,10.2166,9.45,9H12c1.1046,0,2-0.8954,2-2 S13.1046,5,12,5z M12,8H9.86C9.9487,7.6739,9.9958,7.3379,10,7V6h2c0.5523,0,1,0.4477,1,1S12.5523,8,12,8z M10,12.5 c0,0.2761-0.2239,0.5-0.5,0.5h-7C2.2239,13,2,12.7761,2,12.5S2.2239,12,2.5,12h7C9.7761,12,10,12.2239,10,12.5z"/></g>
-<g fill="#fff" opacity="1" transform="translate(6.70 6.70) scale(0.840)"><path d="M12,5h-2V3H2v4c0.0133,2.2091,1.8149,3.9891,4.024,3.9758C7.4345,10.9673,8.7362,10.2166,9.45,9H12c1.1046,0,2-0.8954,2-2 S13.1046,5,12,5z M12,8H9.86C9.9487,7.6739,9.9958,7.3379,10,7V6h2c0.5523,0,1,0.4477,1,1S12.5523,8,12,8z M10,12.5 c0,0.2761-0.2239,0.5-0.5,0.5h-7C2.2239,13,2,12.7761,2,12.5S2.2239,12,2.5,12h7C9.7761,12,10,12.2239,10,12.5z"/></g>
+<g fill="#fff" transform="translate(6.70 6.70) scale(0.840)"><path d="M1.9 3.4H11.1C10.8 5.9 10 8.9 9.1 10.3Q8.4 11.1 7.4 11.1H5.6Q4.6 11.1 3.9 10.3C3 8.9 2.2 5.9 1.9 3.4z"/><path d="M10.6 4.6C12.35 3.7 13.75 5.4 12.65 6.9C11.92 7.9 10.2 8.1 8.75 10.1" fill="none" stroke="#fff" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round"/><path d="M2.47 11.9H11.63" fill="none" stroke="#fff" stroke-width="0.85" stroke-linecap="round" stroke-linejoin="round"/></g>
 </svg>

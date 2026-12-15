@@ -2,6 +2,7 @@
   <div class="top-card">
     <search-box
       :initial-place="place"
+      offers-kinds
       @did-select-place="searchBoxDidSelectPlace"
       @did-submit-search="
         (searchText) =>
@@ -16,14 +17,20 @@
 </template>
 
 <script lang="ts">
-import { getBaseMap } from 'src/components/BaseMap.vue';
+import {
+  baseMapPromise,
+  getBaseMap,
+  map as maplibreMap,
+} from 'src/components/BaseMap.vue';
 import { placeDisplayName } from 'src/i18n/utils';
 import PlaceCard from 'src/components/PlaceCard.vue';
-import { defineComponent } from 'vue';
+import { defineComponent, markRaw } from 'vue';
 import { RouteLocation } from 'vue-router';
 import SearchBox from 'src/components/SearchBox.vue';
 import Place, { PlaceStorage } from 'src/models/Place';
-import Markers from 'src/utils/Markers';
+import SelectedBadge from 'src/models/SelectedBadge';
+
+const MARKER_KEY = 'active_marker';
 
 function renderOnMap(place: Place) {
   const map = getBaseMap();
@@ -34,9 +41,8 @@ function renderOnMap(place: Place) {
 
   map.flyToPlace(place);
 
-  map.pushMarker('active_marker', Markers.active().setLngLat(place.point));
   map.removeAllLayers();
-  map.removeMarkersExcept(['active_marker']);
+  map.removeAllMarkers();
 }
 
 export default defineComponent({
@@ -63,15 +69,37 @@ export default defineComponent({
       required: true,
     },
   },
-  data: function (): { place?: Place } {
+  data: function (): {
+    place?: Place;
+    badge?: SelectedBadge;
+    hasLeft: boolean;
+  } {
     return {
       place: undefined,
+      badge: undefined,
+      hasLeft: false,
     };
   },
   watch: {
-    place: async function (newValue): Promise<void> {
-      renderOnMap(newValue);
+    place: {
+      // Once its card has taken its space from the map.
+      flush: 'post',
+      async handler(newValue): Promise<void> {
+        this.badge?.hide();
+        this.badge = undefined;
+        renderOnMap(newValue);
+        const baseMap = await baseMapPromise;
+        if (!maplibreMap || this.hasLeft || this.place !== newValue) return;
+        this.badge = markRaw(
+          new SelectedBadge(maplibreMap, baseMap, newValue, MARKER_KEY),
+        );
+        this.badge.show();
+      },
     },
+  },
+  unmounted() {
+    this.hasLeft = true;
+    this.badge?.hide();
   },
   mounted: async function () {
     const placeId = this.$props.placeId as string;

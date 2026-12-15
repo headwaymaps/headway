@@ -1,0 +1,11 @@
+// Centered 12.5px below the tip of MapLibre's 27x41 pin, which is 34.5px down.
+.pin-medallion {
+  position: absolute;
+  top: 47px;
+  left: 50%;
+  z-index: -1;
+  width: 32.5px;
+  height: 32.5px;
+  translate: -50% -50%;
+  scale: var(--medallion-growth);
+}

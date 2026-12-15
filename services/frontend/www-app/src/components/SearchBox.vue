@@ -53,10 +53,29 @@
           </q-item-section>
         </q-item>
         <q-item
+          v-if="kindChoice"
+          clickable
+          :class="highlightedIndex === 0 ? 'highlighted' : ''"
+          @click="selectKind(kindChoice)"
+        >
+          <q-item-section side class="kind-icon">
+            <img :src="kindChoice.menuIconUrl" alt="" width="26" height="26" />
+          </q-item-section>
+          <q-item-section>
+            <q-item-label class="hw-heading">{{
+              $t('show_$kind', { kind: kindChoice.pluralName })
+            }}</q-item-label>
+          </q-item-section>
+        </q-item>
+        <q-item
           v-for="(place, index) in placeChoices"
           :key="place.serializedId()"
           clickable
-          :class="index == highlightedIndex ? 'highlighted' : ''"
+          :class="
+            choices.length - placeChoices.length + index === highlightedIndex
+              ? 'highlighted'
+              : ''
+          "
           @click="selectPlace(place)"
           @mouseenter="hoverPlace(place)"
           @mouseleave="hoverPlace(undefined)"
@@ -83,6 +102,7 @@ import env from 'src/utils/env';
 import { map } from './BaseMap.vue';
 import { Platform } from 'quasar';
 import Place, { PlaceId } from 'src/models/Place';
+import PlaceKind from 'src/models/PlaceKind';
 import PeliasClient from 'src/services/PeliasClient';
 import Markers from 'src/utils/Markers';
 import { placeDisplayName } from 'src/i18n/utils';
@@ -115,6 +135,8 @@ export default defineComponent({
     removable: Boolean,
     /// Lists the traveler's own location first, until they start typing.
     offersCurrentLocation: Boolean,
+    /// Offers to show every place of the kind being typed, e.g. trash cans.
+    offersKinds: Boolean,
     autofocus: Boolean,
     hint: {
       type: String,
@@ -278,6 +300,18 @@ export default defineComponent({
     const isAndroid = /(android)/i.test(navigator.userAgent);
     return { isAndroid, clearIcon: CLEAR_ICON };
   },
+  computed: {
+    kindChoice(): PlaceKind | undefined {
+      return this.offersKinds
+        ? PlaceKind.suggestedFor(this.inputText ?? '')
+        : undefined;
+    },
+    choices(): (PlaceKind | Place)[] {
+      return this.kindChoice
+        ? [this.kindChoice, ...this.placeChoices]
+        : this.placeChoices;
+    },
+  },
   watch: {
     initialPlace: {
       handler(newValue?: Place, oldValue?: Place) {
@@ -297,7 +331,7 @@ export default defineComponent({
       this.autoCompleteInput().focus();
     },
     highlightNext(): void {
-      if (this.placeChoices.length == 0) {
+      if (this.choices.length == 0) {
         this.highlightedIndex = undefined;
         return;
       }
@@ -306,19 +340,19 @@ export default defineComponent({
         this.highlightedIndex = 0;
       } else {
         this.highlightedIndex =
-          (this.highlightedIndex + 1) % this.placeChoices.length;
+          (this.highlightedIndex + 1) % this.choices.length;
       }
     },
     highlightPrevious(): void {
-      if (this.placeChoices.length == 0) {
+      if (this.choices.length == 0) {
         this.highlightedIndex = undefined;
         return;
       }
 
       if (this.highlightedIndex === undefined) {
-        this.highlightedIndex = this.placeChoices.length - 1;
+        this.highlightedIndex = this.choices.length - 1;
       } else if (this.highlightedIndex == 0) {
-        this.highlightedIndex = this.placeChoices.length - 1;
+        this.highlightedIndex = this.choices.length - 1;
       } else {
         this.highlightedIndex = this.highlightedIndex - 1;
       }
@@ -326,12 +360,20 @@ export default defineComponent({
     onKeyDown(event: KeyboardEvent): void {
       if (event.key == 'Enter') {
         if (this.highlightedIndex != undefined) {
-          const place = this.placeChoices[this.highlightedIndex];
-          if (!place) {
-            console.assert(false, 'missing place for highlightedIndex');
+          const choice = this.choices[this.highlightedIndex];
+          if (!choice) {
+            console.assert(false, 'missing choice for highlightedIndex');
             return;
           }
-          this.selectPlace(place);
+          if (choice instanceof PlaceKind) {
+            this.selectKind(choice);
+          } else {
+            this.selectPlace(choice);
+          }
+          return;
+        }
+        if (this.kindChoice?.isNamed(this.inputText ?? '')) {
+          this.selectKind(this.kindChoice);
           return;
         }
         this.mostRecentSearchIdx++;
@@ -382,6 +424,12 @@ export default defineComponent({
     autoCompleteInput(): HTMLInputElement {
       return this.$refs.autoCompleteInput as HTMLInputElement;
     },
+    selectKind(kind: PlaceKind): void {
+      this.removeHoverMarkers();
+      this.inputText = kind.pluralName;
+      this.autoCompleteInput().blur();
+      this.$router.push({ name: 'nearby', params: { kindId: kind.id } });
+    },
     selectCurrentLocation(): void {
       env.geolocation.getCurrentPosition(
         (position: GeolocationPosition) => {
@@ -404,6 +452,10 @@ export default defineComponent({
 <style lang="scss">
 .search-box {
   position: relative;
+
+  .kind-icon {
+    padding-right: 8px;
+  }
 
   .current-location-icon {
     padding-right: 8px;
