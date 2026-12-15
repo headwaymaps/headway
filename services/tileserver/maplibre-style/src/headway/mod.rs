@@ -65,6 +65,7 @@ fn above_ground() -> Filter {
     Filter::ne("brunnel", "tunnel")
 }
 
+mod pois;
 mod road;
 mod road_shield;
 use road::{Grade, Road, Roads};
@@ -76,6 +77,8 @@ pub enum Version {
     V3,
     /// Draws buildings in 3D, which v3 clients add themselves.
     V4,
+    /// Picks fewer places by `rank`, and draws them as medallions.
+    V5,
 }
 
 /// The Headway default style.
@@ -420,7 +423,7 @@ pub fn style(version: Version) -> Style {
         .fade_in(12.0)
         .dasharray(vec![0.3, 2.0]);
 
-    if version == Version::V4 {
+    if version != Version::V3 {
         style.light(Light { intensity: 0.3 });
         // Dampened so the 3D effect stays subtle.
         let extrude = |height: &str| expr!(["*", ["get", height], 0.8]);
@@ -460,7 +463,9 @@ pub fn style(version: Version) -> Style {
             .filter(Filter::point());
     }
 
-    {
+    if version == Version::V5 {
+        pois::add_layers(&mut style, openmaptiles.poi());
+    } else {
         let mut poi_label = style.symbol_factory(|label| {
             label
                 .icon_image("{class}_11")

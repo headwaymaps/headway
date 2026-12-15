@@ -70,7 +70,7 @@ function renderLocalStyle(): string {
       'maplibre-style',
       '--bin',
       'headway-style',
-      'v4',
+      'v5',
     ],
     { cwd: REPO_ROOT, encoding: 'utf8' },
   );
@@ -103,7 +103,7 @@ const localStylePlugin: Plugin = {
     let renderedStyle = renderLocalStyle();
 
     server.middlewares.use((request, response, next) => {
-      if (request.url?.split('?')[0] !== '/local-style/basic-v4.json') {
+      if (request.url?.split('?')[0] !== '/local-style/basic-v5.json') {
         next();
         return;
       }

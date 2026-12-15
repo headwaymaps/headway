@@ -84,8 +84,8 @@ function boundsPadding(): number {
 }
 export const mapStyle =
   process.env.HEADWAY_LOCAL_STYLE === 'true'
-    ? '/local-style/basic-v4.json'
-    : '/tileserver/style/basic-v4';
+    ? '/local-style/basic-v5.json'
+    : '/tileserver/style/basic-v5';
 
 async function loadMap(): Promise<MaplibreMap> {
   let initialCenter: LngLatLike = [0, 0];

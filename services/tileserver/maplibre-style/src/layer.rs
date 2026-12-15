@@ -494,6 +494,16 @@ impl Layer<'_, Symbol> {
         self.layout("icon-allow-overlap", allow)
     }
 
+    /// Which of the layer's symbols claim their space first, lowest first.
+    pub fn symbol_sort_key(self, key: impl Into<Property<f64>>) -> Self {
+        self.layout("symbol-sort-key", key)
+    }
+
+    /// Draws the icon alone where its label doesn't fit.
+    pub fn text_optional(self, optional: bool) -> Self {
+        self.layout("text-optional", optional)
+    }
+
     pub fn icon_optional(self, optional: bool) -> Self {
         self.layout("icon-optional", optional)
     }
