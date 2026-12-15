@@ -86,7 +86,7 @@ export default defineComponent({
 </script>
 
 <style lang="scss">
-// override some styles from the default layout.
+// The search box floats over the map, without a panel.
 .front-page {
   .top-card {
     @media screen and (max-width: 799px) {
@@ -122,9 +122,8 @@ export default defineComponent({
   }
 
   @media screen and (min-width: 800px) {
-    #map {
-      width: 100%;
-      flex: 1;
+    #map .maplibregl-ctrl-bottom-left {
+      left: 0;
     }
     #map:before {
       // hide left inner shadow from default layout.

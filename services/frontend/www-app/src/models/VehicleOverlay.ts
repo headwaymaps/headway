@@ -152,9 +152,11 @@ export default class VehicleOverlay {
       if (!popover || !viewport) {
         return;
       }
+      const { left, top, width, height } = viewport.getBoundingClientRect();
+      const covered = this.map.coveredWidth();
       const offset = overflow(
         popover.getBoundingClientRect(),
-        viewport.getBoundingClientRect(),
+        new DOMRect(left + covered, top, width - covered, height),
       );
       if (offset) {
         this.map.panBy(offset);

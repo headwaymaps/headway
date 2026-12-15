@@ -1,7 +1,7 @@
 <template>
   <div class="app-container" :class="appClass">
     <router-view />
-    <base-map />
+    <base-map :has-panel="appClass !== 'front-page'" />
   </div>
 </template>
 
@@ -50,7 +50,7 @@ body.mobile {
   display: flex;
   flex-direction: column;
   @media screen and (min-width: 800px) {
-    flex-wrap: wrap-reverse;
+    position: relative;
   }
 }
 
@@ -69,6 +69,7 @@ body.mobile {
   @media screen and (min-width: 800px) {
     order: 1;
     width: var(--left-panel-width);
+    background: white;
   }
 }
 
@@ -86,6 +87,9 @@ body.mobile {
     order: 2;
     width: var(--left-panel-width);
     flex: 1;
+    // over the map
+    z-index: 1;
+    background: white;
   }
 }
 
@@ -111,9 +115,14 @@ body.mobile {
     flex: 1;
   }
 
+  // The map fills the window, with the panel lying over its left side.
   @media screen and (min-width: 800px) {
-    width: calc(100% - var(--left-panel-width));
-    height: 100%;
+    position: absolute;
+    inset: 0;
+
+    .maplibregl-ctrl-bottom-left {
+      left: var(--left-panel-width);
+    }
   }
 }
 
@@ -123,6 +132,7 @@ body.mobile {
   @media screen and (min-width: 800px) {
     content: '';
     position: absolute;
+    left: var(--left-panel-width);
     pointer-events: none;
     // need z-index to cast shadow onto map
     z-index: 1;
