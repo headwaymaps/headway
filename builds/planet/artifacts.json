@@ -1,26 +1,24 @@
 {
-  "elasticsearch": "maps-earth-planet-v1.261109-elasticsearch-2026-11-17-0ca99cbf.erofs.zst",
   "gtfs": {
-    "london": "transit/maps-earth-planet-v1.261109-london-gtfs-2026-11-15-13f5785f.tar.zst",
-    "los-angeles": "transit/maps-earth-planet-v1.261109-los-angeles-gtfs-2026-11-15-3fd8c3cd.tar.zst",
-    "portland": "transit/maps-earth-planet-v1.261109-portland-gtfs-2026-11-15-9cb55bd6.tar.zst",
-    "puget-sound": "transit/maps-earth-planet-v1.261109-puget-sound-gtfs-2026-11-15-24dcd600.tar.zst",
-    "sf-bay-area": "transit/maps-earth-planet-v1.261109-sf-bay-area-gtfs-2026-11-15-7b179fc0.tar.zst"
+    "london": "transit/maps-earth-planet-v1.261130-london-gtfs-2026-12-11-2bbc4665.tar.zst",
+    "los-angeles": "transit/maps-earth-planet-v1.261130-los-angeles-gtfs-2026-12-11-abdc0598.tar.zst",
+    "portland": "transit/maps-earth-planet-v1.261130-portland-gtfs-2026-12-11-81c9aaff.tar.zst",
+    "puget-sound": "transit/maps-earth-planet-v1.261130-puget-sound-gtfs-2026-12-11-cb49b747.tar.zst",
+    "sf-bay-area": "transit/maps-earth-planet-v1.261130-sf-bay-area-gtfs-2026-12-11-f11a1c81.tar.zst"
   },
-  "osm": "maps-earth-planet-v1.261109-2026-11-15-df03c180.osm.pbf",
+  "opengeocode": "maps-earth-planet-v1.261130-opengeocode-2026-12-10-3663c4c2.tar.zst",
+  "osm": "maps-earth-planet-v1.261130-2026-12-10-3efb15c6.osm.pbf",
   "otp-graphs": {
-    "london": "transit/maps-earth-planet-v1.261109-london-graph-2026-11-15-c7ab91a4.obj.zst",
-    "los-angeles": "transit/maps-earth-planet-v1.261109-los-angeles-graph-2026-11-15-81fe7e3d.obj.zst",
-    "portland": "transit/maps-earth-planet-v1.261109-portland-graph-2026-11-15-88483b2d.obj.zst",
-    "puget-sound": "transit/maps-earth-planet-v1.261109-puget-sound-graph-2026-11-15-98be338e.obj.zst",
-    "sf-bay-area": "transit/maps-earth-planet-v1.261109-sf-bay-area-graph-2026-11-15-96984808.obj.zst"
+    "london": "transit/maps-earth-planet-v1.261130-london-graph-2026-12-12-f53fa036.obj.zst",
+    "los-angeles": "transit/maps-earth-planet-v1.261130-los-angeles-graph-2026-12-12-cfcc592a.obj.zst",
+    "portland": "transit/maps-earth-planet-v1.261130-portland-graph-2026-12-12-a784f4dd.obj.zst",
+    "puget-sound": "transit/maps-earth-planet-v1.261130-puget-sound-graph-2026-12-12-1382df84.obj.zst",
+    "sf-bay-area": "transit/maps-earth-planet-v1.261130-sf-bay-area-graph-2026-12-12-f1920d3c.obj.zst"
   },
-  "pelias-config": "maps-earth-planet-v1.261109-pelias-2026-11-17-ebc83554.json",
-  "placeholder": "maps-earth-planet-v1.261109-placeholder-2026-11-17-53e57553.tar.zst",
-  "pmtiles": "maps-earth-planet-v1.261109-2026-11-15-c47cca18.pmtiles",
+  "pmtiles": "maps-earth-planet-v1.261130-2026-12-10-9b9332e7.pmtiles",
   "shared": {
-    "landcover": "landcover-2026-11-15-af6aa17e.mbtiles",
-    "terrain": "terrain-2026-11-15-d961012b.mbtiles"
+    "landcover": "landcover-2026-12-10-af6aa17e.mbtiles",
+    "terrain": "terrain-2026-12-10-d961012b.mbtiles"
   },
-  "valhalla": "maps-earth-planet-v1.261109-valhalla-2026-11-15-a5337efe.tar.zst"
+  "valhalla": "maps-earth-planet-v1.261130-valhalla-2026-12-10-5077242c.tar.zst"
 }
