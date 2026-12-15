@@ -71,6 +71,7 @@
           />
           <search-box
             v-else
+            ref="searchBoxes"
             :hint="stopHint(row)"
             :style="{ flex: 1 }"
             :initial-place="row.place"
@@ -463,6 +464,15 @@ export default defineComponent({
       if (row === this.stops[this.stops.length - 1])
         return this.$t('search.to');
       return '';
+    },
+    startBox(): InstanceType<typeof SearchBox> {
+      return (this.$refs.searchBoxes as InstanceType<typeof SearchBox>[])[0]!;
+    },
+    focusStart() {
+      this.startBox().focus();
+    },
+    isTypingStart(): boolean {
+      return !!this.startBox().inputText;
     },
     addStop() {
       this.newStop = new TripStop();

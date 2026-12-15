@@ -2,10 +2,34 @@ import { Platform } from 'quasar';
 import type { GeolocatePositionEvent } from 'maplibre-gl';
 import LocationControl from 'src/ui/LocationControl';
 
+/// How old a position can be, once we've stopped watching, and still be where the user is.
+const MAX_AGE_MS = 60_000;
+
 export default class GeolocationPolyfill {
   mostRecentPosition: GeolocationPosition | undefined;
   isWatching = false;
   isRegistered = false;
+
+  /// Where the user is, if we can tell without prompting them for permission.
+  async positionIfPermitted(): Promise<GeolocationPosition | undefined> {
+    const position = this.currentPosition();
+    if (position || !(await isPermitted())) return position;
+    return new Promise((resolve) =>
+      this.getCurrentPosition(resolve, () => resolve(undefined), {
+        enableHighAccuracy: true,
+        maximumAge: MAX_AGE_MS,
+        timeout: 5000,
+      }),
+    );
+  }
+
+  /// Where the user is, if that's known without asking the browser for it.
+  currentPosition(): GeolocationPosition | undefined {
+    const position = this.mostRecentPosition;
+    if (!position) return undefined;
+    const isFresh = Date.now() - position.timestamp < MAX_AGE_MS;
+    return this.isWatching || isFresh ? position : undefined;
+  }
 
   // From navigator.geolocation
   //  clearWatch(watchId: number): void;
@@ -50,7 +74,10 @@ export default class GeolocationPolyfill {
       }
     } else {
       return navigator.geolocation.getCurrentPosition(
-        successCallback,
+        (position) => {
+          this.mostRecentPosition = position;
+          successCallback(position);
+        },
         errorCallback,
         options,
       );
@@ -97,6 +124,18 @@ export default class GeolocationPolyfill {
     });
 
     this.isRegistered = true;
+  }
+}
+
+async function isPermitted(): Promise<boolean> {
+  try {
+    const { state } = await navigator.permissions.query({
+      name: 'geolocation',
+    });
+    return state === 'granted';
+  } catch {
+    // Older browsers can't say.
+    return false;
   }
 }
 

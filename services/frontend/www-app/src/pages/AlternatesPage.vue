@@ -1,6 +1,7 @@
 <template>
   <div class="top-card">
     <trip-search
+      ref="tripSearch"
       :stops="stops"
       :loading="isLoadingStops"
       :collapses-stops="collapsesStops"
@@ -113,6 +114,7 @@ import TripGroup from 'src/models/TripGroup';
 import TripLayerId from 'src/models/TripLayerId';
 import BikeParking from 'src/models/BikeParking';
 import VehicleOverlay from 'src/models/VehicleOverlay';
+import env from 'src/utils/env';
 import Prefs from 'src/utils/Prefs';
 import { GradeShades } from 'src/utils/grade';
 import Markers, {
@@ -308,6 +310,7 @@ export default defineComponent({
       ]).finally(() => (this.isLoadingStops = false));
       const places = [from, ...vias, to];
       this.stops = this.stops.map((stop, i) => stop.withPlace(places[i]));
+      void this.fillStart();
       await this.rewriteUrl();
     },
     async listenToMap() {
@@ -391,7 +394,9 @@ export default defineComponent({
       this.renderTrips(trip);
     },
     didChangeStops(stops: TripStop[]) {
+      const clearedStart = this.fromPlace && !stops[0]!.place;
       this.setStops(stops);
+      if (!clearedStart) void this.fillStart();
       this.rewriteUrl();
     },
     async selectCorpusTrip(from: LngLat, to: LngLat) {
@@ -403,6 +408,24 @@ export default defineComponent({
         this.stops[this.stops.length - 1]!.withPlace(toPlace),
       ]);
       await this.rewriteUrl();
+    },
+    /// Starts a trip that only has a destination from the user's location, or if we can't tell
+    /// where that is, readies the start's field for them to pick one.
+    async fillStart() {
+      if (this.fromPlace || !this.toPlace) return;
+      const blankStart = this.stops[0];
+      const position = await env.geolocation.positionIfPermitted();
+      const search = this.$refs.tripSearch as
+        InstanceType<typeof TripSearch> | undefined;
+      const hasMovedOn = !search || this.stops[0] !== blankStart;
+      if (hasMovedOn || search.isTypingStart()) return;
+      if (!position) {
+        search.focusStart();
+        return;
+      }
+      const start = Place.atPosition(position, this.$t('my_location'));
+      this.setStops([this.stops[0]!.withPlace(start), ...this.stops.slice(1)]);
+      await this.rewriteUrl({ replace: true });
     },
     /// Only the ends can be blank; a blank stop between them is dropped.
     setStops(stops: TripStop[]) {
@@ -693,7 +716,7 @@ export default defineComponent({
       this.rewriteUrl();
     },
 
-    rewriteUrl: async function () {
+    rewriteUrl: async function ({ replace = false } = {}) {
       if (!this.fromPlace && !this.toPlace) {
         this.$router.push('/');
         return;
@@ -704,7 +727,7 @@ export default defineComponent({
 
       const path = `/directions/${this.mode}/${toEncoded}/${fromEncoded}`;
 
-      this.$router.push({ path, query: this.urlQuery() });
+      this.$router.push({ path, query: this.urlQuery(), replace });
       await this.updateTrips();
     },
     urlQuery(): LocationQueryRaw {

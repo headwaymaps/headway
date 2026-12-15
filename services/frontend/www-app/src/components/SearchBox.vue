@@ -78,7 +78,7 @@
 <script lang="ts">
 import { defineComponent, Ref, ref } from 'vue';
 import { throttle } from 'lodash';
-import { LngLat, Marker } from 'maplibre-gl';
+import { Marker } from 'maplibre-gl';
 import env from 'src/utils/env';
 import { map } from './BaseMap.vue';
 import { Platform } from 'quasar';
@@ -290,9 +290,12 @@ export default defineComponent({
     },
   },
   mounted() {
-    if (this.autofocus) this.autoCompleteInput().focus();
+    if (this.autofocus) this.focus();
   },
   methods: {
+    focus(): void {
+      this.autoCompleteInput().focus();
+    },
     highlightNext(): void {
       if (this.placeChoices.length == 0) {
         this.highlightedIndex = undefined;
@@ -382,13 +385,7 @@ export default defineComponent({
     selectCurrentLocation(): void {
       env.geolocation.getCurrentPosition(
         (position: GeolocationPosition) => {
-          const lngLat = new LngLat(
-            position.coords.longitude,
-            position.coords.latitude,
-          );
-          const place = Place.bareLocation(lngLat);
-          place.name = this.$t('my_location');
-          this.selectPlace(place);
+          this.selectPlace(Place.atPosition(position, this.$t('my_location')));
         },
         console.error,
         { enableHighAccuracy: true, maximumAge: 60000, timeout: 10000 },
@@ -398,7 +395,7 @@ export default defineComponent({
       this.inputText = '';
       this.selectPlace(undefined);
       this.placeChoices = [];
-      this.autoCompleteInput().focus();
+      this.focus();
     },
   },
 });
