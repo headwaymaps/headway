@@ -6377,20 +6377,20 @@
       "layout": {
         "text-field": "{name_en}",
         "text-font": [
-          "Roboto Condensed Italic"
+          "Roboto Medium"
         ],
-        "text-letter-spacing": 0.1,
-        "text-max-width": 9,
+        "text-letter-spacing": 0.03,
+        "text-max-width": 6.5,
         "text-size": {
           "base": 1.2,
           "stops": [
             [
               12,
-              10
+              12
             ],
             [
               15,
-              14
+              16
             ]
           ]
         },

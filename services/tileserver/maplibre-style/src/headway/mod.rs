@@ -524,10 +524,10 @@ pub fn style(version: Version) -> Style {
     place_label
         .symbol(openmaptiles.place(), "place_other")
         .filter(Filter::is_in("class", neighbourhoods))
-        .text_font(ITALIC)
-        .text_letter_spacing(0.1)
-        .text_max_width(9.0)
-        .text_size(zoom!(base: 1.2; 12 => 10.0, 15 => 14.0))
+        .text_font(MEDIUM)
+        .text_letter_spacing(0.03)
+        .text_max_width(6.5)
+        .text_size(zoom!(base: 1.2; 12 => 12.0, 15 => 16.0))
         .text_transform(Transform::Uppercase)
         .text_color(hex!(0x663333));
     place_label
