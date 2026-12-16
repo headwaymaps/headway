@@ -118,8 +118,16 @@ const routes: RouteRecordRaw[] = [
   ...(process.env.DEV
     ? [
         {
+          path: '/dev',
+          component: () => import('pages/DevPage.vue'),
+        },
+        {
           path: '/dev/shields',
           component: () => import('pages/ShieldQaPage.vue'),
+        },
+        {
+          path: '/dev/places',
+          component: () => import('pages/PlaceIconQaPage.vue'),
         },
         {
           path: '/dev/buildings',

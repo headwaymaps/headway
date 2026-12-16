@@ -85,17 +85,22 @@ const LOCAL_ASSETS_HOST = process.env.HEADWAY_LOCAL_ASSETS;
 //   HEADWAY_DEV_OPEN_PATH=/directions/transit/... yarn dev
 const DEV_OPEN_PATH = process.env.HEADWAY_DEV_OPEN_PATH;
 
+const SPRITES_DIR = resolve(__dirname, '../../tileserver/assets/sprites');
+
 // The worktree shares dependencies with the main checkout through a node_modules
 // symlink. Vite resolves Quasar's web fonts to that real path, which must be
 // explicitly allowed in addition to this worktree's app directory.
 const VITE_FS_ALLOW = [
   __dirname,
   realpathSync(resolve(__dirname, 'node_modules')),
+  SPRITES_DIR,
 ];
 
 const localStylePlugin: Plugin = {
   name: 'headway-local-style',
   configureServer(server) {
+    server.watcher.add(SPRITES_DIR);
+
     if (!LOCAL_STYLE_ENABLED) {
       return;
     }
