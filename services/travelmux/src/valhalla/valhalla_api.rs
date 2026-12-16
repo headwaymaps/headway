@@ -237,6 +237,7 @@ pub struct Maneuver {
     //     },
     pub verbal_pre_transition_instruction: Option<String>,
     pub verbal_succinct_transition_instruction: Option<String>,
+    pub verbal_transition_alert_instruction: Option<String>,
 }
 
 // Corresponding to valhalla/src/odin/maneuver.cc

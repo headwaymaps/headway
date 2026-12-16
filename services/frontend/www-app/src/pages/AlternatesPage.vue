@@ -111,6 +111,7 @@ import Trip, {
 import TripDurationLabels from 'src/components/TripDurationLabels.vue';
 import TripGroup from 'src/models/TripGroup';
 import TripLayerId from 'src/models/TripLayerId';
+import BikeParking from 'src/models/BikeParking';
 import VehicleOverlay from 'src/models/VehicleOverlay';
 import Prefs from 'src/utils/Prefs';
 import { GradeShades } from 'src/utils/grade';
@@ -260,8 +261,16 @@ export default defineComponent({
     tripGroups(): TripGroup[] {
       return TripGroup.group(this.trips as Trip[]);
     },
+    /// Where a bike trip stops on the way, then ends: the places to leave the bike.
+    bikeStops(): LngLat[] {
+      if (this.mode !== TravelMode.Bike || !this.toPlace) return [];
+      return [...this.vias, this.toPlace.point];
+    },
   },
   watch: {
+    bikeStops(stops: LngLat[]) {
+      if (rawMap) BikeParking.showNear(rawMap, stops);
+    },
     mode: async function (): Promise<void> {
       // A new mode starts over from the trip's stops, leaving behind a place picked on the map.
       this.closePlace();
@@ -269,6 +278,7 @@ export default defineComponent({
     },
   },
   unmounted: function () {
+    if (rawMap) BikeParking.hide(rawMap);
     this.stopVehicleOverlay();
     showSteepClimbBadges([]);
     hideTripStepCallout();

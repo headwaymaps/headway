@@ -2,6 +2,7 @@
 //! which is strongly influenced by OSRM.
 
 use super::plan::{Itinerary, Leg, Maneuver, ModeLeg};
+use crate::util::format::format_meters;
 use crate::util::serde_util::{
     serialize_line_string_as_polyline6, serialize_point_as_lon_lat_pair,
 };
@@ -160,6 +161,9 @@ pub struct RouteStep {
     /// A list of `BannerInstruction` objects that represent all signs on the step.
     pub banner_instructions: Option<Vec<VisualInstructionBanner>>,
 
+    /// What to say along the step, about this step and the next maneuver.
+    pub voice_instructions: Vec<VoiceInstruction>,
+
     /// A list of `Intersection` objects that are passed along the segment, the very first belonging to the `StepManeuver`
     pub intersections: Option<Vec<Intersection>>,
 }
@@ -172,6 +176,8 @@ impl RouteStep {
         mode: TravelMode,
     ) -> Self {
         let banner_instructions = VisualInstructionBanner::from_maneuver(&maneuver, next_maneuver);
+        let voice_instructions =
+            VoiceInstruction::along_step(&maneuver, next_maneuver, prev_maneuver.is_none());
 
         let bearing_after = bearing_at_start(&maneuver.geometry).unwrap_or(0);
         let bearing_before = prev_maneuver
@@ -197,7 +203,120 @@ impl RouteStep {
             },
             intersections: None, // TODO
             banner_instructions,
+            voice_instructions,
         }
+    }
+}
+
+#[derive(Debug, Serialize, PartialEq, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceInstruction {
+    /// How far before the end of the step to speak, in meters.
+    pub distance_along_geometry: f64,
+    pub announcement: String,
+    pub ssml_announcement: String,
+}
+
+impl VoiceInstruction {
+    fn new(announcement: String, distance_along_geometry: f64) -> Self {
+        let escaped = announcement
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        Self {
+            distance_along_geometry,
+            ssml_announcement: format!("<speak>{escaped}</speak>"),
+            announcement,
+        }
+    }
+
+    /// Announcements along the step for `maneuver`, timed as Valhalla's own OSRM serializer times them.
+    fn along_step(
+        maneuver: &Maneuver,
+        next_maneuver: Option<&Maneuver>,
+        is_first_step: bool,
+    ) -> Vec<Self> {
+        const SECONDS_BEFORE_ALERT: f64 = 35.0;
+        const SECONDS_BEFORE_PRE_TRANSITION: f64 = 10.0;
+        const MIN_DISTANCE_BEFORE_PRE_TRANSITION: f64 = 40.0;
+        const APPROXIMATE_PRE_TRANSITION_SECONDS: f64 = 3.0;
+        const APPROXIMATE_POST_TRANSITION_METERS: f64 = 100.0;
+
+        let Some(next_maneuver) = next_maneuver else {
+            return vec![];
+        };
+        let distance = maneuver.distance_meters;
+        let speed = if maneuver.duration_seconds > 0.0 {
+            distance / maneuver.duration_seconds
+        } else {
+            0.0
+        };
+        let distance_before = |seconds: f64| (speed * seconds).min(distance);
+
+        let mut pre_transition_distance = distance_before(SECONDS_BEFORE_PRE_TRANSITION);
+        if pre_transition_distance < MIN_DISTANCE_BEFORE_PRE_TRANSITION
+            && distance > MIN_DISTANCE_BEFORE_PRE_TRANSITION
+        {
+            pre_transition_distance = MIN_DISTANCE_BEFORE_PRE_TRANSITION;
+        }
+        // An alert right before the pre-transition instruction would only say it twice.
+        let alert_distance = Some(distance_before(SECONDS_BEFORE_ALERT)).filter(|alert_distance| {
+            *alert_distance >= MIN_DISTANCE_BEFORE_PRE_TRANSITION
+                && *alert_distance >= 2.0 * pre_transition_distance
+        });
+
+        let mut instructions = vec![];
+        match (&maneuver.verbal_pre_transition_instruction, alert_distance) {
+            (Some(depart), _) if is_first_step => {
+                instructions.push(Self::new(depart.clone(), distance));
+            }
+            (_, Some(alert_distance))
+                if distance > alert_distance + APPROXIMATE_POST_TRANSITION_METERS =>
+            {
+                if let Some(post) = &maneuver.verbal_post_transition_instruction {
+                    instructions.push(Self::new(post.clone(), distance - 10.0));
+                }
+            }
+            _ => {}
+        }
+
+        if let (Some(alert), Some(mut alert_distance)) = (
+            &next_maneuver.verbal_transition_alert_instruction,
+            alert_distance,
+        ) {
+            if maneuver.duration_seconds > SECONDS_BEFORE_ALERT + APPROXIMATE_PRE_TRANSITION_SECONDS
+            {
+                if is_first_step && alert_distance == distance {
+                    alert_distance = distance / 2.0;
+                }
+                let announcement = format!(
+                    "In {}, {}",
+                    format_meters(alert_distance, maneuver.measurement_system),
+                    lowercase_leading_word(alert)
+                );
+                instructions.push(Self::new(announcement, alert_distance));
+            }
+        }
+
+        if let Some(pre) = &next_maneuver.verbal_pre_transition_instruction {
+            if is_first_step && pre_transition_distance >= distance / 2.0 {
+                pre_transition_distance = distance / 4.0;
+            }
+            instructions.push(Self::new(pre.clone(), pre_transition_distance));
+        }
+
+        instructions
+    }
+}
+
+/// "Turn left" becomes "turn left", but a name like "I 5" stays as it is.
+fn lowercase_leading_word(sentence: &str) -> String {
+    let mut chars = sentence.chars();
+    match (chars.next(), chars.next()) {
+        (Some(first), Some(second)) if second.is_lowercase() => {
+            first.to_lowercase().chain([second]).chain(chars).collect()
+        }
+        _ => sentence.to_string(),
     }
 }
 
