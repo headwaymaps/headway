@@ -69,7 +69,12 @@ fn main() -> Result<()> {
         })?;
 
         let output_path = args.output.join(format!("{feed_id}.gtfs.zip"));
-        repack(&zip_bytes, feed_id, &output_path)?;
+        repack(&zip_bytes, feed_id, &output_path).map_err(|e| {
+            format!(
+                "GTFS feed for {} ({}) is not a usable zip: {e}",
+                feed.provider, feed.feed_onestop_id
+            )
+        })?;
     }
 
     eprintln!(
