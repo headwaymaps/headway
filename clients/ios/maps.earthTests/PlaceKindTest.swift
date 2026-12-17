@@ -35,7 +35,7 @@ final class PlaceKindTest: XCTestCase {
     let placeID = PlaceID.kind(.trash, at: location)
     XCTAssertEqual(placeID.serialized, "47.6,-122.3,trash")
     XCTAssertEqual(PlaceID(string: placeID.serialized), placeID)
-    XCTAssertEqual(Place(kind: .trash, location: location).id, placeID)
+    XCTAssertEqual(Place(previewOf: .trash, at: location).id, placeID)
 
     let gid = "openstreetmap:venue:node/123"
     XCTAssertEqual(PlaceID(string: "\(gid),dog-park"), .venue(gid: gid))

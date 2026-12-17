@@ -21,6 +21,8 @@ struct Place: Equatable, Hashable {
     location.lat
   }
   var properties: PlaceProperties
+  /// Whether only its name and location are known so far.
+  var isPreview = false
 }
 
 extension Place {
@@ -45,22 +47,48 @@ extension Place {
     self.init(location: lngLat, properties: properties)
   }
 
-  /// One of `kind`, with only the address of what's around it.
-  init(kind: PlaceKind, location: LngLat, surroundings: Place? = nil) {
-    var properties = PlaceProperties(
-      gid: PlaceID.kind(kind, at: location).serialized, name: kind.name, label: kind.name)
-    if let nearby = surroundings?.properties {
-      properties.address = nearby.address
-      properties.housenumber = nearby.housenumber
-      properties.street = nearby.street
-      properties.locality = nearby.locality
-      properties.region = nearby.region
-      properties.regionA = nearby.regionA
-      properties.postalcode = nearby.postalcode
-      properties.countryCode = nearby.countryCode
-      properties.country = nearby.country
+  init(previewOf kind: PlaceKind, at location: LngLat) {
+    self.init(
+      location: location,
+      properties: PlaceProperties(
+        gid: PlaceID.kind(kind, at: location).serialized, name: kind.name, label: kind.name),
+      isPreview: true)
+  }
+
+  init(previewOfPinAt location: LngLat) {
+    self.init(
+      location: location,
+      properties: PlaceProperties(
+        gid: gidString(lngLat: location), name: "Dropped pin", label: "Dropped pin"),
+      isPreview: true)
+  }
+
+  /// One of the places our tiles label. Nil for what isn't from OpenStreetMap.
+  init?(previewOf name: String, tileFeatureID: Int, at location: LngLat) {
+    guard let gid = Self.gid(tileFeatureID: tileFeatureID) else { return nil }
+    self.init(
+      location: location, properties: PlaceProperties(gid: gid, name: name, label: name),
+      isPreview: true)
+  }
+
+  var isPin: Bool { gid == gidString(lngLat: location) }
+
+  /// This place, with the address of what's around it.
+  func addressed(like nearby: Place?) -> Place {
+    var place = self
+    place.isPreview = false
+    if let nearby = nearby?.properties {
+      place.properties.address = nearby.address
+      place.properties.housenumber = nearby.housenumber
+      place.properties.street = nearby.street
+      place.properties.locality = nearby.locality
+      place.properties.region = nearby.region
+      place.properties.regionA = nearby.regionA
+      place.properties.postalcode = nearby.postalcode
+      place.properties.countryCode = nearby.countryCode
+      place.properties.country = nearby.country
     }
-    self.init(location: location, properties: properties)
+    return place
   }
 }
 

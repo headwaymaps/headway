@@ -928,50 +928,22 @@ extension MapViewWrapper: UIViewRepresentable {
       }
     }
 
-    /// Looks up the place at `lngLat`, and picks it unless another was picked in the meantime.
+    /// Shows a place the map has drawn, whose details are looked up once it's shown.
     @MainActor
-    func pickPlace(at lngLat: LngLat) {
-      pickPlace {
-        try await GeocodeClient().details(placeID: .lngLat(lngLat))
-          ?? Place(location: lngLat.asCLLocation)
-      }
-    }
-
-    /// Looks up one of the places of the kind searched for. The geocoder only knows the named ones.
-    @MainActor
-    private func pickPlace(_ feature: MLNPointFeature, of kind: PlaceKind) {
+    private func pick(_ feature: MLNPointFeature) {
       let location = LngLat(coord: feature.coordinate)
-      let hasName = feature.attribute(forKey: "name") != nil
-      let gid = (feature.identifier as? NSNumber).flatMap { Place.gid(tileFeatureID: $0.intValue) }
-      pickPlace {
-        if hasName, let gid,
-          let place = try? await GeocodeClient().details(placeID: .venue(gid: gid))
-        {
-          return place
+      let name = feature.attribute(forKey: "name") as? String
+      let subclass = feature.attribute(forKey: "subclass") as? String ?? ""
+      pickedPlace.wrappedValue =
+        if name == nil, let kind = PlaceKind.allCases.first(where: { $0.subclass == subclass }) {
+          Place(previewOf: kind, at: location)
+        } else {
+          (feature.identifier as? NSNumber).flatMap {
+            Place(
+              previewOf: name ?? subclass.replacingOccurrences(of: "_", with: " ").capitalized,
+              tileFeatureID: $0.intValue, at: location)
+          } ?? Place(previewOfPinAt: location)
         }
-        return (try? await GeocodeClient().details(placeID: .kind(kind, at: location)))
-          ?? Place(kind: kind, location: location)
-      }
-    }
-
-    @MainActor
-    private func pickPlace(_ lookUp: @escaping () async throws -> Place) {
-      let picked = pickedPlace
-      let initialPlace = picked.wrappedValue
-      Task {
-        do {
-          let place = try await lookUp()
-          await MainActor.run {
-            guard initialPlace == picked.wrappedValue else {
-              print("ignoring picked place since user has since picked another place.")
-              return
-            }
-            picked.wrappedValue = place
-          }
-        } catch {
-          logger.error("error fetching picked place: \(error)")
-        }
-      }
     }
 
     /// The point of interest labeled under `point`, if any.
@@ -1003,12 +975,10 @@ extension MapViewWrapper: UIViewRepresentable {
         let tripLegId = tripLegId(near: touchPoint, mapView: mapView)
       {
         self.mapView(mapView, didTapTripLegId: tripLegId)
-      } else if let searchedKind = mapContents.searchedKind,
-        let found = searchedPlace(near: touchPoint, mapView: mapView)
+      } else if let found = searchedPlace(near: touchPoint, mapView: mapView)
+        ?? poi(at: touchPoint, mapView: mapView)
       {
-        pickPlace(found, of: searchedKind)
-      } else if let poi = poi(at: touchPoint, mapView: mapView) {
-        pickPlace(at: LngLat(coord: poi.coordinate))
+        pick(found)
       }
     }
 
@@ -1056,7 +1026,8 @@ extension MapViewWrapper: UIViewRepresentable {
       UIImpactFeedbackGenerator(style: .medium).impactOccurred()
       dropsNextPin = true
       let point = gesture.location(in: mapView)
-      pickPlace(at: LngLat(coord: mapView.convert(point, toCoordinateFrom: mapView)))
+      pickedPlace.wrappedValue = Place(
+        previewOfPinAt: LngLat(coord: mapView.convert(point, toCoordinateFrom: mapView)))
     }
   }
 }

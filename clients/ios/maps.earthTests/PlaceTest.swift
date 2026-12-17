@@ -41,6 +41,27 @@ final class PlaceTest: XCTestCase {
     XCTAssertNil(place.tileFeatureID)
   }
 
+  func testPreviewOfTileFeature() throws {
+    let location = LngLat(lng: -122.3, lat: 47.6)
+    let place = try XCTUnwrap(
+      Place(previewOf: "Zeitgeist Coffee", tileFeatureID: 73_740_002_501, at: location))
+    XCTAssertEqual(place.id, .venue(gid: "openstreetmap:venue:node/7374000250"))
+    XCTAssertTrue(place.isPreview)
+    XCTAssertFalse(place.isPin)
+    XCTAssertNil(Place(previewOf: "Nowhere", tileFeatureID: 10, at: location))
+  }
+
+  func testAddressedKeepsItsIdentity() {
+    let preview = Place(previewOf: .trash, at: LngLat(lng: -122.3, lat: 47.6))
+    var nearby = FixtureData.places[.zeitgeist]
+    nearby.properties.locality = "Seattle"
+    let place = preview.addressed(like: nearby)
+    XCTAssertEqual(place.id, preview.id)
+    XCTAssertEqual(place.name, "Trash can")
+    XCTAssertEqual(place.locality, "Seattle")
+    XCTAssertFalse(place.isPreview)
+  }
+
   func testStyleExpression() {
     let subclass: [Any] = [
       "match", ["get", "subclass"], ["cafe", "bar"], ["concat", "poi_", ["get", "subclass"]],

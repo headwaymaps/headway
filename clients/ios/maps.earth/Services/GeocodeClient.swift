@@ -83,9 +83,28 @@ struct GeocodeClient {
     let place =
       response.places.first(where: { $0.properties.layer == "venue" }) ?? response.places.first
     if case .kind(let kind, let location) = placeID {
-      return Place(kind: kind, location: location, surroundings: place)
+      return Place(previewOf: kind, at: location).addressed(like: place)
     }
     return place
+  }
+
+  /// All there is to know about `preview`, or as much as could be found.
+  func details(of preview: Place) async -> Place {
+    if preview.isPin {
+      return await found(.lngLat(preview.location))
+        ?? Place(location: preview.location.asCLLocation)
+    }
+    if let place = await found(preview.id) { return place }
+    return preview.addressed(like: await found(.lngLat(preview.location)))
+  }
+
+  private func found(_ placeID: PlaceID) async -> Place? {
+    do {
+      return try await details(placeID: placeID)
+    } catch {
+      logger.error("error looking up \(placeID.serialized): \(error)")
+      return nil
+    }
   }
 
   private func fetchData(from url: URL) async throws -> AutocompleteResponse {

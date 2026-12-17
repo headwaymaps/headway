@@ -235,6 +235,12 @@ struct HomeView: View {
       if let viewport {
         self.pendingMapFocus = .viewport(viewport)
       }
+    case .place(.lngLat(let location)):
+      self.tripPlan.clear()
+      self.selectedPlace = Place(previewOfPinAt: location)
+    case .place(.kind(let kind, at: let location)):
+      self.tripPlan.clear()
+      self.selectedPlace = Place(previewOf: kind, at: location)
     case .place(let placeID):
       Task {
         do {

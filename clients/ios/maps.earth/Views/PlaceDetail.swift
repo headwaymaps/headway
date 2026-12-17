@@ -13,25 +13,23 @@ let addressFormatter = AddressFormatter()
 
 struct PlaceDetailSheet: View {
   var place: Place
-  var fromFavorite: Bool = false
   @ObservedObject var tripPlan: TripPlan
   @Binding var presentationDetent: PresentationDetent
   var onClose: () -> Void
   var didCompleteTrip: () -> Void
 
   @EnvironmentObject var userLocationManager: UserLocationManager
-  @State private var detailedPlace: Place?
-  @State private var hasFetchedDetails = false
-
-  /// A favorite is saved without its details, like its phone and website, so they're fetched.
-  private var isLoadingDetails: Bool { fromFavorite && !hasFetchedDetails }
+  @State private var details: Place?
 
   var body: some View {
+    let place = details ?? place
+    // Only a pin is named by its details: a favorite keeps the name it was given.
+    let title = self.place.isPin ? place.name : self.place.name
     let shareButton = ShareLink(item: UniversalLink.place(placeID: place.id).url) {
       SheetButtonLabel(systemName: "square.and.arrow.up").frame(width: 31, height: 31)
     }
     return SheetContents(
-      title: place.name,
+      title: title,
       onClose: onClose,
       headerStyle: .growing,
       currentDetent: $presentationDetent,
@@ -39,9 +37,8 @@ struct PlaceDetailSheet: View {
     ) {
       ScrollView {
         PlaceDetail(
-          place: detailedPlace ?? place,
+          place: place,
           tripPlan: tripPlan,
-          isLoadingDetails: isLoadingDetails,
           didSelectNavigateTo: { place in
             tripPlan.navigateTo = place
 
@@ -66,27 +63,25 @@ struct PlaceDetailSheet: View {
       // of the place. If I actually want to dismiss, it's easy enough to hit the X
       .interactiveDismissDisabled(true)
     }
-    .task {
-      if isLoadingDetails {
-        await fetchPlaceDetails()
-      }
-    }
+    .loadsDetails(of: self.place, into: $details)
   }
+}
 
-  private func fetchPlaceDetails() async {
-    do {
-      detailedPlace = try await GeocodeClient().details(placeID: place.id)
-    } catch {
-      print("Failed to fetch place details: \(error)")
+extension View {
+  /// Looks up what a preview is missing while it's shown.
+  fileprivate func loadsDetails(of place: Place, into details: Binding<Place?>) -> some View {
+    task {
+      guard place.isPreview else { return }
+      let found = await GeocodeClient().details(of: place)
+      guard !Task.isCancelled else { return }
+      details.wrappedValue = found
     }
-    hasFetchedDetails = true
   }
 }
 
 struct PlaceDetail: View {
   var place: Place
   @ObservedObject var tripPlan: TripPlan
-  var isLoadingDetails: Bool = false
   var didSelectNavigateTo: (Place) -> Void
   var didCompleteTrip: () -> Void
   @EnvironmentObject var preferences: Preferences
@@ -198,11 +193,11 @@ struct PlaceDetail: View {
       .fixedSize(horizontal: false, vertical: true)
       .scenePadding(.bottom)
       // Revealed once the details have filled in, rather than gaining buttons as they arrive.
-      .opacity(isLoadingDetails ? 0 : 1)
-      .allowsHitTesting(!isLoadingDetails)
-      .animation(.easeIn(duration: 0.15), value: isLoadingDetails)
+      .opacity(place.isPreview ? 0 : 1)
+      .allowsHitTesting(!place.isPreview)
+      .animation(.easeIn(duration: 0.15), value: place.isPreview)
 
-      PlaceDetailsSection(place: place, isLoadingDetails: isLoadingDetails)
+      PlaceDetailsSection(place: place)
     }.scenePadding(.leading)
       .scenePadding(.trailing)
       .alert("Save as Favorite", isPresented: $showingCustomNameAlert) {
@@ -266,10 +261,9 @@ extension View {
 /// How to reach a place, and where it is.
 struct PlaceDetailsSection: View {
   var place: Place
-  var isLoadingDetails: Bool = false
 
   var body: some View {
-    if isLoadingDetails || hasDetails {
+    if place.isPreview || hasDetails {
       section
     }
   }
@@ -283,7 +277,7 @@ struct PlaceDetailsSection: View {
     VStack(alignment: .leading) {
       Text("Details").hwText(.heading)
       VStack(alignment: .leading) {
-        if isLoadingDetails {
+        if place.isPreview {
           HStack {
             ProgressView()
               .scaleEffect(0.8)
@@ -326,10 +320,13 @@ struct StopCandidateSheet: View {
   var place: Place
   @ObservedObject var tripPlan: TripPlan
   @State private var detent: PresentationDetent = .medium
+  @State private var details: Place?
 
   var body: some View {
-    SheetContents(
-      title: place.name, onClose: { tripPlan.stopCandidate = nil }, headerStyle: .growing,
+    let place = details ?? place
+    return SheetContents(
+      title: self.place.isPin ? place.name : self.place.name,
+      onClose: { tripPlan.stopCandidate = nil }, headerStyle: .growing,
       currentDetent: $detent
     ) {
       ScrollView {
@@ -345,19 +342,21 @@ struct StopCandidateSheet: View {
               .padding(.vertical, Space.s)
               .background(Color.hw_searchFieldBackground, in: RoundedRectangle(cornerRadius: 7))
           }
+          .disabled(place.isPreview)
           PlaceDetailsSection(place: place)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .scenePadding(.horizontal)
       }
     }
+    .loadsDetails(of: self.place, into: $details)
   }
 }
 
 #Preview("Place Sheet") {
   Text("").sheet(isPresented: .constant(true)) {
     PlaceDetailSheet(
-      place: FixtureData.places[.zeitgeist], fromFavorite: false, tripPlan: TripPlan(),
+      place: FixtureData.places[.zeitgeist], tripPlan: TripPlan(),
       presentationDetent: .constant(.medium), onClose: {}, didCompleteTrip: {})
   }
 }
