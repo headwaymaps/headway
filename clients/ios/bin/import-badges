@@ -1,0 +1,50 @@
+#!/usr/bin/env python3
+"""Copies the badges that headway's generate-medallions.py draws into the asset catalog.
+
+usage: bin/import-badges <headway checkout>
+"""
+
+import json
+import re
+import shutil
+import sys
+from pathlib import Path
+
+if len(sys.argv) != 2:
+    sys.exit(__doc__)
+
+assets = Path(sys.argv[1]) / "services/frontend/www-app/src/assets"
+catalog = Path(__file__).resolve().parent.parent / "maps.earth/Assets.xcassets"
+info = {"author": "xcode", "version": 1}
+# www draws its flat badges oversized, to stay sharp as sprites.
+FLAT_SIZE = "32.5"
+
+
+def write_contents(directory, **contents):
+    (directory / "Contents.json").write_text(json.dumps({**contents, "info": info}, indent=2) + "\n")
+
+
+def import_badges(source, name, size=None):
+    badges = sorted(source.glob("poi_*.svg"))
+    if not badges:
+        sys.exit(f"no badges in {source}")
+    group = catalog / name
+    shutil.rmtree(group, ignore_errors=True)
+    group.mkdir()
+    write_contents(group, properties={"provides-namespace": True})
+    for badge in badges:
+        image_set = group / f"{badge.stem}.imageset"
+        image_set.mkdir()
+        svg = badge.read_text()
+        if size:
+            svg = re.sub(r'width="[\d.]+" height="[\d.]+"', f'width="{size}" height="{size}"', svg, count=1)
+        (image_set / badge.name).write_text(svg)
+        write_contents(
+            image_set,
+            images=[{"filename": badge.name, "idiom": "universal"}],
+            properties={"preserves-vector-representation": True},
+        )
+
+
+import_badges(assets / "selected", "SelectedBadges")
+import_badges(assets, "Badges", size=FLAT_SIZE)

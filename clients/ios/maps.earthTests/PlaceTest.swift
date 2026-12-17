@@ -29,6 +29,31 @@ final class PlaceTest: XCTestCase {
     XCTAssertNil(place.area)
   }
 
+  func testTileFeatureID() {
+    var place = FixtureData.places[.zeitgeist]
+    place.properties.gid = "openstreetmap:venue:node/7374000250"
+    XCTAssertEqual(place.tileFeatureID, 73_740_002_501)
+
+    place.properties.gid = "openstreetmap:venue:way/123"
+    XCTAssertEqual(place.tileFeatureID, 1232)
+
+    place.properties.gid = "openaddresses:address:us/wa/king:fb5f1693e02e7b67"
+    XCTAssertNil(place.tileFeatureID)
+  }
+
+  func testStyleExpression() {
+    let subclass: [Any] = [
+      "match", ["get", "subclass"], ["cafe", "bar"], ["concat", "poi_", ["get", "subclass"]],
+      "poi_default",
+    ]
+    let icon: [Any] = ["match", ["get", "cuisine"], "pizza", ["image", "poi_pizza"], subclass]
+    let evaluate = { StyleExpression.evaluate(icon, attributes: $0) as? String }
+
+    XCTAssertEqual(evaluate(["cuisine": "pizza", "subclass": "bar"]), "poi_pizza")
+    XCTAssertEqual(evaluate(["cuisine": "thai", "subclass": "bar"]), "poi_bar")
+    XCTAssertEqual(evaluate([:]), "poi_default")
+  }
+
   func testVariousRectangles() {
     let bbox = BBox(top: 89, right: 179, bottom: -90, left: -179)
     let bounds = Bounds(bbox: bbox)

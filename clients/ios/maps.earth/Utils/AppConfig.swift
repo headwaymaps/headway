@@ -29,7 +29,7 @@ struct AppConfig {
   }
 
   var onlineTileserverStyleUrl: URL {
-    self.onlineServerBase.appending(path: "/tileserver/style/basic-v4")
+    self.onlineServerBase.appending(path: "/tileserver/style/basic-v5")
   }
 
   var offlineTileserverStyleUrl: URL {

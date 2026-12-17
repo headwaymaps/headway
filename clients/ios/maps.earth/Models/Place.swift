@@ -108,6 +108,17 @@ extension Place: Identifiable {
 }
 
 extension Place {
+  /// Its id in our tiles, which end an OpenStreetMap id in a digit for the type.
+  var tileFeatureID: Int? {
+    let prefix = "openstreetmap:venue:"
+    guard gid.hasPrefix(prefix) else { return nil }
+    let fields = gid.dropFirst(prefix.count).split(separator: "/")
+    guard fields.count == 2, let type = ["node": 1, "way": 2, "relation": 3][fields[0]],
+      let number = Int(fields[1])
+    else { return nil }
+    return number * 10 + type
+  }
+
   var gid: String { self.properties.gid }
   var name: String { self.properties.name }
   var label: String { self.properties.label }

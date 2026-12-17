@@ -10,8 +10,11 @@ import MapLibre
 import SwiftUI
 import Turf
 
+/// Everything drawn on the map. Anything new to draw goes in here, and `Coordinator.reconcile` draws
+/// it. Don't add another `update` call to `updateUIView`.
 enum MapContents {
   case trips(selected: MapTrip, unselected: [MapTrip])
+  case place(Place)
   case pins(selected: PlaceMarker?, unselected: [PlaceMarker])
   case empty
 
@@ -25,13 +28,25 @@ enum MapContents {
     case .trips(let selected, let unselected):
       // The selected route must be last so it is drawn on top of alternates.
       return unselected.map(MapRenderable.trip) + [.trip(selected)]
-    case .pins(let selected?, _):
-      return [.marker(selected)]
+    case .place, .pins(selected: .some, _):
+      return selectedPin.map { [.marker($0)] } ?? []
     case .pins(selected: nil, let unselected):
       return unselected.map(MapRenderable.marker)
     case .empty:
       return []
     }
+  }
+
+  var selectedPin: PlaceMarker? {
+    switch self {
+    case .place(let place): PlaceMarker(place: place.intoMarkerLocation, style: .pin)
+    case .pins(let selected, _): selected
+    case .trips, .empty: nil
+    }
+  }
+
+  var badge: SelectedBadge? {
+    if case .place(let place) = self { SelectedBadge(place: place) } else { nil }
   }
 
   func diff(newContents: MapContents) -> Diff {
@@ -297,7 +312,7 @@ struct BikeParkingLayer {
 
   static let walkingDistanceMeters = 50
   static let minimumZoomLevel: Float = 15
-  static let imageName = "BikeParking"
+  static let imageName = "Badges/poi_bicycle_parking"
   static let sourceIdentifier = "openmaptiles"
 
   func add(to style: MLNStyle) {
@@ -313,6 +328,7 @@ struct BikeParkingLayer {
     layer.minimumZoomLevel = Self.minimumZoomLevel
     layer.predicate = predicate
     layer.iconImageName = NSExpression(forConstantValue: Self.imageName)
+    layer.iconScale = Medallion.scale
     layer.iconAllowsOverlap = NSExpression(forConstantValue: true)
     style.addLayer(layer)
   }
@@ -335,6 +351,163 @@ struct BikeParkingLayer {
   func remove(from style: MLNStyle) {
     if let layer = style.layer(withIdentifier: identifier) {
       style.removeLayer(layer)
+    }
+  }
+}
+
+/// How much bigger than usual the map style draws medallions up close.
+enum Medallion {
+  private static let zoomLevels = 16.5...17.0
+  private static let closeUpGrowth = 1.25
+
+  static func growth(zoomLevel: Double) -> Double {
+    let progress =
+      (zoomLevel - zoomLevels.lowerBound) / (zoomLevels.upperBound - zoomLevels.lowerBound)
+    return 1 + (closeUpGrowth - 1) * min(max(progress, 0), 1)
+  }
+
+  static let scale = NSExpression(mglJSONObject: [
+    "interpolate", ["linear"], ["zoom"], zoomLevels.lowerBound, 1, zoomLevels.upperBound,
+    closeUpGrowth,
+  ])
+}
+
+/// The badge of the place being looked at, raised to point at it. A pin stands in until the map has it.
+struct SelectedBadge: Equatable {
+  let place: Place
+
+  static let layerIdentifier = "selected_poi"
+  static let sourceIdentifier = "openmaptiles"
+  static let sourceLayerIdentifier = "poi"
+  static let sameSpotMeters = 1
+
+  /// Hides the place's own badge and returns the one to raise. Nil when the map doesn't have it.
+  func raise(in style: MLNStyle) -> RaisedBadgeAnnotation? {
+    guard let predicate, let source = Self.source(of: style), let layer = Self.layer(of: style),
+      let feature = feature(in: source),
+      let featureID = feature.identifier,
+      let icon = layer.iconImageName?.mgl_jsonExpressionObject,
+      let name = StyleExpression.evaluate(icon, attributes: feature.attributes) as? String,
+      let image = UIImage(named: "SelectedBadges/\(name)")
+    else { return nil }
+    layer.predicate = predicate
+    layer.isVisible = true
+    let annotation = RaisedBadgeAnnotation(image: image, featureID: "\(featureID)")
+    annotation.coordinate = feature.coordinate
+    source.setFeatureState(
+      sourceLayerID: Self.sourceLayerIdentifier, featureID: annotation.featureID,
+      state: ["selected": true])
+    return annotation
+  }
+
+  /// MapLibre can't look features up by distance, so that's checked here.
+  private func feature(in source: MLNVectorTileSource) -> (any MLNFeature)? {
+    let identity: [Any]? =
+      if let featureID = place.tileFeatureID {
+        ["==", ["id"], featureID]
+      } else {
+        nil
+      }
+    let features = source.features(
+      sourceLayerIdentifiers: [Self.sourceLayerIdentifier],
+      predicate: identity.map { NSPredicate(mglJSONObject: $0) })
+    if place.tileFeatureID != nil { return features.first }
+    return features.first {
+      LngLat(coord: $0.coordinate).distance(to: place.location) <= Double(Self.sameSpotMeters)
+    }
+  }
+
+  static func lower(_ annotation: RaisedBadgeAnnotation, in style: MLNStyle) {
+    layer(of: style)?.isVisible = false
+    source(of: style)?.removeFeatureState(
+      sourceLayerID: sourceLayerIdentifier, featureID: annotation.featureID, stateKey: "selected")
+  }
+
+  private static func source(of style: MLNStyle) -> MLNVectorTileSource? {
+    style.source(withIdentifier: sourceIdentifier) as? MLNVectorTileSource
+  }
+
+  private static func layer(of style: MLNStyle) -> MLNSymbolStyleLayer? {
+    style.layer(withIdentifier: layerIdentifier) as? MLNSymbolStyleLayer
+  }
+
+  private var predicate: NSPredicate? {
+    filter.map { NSPredicate(mglJSONObject: $0) }
+  }
+
+  /// Picks the place out of the tiles. Nil for what isn't from OpenStreetMap, like an address.
+  var filter: [Any]? {
+    if let featureID = place.tileFeatureID {
+      return ["==", ["id"], featureID]
+    }
+    let isHere: [Any] = [
+      "<=",
+      ["distance", ["type": "Point", "coordinates": [place.lng, place.lat]]],
+      Self.sameSpotMeters,
+    ]
+    return place.gid == gidString(lngLat: place.location) ? isHere : nil
+  }
+}
+
+class RaisedBadgeAnnotation: MLNPointAnnotation {
+  let image: UIImage
+  let featureID: String
+
+  init(image: UIImage, featureID: String) {
+    self.image = image
+    self.featureID = featureID
+    super.init()
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+}
+
+/// A badge on its way back to being a plain icon on the map.
+class DepartingBadge {
+  enum Icon {
+    case hidden
+    case restoring
+    case drawn
+  }
+
+  let annotation: RaisedBadgeAnnotation
+  var icon = Icon.hidden
+  var hasLanded = false
+
+  init(annotation: RaisedBadgeAnnotation) {
+    self.annotation = annotation
+  }
+
+  var isReplaced: Bool { hasLanded && icon == .drawn }
+}
+
+/// Evaluates the few style operators that pick a place's icon, which MapLibre only does while drawing.
+enum StyleExpression {
+  static func evaluate(_ expression: Any, attributes: [String: Any]) -> Any? {
+    guard let call = expression as? [Any] else { return expression }
+    let operands = call.dropFirst()
+    switch call.first as? String {
+    case "get":
+      return (operands.first as? String).flatMap { attributes[$0] }
+    case "image":
+      return operands.first.flatMap { evaluate($0, attributes: attributes) }
+    case "concat":
+      return operands.map { evaluate($0, attributes: attributes).map { "\($0)" } ?? "" }.joined()
+    case "match":
+      guard let input = operands.first, let otherwise = operands.last else { return nil }
+      let value = evaluate(input, attributes: attributes) as? String
+      let branches = Array(operands.dropFirst().dropLast())
+      for index in stride(from: 0, to: branches.count - 1, by: 2) {
+        let labels = branches[index] as? [String] ?? [branches[index] as? String].compactMap { $0 }
+        if let value, labels.contains(value) {
+          return evaluate(branches[index + 1], attributes: attributes)
+        }
+      }
+      return evaluate(otherwise, attributes: attributes)
+    default:
+      return nil
     }
   }
 }
