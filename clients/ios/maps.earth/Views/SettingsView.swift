@@ -145,9 +145,6 @@ struct AttributionsView: View {
           name: "Natural Earth", url: URL(string: "https://www.naturalearthdata.com")!,
           thanks: "Public domain coastlines and boundaries for the zoomed-out map."),
         Credit(
-          name: "Who's On First", url: URL(string: "https://whosonfirst.org")!,
-          thanks: "The gazetteer of places behind search."),
-        Credit(
           name: "OpenAddresses", url: URL(string: "https://openaddresses.io")!,
           thanks: "Address points that help search find where you mean."),
         Credit(
@@ -185,8 +182,8 @@ struct AttributionsView: View {
           name: "OpenTripPlanner", url: URL(string: "https://www.opentripplanner.org")!,
           thanks: "Transit directions."),
         Credit(
-          name: "Pelias", url: URL(string: "https://pelias.io")!,
-          thanks: "Search and reverse geocoding, with help from libpostal."),
+          name: "OpenGeocode", url: URL(string: "https://opengeocode.com")!,
+          thanks: "Search and reverse geocoding."),
       ]),
     Group(
       title: "How the map looks",

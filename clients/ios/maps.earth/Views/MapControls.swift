@@ -561,14 +561,13 @@ struct AppInfoSheetContents: View {
 
   var p3: AttributedString {
     var string = AttributedString(
-      "Map data is sourced from OpenStreetMap, Daylight, OpenAddresses, OpenMapTiles, \"Who's On First\", and Natural Earth."
+      "Map data is sourced from OpenStreetMap, Daylight, OpenAddresses, OpenMapTiles, and Natural Earth."
     )
 
     string.linkify(rangeOf: "OpenStreetMap", url: URL(string: "https://www.openstreetmap.org")!)
     string.linkify(rangeOf: "Daylight", url: URL(string: "https://daylightmap.org")!)
     string.linkify(rangeOf: "OpenMapTiles", url: URL(string: "https://www.openmaptiles.org")!)
     string.linkify(rangeOf: "OpenAddresses", url: URL(string: "https://www.openaddresses.io")!)
-    string.linkify(rangeOf: "\"Who's On First\"", url: URL(string: "https://whosonfirst.org")!)
     string.linkify(rangeOf: "Natural Earth", url: URL(string: "https://www.naturalearthdata.com")!)
 
     return string
