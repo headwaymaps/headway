@@ -3,33 +3,28 @@
 function usage() {
   cat << EOF
 Copy deployment artifacts to asset host
-usage: $0 <build-dir> [ --host remote.host.com ]
+usage: $0 <build-dir> [ --host remote.host.com | --local ]
 examples:
-    # Copy to asset root on this host
+    # Copy to ASSET_HOST from .bin-env
     $0 builds/planet
-    # Copy to asset root on remote host
+    # Copy to another host
     $0 builds/planet --host data.maps.internal
+    # Copy to asset root on this host
+    $0 builds/planet --local
 
 Use an upload prefix other than what's in bin/_headway_version.sh
     HEADWAY_DATA_TAG=dev $0 builds/Seattle
-    HEADWAY_DATA_TAG=dev $0 builds/Seattle --host data.maps.internal
 EOF
 }
 
-if [ "$#" -lt 1 ] || [ "$#" -gt 3 ]; then
+if [ "$#" -lt 1 ]; then
   usage
   exit 1
 fi
 CONFIG_DIR=$1
 
-HOST=""
-if [ "$#" -eq 3 ]; then
-    if [ "$2" != "--host" ]; then
-        usage
-        exit 1
-    fi
-    HOST=$3
-fi
+source "$(git rev-parse --show-toplevel)/bin/_asset-host.sh"
+set_host "${@:2}"
 
 source bin/_panes.sh
 
