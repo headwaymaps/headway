@@ -65,6 +65,7 @@ fn above_ground() -> Filter {
     Filter::ne("brunnel", "tunnel")
 }
 
+mod pois;
 mod road;
 mod road_shield;
 use road::{Grade, Road, Roads};
@@ -76,6 +77,8 @@ pub enum Version {
     V3,
     /// Draws buildings in 3D, which v3 clients add themselves.
     V4,
+    /// Picks fewer places by `rank`, and draws them as medallions.
+    V5,
 }
 
 /// The Headway default style.
@@ -420,7 +423,7 @@ pub fn style(version: Version) -> Style {
         .fade_in(12.0)
         .dasharray(vec![0.3, 2.0]);
 
-    if version == Version::V4 {
+    if version != Version::V3 {
         style.light(Light { intensity: 0.3 });
         // Dampened so the 3D effect stays subtle.
         let extrude = |height: &str| expr!(["*", ["get", height], 0.8]);
@@ -460,7 +463,9 @@ pub fn style(version: Version) -> Style {
             .filter(Filter::point());
     }
 
-    {
+    if version == Version::V5 {
+        pois::add_layers(&mut style, openmaptiles.poi());
+    } else {
         let mut poi_label = style.symbol_factory(|label| {
             label
                 .icon_image("{class}_11")
@@ -519,10 +524,10 @@ pub fn style(version: Version) -> Style {
     place_label
         .symbol(openmaptiles.place(), "place_other")
         .filter(Filter::is_in("class", neighbourhoods))
-        .text_font(ITALIC)
-        .text_letter_spacing(0.1)
-        .text_max_width(9.0)
-        .text_size(zoom!(base: 1.2; 12 => 10.0, 15 => 14.0))
+        .text_font(MEDIUM)
+        .text_letter_spacing(0.03)
+        .text_max_width(6.5)
+        .text_size(zoom!(base: 1.2; 12 => 12.0, 15 => 16.0))
         .text_transform(Transform::Uppercase)
         .text_color(hex!(0x663333));
     place_label
@@ -602,6 +607,10 @@ pub fn style(version: Version) -> Style {
         .text_transform(Transform::Uppercase)
         .text_color(hex!(0x663333))
         .text_halo(rgba!(255, 255, 255, 0.7), 1.0);
+
+    if version == Version::V5 {
+        pois::add_selected_layer(&mut style, openmaptiles.poi());
+    }
 
     style.validate();
     style

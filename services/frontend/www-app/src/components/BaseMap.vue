@@ -28,6 +28,7 @@
 import { defineComponent } from 'vue';
 import ScaleControl from 'src/ui/ScaleControl';
 import {
+  LngLat,
   AttributionControl,
   GeoJSONSource,
   Map as MaplibreMap,
@@ -45,10 +46,10 @@ import type {
   FlyToOptions,
   LayerSpecification,
   LineLayerSpecification,
-  LngLat,
   LngLatBounds,
   LngLatBoundsLike,
   LngLatLike,
+  MapGeoJSONFeature,
   MapLayerEventType,
   MapMouseEvent,
   MapOptions,
@@ -59,9 +60,10 @@ import type {
 import 'maplibre-gl/dist/maplibre-gl.css';
 import Prefs from 'src/utils/Prefs';
 import Config from 'src/utils/Config';
-import { mapFeatureToPlace } from 'src/utils/models';
 import { debounce } from 'lodash';
-import Place, { PlaceId } from 'src/models/Place';
+import { medallionGrowth } from 'src/utils/Markers';
+import Place, { PlaceId, PlaceStorage } from 'src/models/Place';
+import PlaceKindLayer from 'src/models/PlaceKindLayer';
 import TripLayerId from 'src/models/TripLayerId';
 import env from 'src/utils/env';
 import WrapperControl from 'src/ui/WrapperControl';
@@ -84,8 +86,8 @@ function boundsPadding(): number {
 }
 export const mapStyle =
   process.env.HEADWAY_LOCAL_STYLE === 'true'
-    ? '/local-style/basic-v4.json'
-    : '/tileserver/style/basic-v4';
+    ? '/local-style/basic-v5.json'
+    : '/tileserver/style/basic-v5';
 
 async function loadMap(): Promise<MaplibreMap> {
   let initialCenter: LngLatLike = [0, 0];
@@ -173,6 +175,7 @@ export interface BaseMapInterface {
   hasMarker(key: string): boolean;
   removeMarker: (key: string) => void;
   removeAllMarkers: () => void;
+  releaseMarker: (key: string) => void;
   removeMarkersExcept: (keys: string[]) => void;
   pushLayer: (
     key: TripLayerId,
@@ -303,6 +306,7 @@ export default defineComponent({
       hasMarker: this.hasMarker,
       removeMarker: this.removeMarker,
       removeAllMarkers: this.removeAllMarkers,
+      releaseMarker: this.releaseMarker,
       removeMarkersExcept: this.removeMarkersExcept,
       pushLayer: this.pushLayer,
       pushTripLayer: this.pushTripLayer,
@@ -393,6 +397,15 @@ export default defineComponent({
     const closeContextMenu = () => (this.contextMenu = null);
     map.on('click', closeContextMenu);
     map.on('movestart', closeContextMenu);
+    const growMedallions = () =>
+      map
+        .getContainer()
+        .style.setProperty(
+          '--medallion-growth',
+          `${medallionGrowth(map.getZoom())}`,
+        );
+    map.on('zoom', growMedallions);
+    growMedallions();
     map.on('mouseup', () => clearAllTimeouts());
     map.on('mousemove', () => clearAllTimeouts());
     map.on('touchend', () => clearAllTimeouts());
@@ -434,17 +447,14 @@ export default defineComponent({
         console.warn('poi_click without features');
         return;
       }
-      const place = await mapFeatureToPlace(event.features[0]!);
-      if (place?.id.gid) {
-        this.selectPlace(PlaceId.gid(place.id.gid));
+      const place = Place.fromMapFeature(
+        event.features[0] as MapGeoJSONFeature,
+      );
+      if (this.placeSelectionHandler) {
+        this.selectPlace((await PlaceStorage.fetchDetails(place)).id);
       } else {
-        // There are certain OSM features that fail to reverse-geocode - maybe OSM
-        // entities which aren't in pelias? In that case, we just use the lng/lat
-        // so the person can still get routing directions to it.
-        console.warn(
-          'Could not canonicalize map feature, falling back to lon/lat',
-        );
-        this.selectPlace(PlaceId.location(event.lngLat));
+        PlaceStorage.previewWithDetails(place);
+        this.selectPlace(place.id);
       }
     });
 
@@ -467,6 +477,7 @@ export default defineComponent({
             this.setCursor('');
           });
           this.on('click', layer.id, (event) => {
+            if (PlaceKindLayer.covers(map, event.point)) return;
             if (event.features && event.features[0]) {
               this.touchHandlers
                 .get('poi_click')
@@ -523,6 +534,9 @@ export default defineComponent({
     removeAllMarkers() {
       this.markers.forEach((marker) => marker.remove());
       this.markers = new Map();
+    },
+    releaseMarker(key: string) {
+      this.markers.delete(key);
     },
     removeMarkersExcept(keys: string[]) {
       this.markers.forEach((marker, key) => {

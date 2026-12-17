@@ -107,6 +107,7 @@ export default defineComponent({
       type: Function,
       default: undefined,
     },
+    loading: { type: Boolean, default: false },
   },
   emits: ['close'],
   data(): {
@@ -135,6 +136,7 @@ export default defineComponent({
       return i18n.global.t('dropped_pin');
     },
     secondaryName(): string | undefined {
+      if (this.loading && !this.place.address) return undefined;
       // TODO: use pelias label?
       if (this.place.name && this.place.address) {
         return this.place.address;

@@ -3,6 +3,7 @@ import bbox from '@turf/bbox';
 import { LngLat, Marker, Popup } from 'maplibre-gl';
 import { getBaseMap } from 'src/components/BaseMap.vue';
 import type { StepCallout, TripLeg } from 'src/models/Trip';
+import type PlaceKind from 'src/models/PlaceKind';
 import RoutePill from 'src/components/RoutePill.vue';
 import { h, render } from 'vue';
 import type { SteepSection } from 'src/services/TravelmuxClient';
@@ -11,6 +12,8 @@ import { Palette } from 'src/utils/palette';
 import './SteepClimbBadge.scss';
 import './LegCallout.scss';
 import './PinDrop.scss';
+import './PinMedallion.scss';
+import './SelectedBadge.scss';
 import TripDurationLabel, {
   type LabelTail,
 } from 'src/components/TripDurationLabel.vue';
@@ -25,9 +28,32 @@ export function dropNextPin() {
   pinDropRequestedAt = Date.now();
 }
 
+/// How far up a medallion a pin stands, leaving its picture in view. PinMedallion.scss matches it.
+const MEDALLION_RISE = 12.5;
+
+/// How much bigger medallions are than usual, as the map style draws them.
+export function medallionGrowth(zoom: number): number {
+  return 1 + 0.25 * Math.min(Math.max((zoom - 16.5) / 0.5, 0), 1);
+}
+
+/// A pin, standing on the medallion of the kind of place it marks when that's known.
+function pinOn(kind?: PlaceKind): Marker {
+  const marker = new Marker({ color: PIN_COLOR });
+  if (kind) {
+    const { x, y } = marker.getOffset();
+    marker.setOffset([x, y - MEDALLION_RISE]);
+    const medallion = document.createElement('img');
+    medallion.src = kind.iconUrl;
+    medallion.alt = '';
+    medallion.className = 'pin-medallion';
+    marker.getElement().prepend(medallion);
+  }
+  return marker;
+}
+
 const Markers = {
-  active: (): Marker => {
-    const marker = new Marker({ color: PIN_COLOR });
+  active: (kind?: PlaceKind): Marker => {
+    const marker = pinOn(kind);
     marker.getElement().classList.add('cursor-pointer');
     // Long enough to look up the place held on, not so long a later pin drops instead.
     if (Date.now() - pinDropRequestedAt < 5000) {
@@ -35,6 +61,13 @@ const Markers = {
       pinDropRequestedAt = 0;
     }
     return marker;
+  },
+  /// A medallion rising off the map to point at its place.
+  selectedBadge: (medallion: HTMLImageElement): Marker => {
+    const element = document.createElement('div');
+    element.className = 'selected-badge';
+    element.append(medallion);
+    return new Marker({ element });
   },
   inactive: (): Marker => {
     const marker = new Marker({ color: `${PIN_COLOR}55` });
@@ -122,9 +155,7 @@ const Markers = {
     element.style.zIndex = selected ? '1' : '0';
     return new Marker({ element, anchor: tail });
   },
-  tripEnd: (): Marker => {
-    return new Marker({ color: PIN_COLOR });
-  },
+  tripEnd: pinOn,
   maneuver: (icon: string, rotation: number = 0): Marker => {
     const element = document.createElement('div');
     element.innerHTML = `

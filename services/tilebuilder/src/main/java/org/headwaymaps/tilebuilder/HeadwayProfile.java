@@ -16,6 +16,7 @@ public class HeadwayProfile extends OpenMapTilesProfile {
   public HeadwayProfile(Planetiler runner) {
     super(runner);
     registerHandler(new Roundabouts());
+    registerHandler(new Pois());
   }
 
   @Override
@@ -23,6 +24,8 @@ public class HeadwayProfile extends OpenMapTilesProfile {
     super.processFeature(source, features);
     Roundabouts.tagJunctions(source, features);
     tagFootways(source, features);
+    Pois.tagMajorParks(source, features);
+    Pois.tagCuisine(source, features);
   }
 
   /**

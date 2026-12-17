@@ -599,7 +599,8 @@ func (h *Headway) TileserverServeContainer(ctx context.Context) *dagger.Containe
 	serviceDir := h.ServiceDir("tileserver")
 	assets := serviceDir.Directory("assets").
 		WithFile("styles/basic-v3.json", h.headwayStyle("v3")).
-		WithFile("styles/basic-v4.json", h.headwayStyle("v4"))
+		WithFile("styles/basic-v4.json", h.headwayStyle("v4")).
+		WithFile("styles/basic-v5.json", h.headwayStyle("v5"))
 	return slimContainer("ca-certificates", "libfreetype6", "libssl3").
 		WithFile("/usr/local/bin/martin", martinBinary(), dagger.ContainerWithFileOpts{Permissions: 0755}).
 		WithDirectory("/app/assets", assets).

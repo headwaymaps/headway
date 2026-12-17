@@ -441,7 +441,7 @@ export default defineComponent({
       this.placeDetails = place;
       getBaseMap()?.pushMarker(
         'active_marker',
-        Markers.active().setLngLat(place.point),
+        Markers.active(place.id.kind).setLngLat(place.point),
       );
     },
     closePlace() {
@@ -801,7 +801,7 @@ export default defineComponent({
       if (this.toPlace) {
         map.pushMarker(
           'destination_marker',
-          Markers.tripEnd().setLngLat(this.toPlace.point),
+          Markers.tripEnd(this.toPlace.id.kind).setLngLat(this.toPlace.point),
         );
       }
     },

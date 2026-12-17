@@ -2,6 +2,7 @@
   <div class="top-card">
     <search-box
       :tabindex="1"
+      offers-kinds
       @did-select-place="searchBoxDidSelectPlace"
       @did-submit-search="
         (searchText) =>

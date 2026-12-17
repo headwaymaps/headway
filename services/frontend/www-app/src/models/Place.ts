@@ -1,15 +1,20 @@
 import { localizeAddress, DistanceUnits } from '../utils/models';
 import PeliasClient from 'src/services/PeliasClient';
-import { LngLat, LngLatBounds } from 'maplibre-gl';
+import { LngLat, LngLatBounds, type MapGeoJSONFeature } from 'maplibre-gl';
+import { capitalize, startCase } from 'lodash';
 import OSMID from './OSMID';
+import PlaceKind from './PlaceKind';
 
 /// PlaceId can be either a LngLat or a gid (but not both).
 type GID = string;
 export class PlaceId {
   public readonly location?: LngLat | undefined;
   public readonly gid?: GID | undefined;
+  /// What kind of place it is, when it was found by searching for that kind.
+  public readonly kind?: PlaceKind | undefined;
 
-  constructor(location?: LngLat, gid?: GID) {
+  constructor(location?: LngLat, gid?: GID, kind?: PlaceKind) {
+    this.kind = kind;
     if (location) {
       this.location = location;
     } else if (gid) {
@@ -19,20 +24,19 @@ export class PlaceId {
     }
   }
 
-  static location(location: LngLat): PlaceId {
-    return new PlaceId(location, undefined);
+  static location(location: LngLat, kind?: PlaceKind): PlaceId {
+    return new PlaceId(location, undefined, kind);
   }
 
-  static gid(gid: GID): PlaceId {
-    return new PlaceId(undefined, gid);
+  static gid(gid: GID, kind?: PlaceKind): PlaceId {
+    return new PlaceId(undefined, gid, kind);
   }
 
   serialized(): string {
-    if (this.location) {
-      return `${this.location.lat},${this.location.lng}`;
-    } else {
-      return this.gid!;
-    }
+    const place = this.location
+      ? `${this.location.lat},${this.location.lng}`
+      : this.gid!;
+    return this.kind ? `${place},${this.kind.id}` : place;
   }
 
   public urlEncoded(): string {
@@ -45,11 +49,15 @@ export class PlaceId {
   }
 
   public static deserialize(serialized: string): PlaceId {
-    const location = PlaceId.parseLocation(serialized);
+    const kind = PlaceKind.all.find(({ id }) => serialized.endsWith(`,${id}`));
+    const place = kind
+      ? serialized.slice(0, -`,${kind.id}`.length)
+      : serialized;
+    const location = PlaceId.parseLocation(place);
     if (location) {
-      return PlaceId.location(location);
+      return PlaceId.location(location, kind);
     } else {
-      return PlaceId.gid(serialized);
+      return PlaceId.gid(place, kind);
     }
   }
 
@@ -108,10 +116,66 @@ export class PlaceStorage {
   /// duplicated keys. I don't think "hashable" works how I expected.
   ///     static cache = new Map<PlaceId, Place>();
   static cache = new Map<string, Place>();
+  private static previews = new Map<string, Place>();
+  private static pending = new Map<string, Promise<Place>>();
+
+  /// A selection can be drawn before its full details have been fetched.
+  static preview(place: Place, details?: Promise<Place>): void {
+    const key = place.serializedId();
+    this.previews.set(key, place);
+    if (details) this.pending.set(key, details);
+  }
+
+  static takePreview(id: string): Place | undefined {
+    const preview = this.previews.get(id);
+    this.previews.delete(id);
+    return preview;
+  }
+
+  /// Opens `place` as it is, to fill in its details once they're fetched.
+  static previewWithDetails(place: Place): void {
+    this.preview(place, this.fetchDetails(place));
+  }
+
+  /// The details of a place drawn on the map, rather than of a more prominent neighbor.
+  static async fetchDetails({ id, point, name }: Place): Promise<Place> {
+    if (id.gid) {
+      try {
+        return await this.fetchFromId(id);
+      } catch {
+        // The geocoder doesn't know every place on the map.
+      }
+    }
+    const nearby = await PeliasClient.findByLocation(point).catch(
+      () => undefined,
+    );
+    const found = nearby?.features.find(
+      ({ properties }) => name && properties?.name === name,
+    );
+    if (found) {
+      return Place.fromFeature(
+        PlaceId.gid(found.properties!.gid, id.kind),
+        found,
+      );
+    }
+    const place = Place.withSurroundings(
+      PlaceId.location(point, id.kind),
+      point,
+      name,
+      nearby?.features[0],
+    );
+    this.cache.set(place.serializedId(), place);
+    return place;
+  }
 
   public static async fetchFromSerializedId(
     serializedId: string,
   ): Promise<Place> {
+    const pending = this.pending.get(serializedId);
+    if (pending) {
+      this.pending.delete(serializedId);
+      return pending;
+    }
     const id = PlaceId.deserialize(serializedId);
     return PlaceStorage.fetchFromId(id);
   }
@@ -140,12 +204,17 @@ export class PlaceStorage {
         // presumably if it was a gid, we'd hit something in pelias
         throw new Error(`missing location for id: ${id}`);
       }
-      const place = Place.bareLocation(id.location);
+      const place = new Place(id, id.location, undefined, {
+        name: id.kind?.name,
+      });
       this.cache.set(cacheKey, place);
       return place;
     }
 
-    const place = Place.fromFeature(id, feature);
+    const place =
+      id.location && id.kind
+        ? Place.withSurroundings(id, id.location, id.kind.name, feature)
+        : Place.fromFeature(id, feature);
 
     // if user clicked on location, keep that precise location
     if (id.location) {
@@ -276,6 +345,42 @@ export default class Place {
       phone,
       openingHours,
     });
+    return place;
+  }
+
+  /// What's known from the map alone about a place drawn on it.
+  static fromMapFeature(feature: MapGeoJSONFeature, kind?: PlaceKind): Place {
+    const { coordinates } = feature.geometry as GeoJSON.Point;
+    const point = LngLat.convert(coordinates as [number, number]);
+    const { name, subclass } = feature.properties;
+    const osmId =
+      feature.sourceLayer === 'poi'
+        ? OSMID.fromTileFeatureId(Number(feature.id))
+        : undefined;
+    if (name) {
+      const id = osmId
+        ? PlaceId.gid(osmId.gid, kind)
+        : PlaceId.location(point, kind);
+      return new Place(id, point, undefined, { name });
+    }
+    kind ??= PlaceKind.all.find((kind) => kind.subclass === subclass);
+    return new Place(PlaceId.location(point, kind), point, undefined, {
+      name: kind?.name ?? capitalize(startCase(subclass)),
+    });
+  }
+
+  /// A place the geocoder doesn't know, with the address of what it found there.
+  static withSurroundings(
+    id: PlaceId,
+    point: LngLat,
+    name: string | undefined,
+    nearby: GeoJSON.Feature | undefined,
+  ): Place {
+    const place = new Place(id, point, undefined, { name });
+    if (nearby) {
+      const { countryCode, address, area } = Place.fromFeature(id, nearby);
+      Object.assign(place, { countryCode, address, area });
+    }
     return place;
   }
 

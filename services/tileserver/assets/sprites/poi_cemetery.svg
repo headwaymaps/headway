@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="0 0 26 26">
+<defs><linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6ae29"/><stop offset="1" stop-color="#672d14"/></linearGradient></defs>
+<circle cx="13" cy="13.90" r="11.799999999999999" fill="#000" opacity="0.10"/>
+<circle cx="13" cy="13.60" r="11.399999999999999" fill="#000" opacity="0.18"/>
+
+<circle cx="13" cy="13.00" r="11.2" fill="#fff"/>
+
+<circle cx="13" cy="13.00" r="9.6" fill="url(#enamel)"/>
+<g fill="#fff" transform="translate(6.70 6.70) scale(0.840)"><path fill-rule="evenodd" d="M3.4 12.2V5.4A4.1 4.1 0 0 1 11.6 5.4V12.2zM5.4 5.2H9.6V6.3H5.4zM5.9 7.6H9.1V8.7H5.9z"/><path d="M1.6 13.5H13.4" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M1.6 12.6L1.2 10.6M2.3 12.6V9.8M12.7 12.6V9.8M13.4 12.6L13.8 10.6" fill="none" stroke="#fff" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

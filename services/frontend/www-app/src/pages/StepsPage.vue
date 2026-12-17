@@ -191,7 +191,7 @@ export default defineComponent({
     if (this.toPlace) {
       map.pushMarker(
         'destination_marker',
-        Markers.tripEnd().setLngLat(this.toPlace.point),
+        Markers.tripEnd(this.toPlace.id.kind).setLngLat(this.toPlace.point),
       );
       if (this.mode === TravelMode.Bike && rawMap) {
         const stops = [...this.viaPlaces, this.toPlace].map(

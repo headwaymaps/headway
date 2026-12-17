@@ -466,6 +466,11 @@ impl Layer<'_, Symbol> {
         self.paint("text-halo-width", width)
     }
 
+    /// Moves it on screen, in pixels right and down.
+    pub fn text_translate(self, translate: impl Into<Property<[f64; 2]>>) -> Self {
+        self.paint("text-translate", translate)
+    }
+
     pub fn text_halo_blur(self, blur: impl Into<Property<f64>>) -> Self {
         self.paint("text-halo-blur", blur)
     }
@@ -476,6 +481,14 @@ impl Layer<'_, Symbol> {
 
     pub fn icon_size(self, size: impl Into<Property<f64>>) -> Self {
         self.layout("icon-size", size)
+    }
+
+    pub fn text_opacity(self, opacity: impl Into<Property<f64>>) -> Self {
+        self.paint("text-opacity", opacity)
+    }
+
+    pub fn icon_opacity(self, opacity: impl Into<Property<f64>>) -> Self {
+        self.paint("icon-opacity", opacity)
     }
 
     pub fn icon_offset(self, offset: [f64; 2]) -> Self {
@@ -492,6 +505,21 @@ impl Layer<'_, Symbol> {
 
     pub fn icon_allow_overlap(self, allow: bool) -> Self {
         self.layout("icon-allow-overlap", allow)
+    }
+
+    /// Lets other symbols draw over the icon.
+    pub fn icon_ignore_placement(self, ignore: bool) -> Self {
+        self.layout("icon-ignore-placement", ignore)
+    }
+
+    /// Which of the layer's symbols claim their space first, lowest first.
+    pub fn symbol_sort_key(self, key: impl Into<Property<f64>>) -> Self {
+        self.layout("symbol-sort-key", key)
+    }
+
+    /// Draws the icon alone where its label doesn't fit.
+    pub fn text_optional(self, optional: bool) -> Self {
+        self.layout("text-optional", optional)
     }
 
     pub fn icon_optional(self, optional: bool) -> Self {

@@ -1,5 +1,4 @@
 import addressFormatter from '@fragaria/address-formatter';
-import Place, { PlaceId, PlaceStorage } from 'src/models/Place';
 
 const addressKeys = [
   'archipelago',
@@ -64,46 +63,6 @@ const addressKeys = [
   'township',
   'ward',
 ];
-
-export async function mapFeatureToPlace(
-  feature: GeoJSON.Feature,
-): Promise<Place | undefined> {
-  const pointGeometry = feature.geometry as GeoJSON.Point;
-  if (!pointGeometry) {
-    console.error(
-      "Geometry is not a point and Headway doesn't handle that yet",
-    );
-    return;
-  }
-  const lng = pointGeometry.coordinates[0];
-  const lat = pointGeometry.coordinates[1];
-  if (!lat || !lng) {
-    console.error(
-      `Could not reverse geocode ${JSON.stringify(
-        feature,
-      )}. Unsupported geometry.`,
-    );
-  }
-  const response = await fetch(
-    `/pelias/v1/reverse?point.lat=${lat}&point.lon=${lng}&boundary.circle.radius=0.1&sources=osm`,
-  );
-  if (response.status != 200) {
-    console.error(
-      `Could not reverse ${JSON.stringify(feature)}. Is pelias down?`,
-    );
-    return;
-  }
-
-  const results = await response.json();
-  for (const id in results.features) {
-    if (results.features[id]?.properties?.name !== feature?.properties?.name) {
-      continue;
-    }
-    const gid = PlaceId.gid(results.features[id].properties.gid);
-    return await PlaceStorage.fetchFromId(gid);
-  }
-  return undefined;
-}
 
 // eslint-disable-next-line
 export function localizeAddress(properties: any, oneLine = true): string {

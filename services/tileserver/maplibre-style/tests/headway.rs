@@ -17,3 +17,11 @@ fn v4_matches_the_checked_in_style() {
         include_str!("fixtures/headway-v4.json")
     );
 }
+
+#[test]
+fn v5_matches_the_checked_in_style() {
+    assert_eq!(
+        style(Version::V5).to_json_string(),
+        include_str!("fixtures/headway-v5.json")
+    );
+}

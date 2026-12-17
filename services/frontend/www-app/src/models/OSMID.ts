@@ -9,6 +9,30 @@ export default class OSMID {
     this.idNumber = idNumber;
   }
 
+  /// Our tiles' feature ids end in a digit for the type.
+  static fromTileFeatureId(featureId: number): OSMID | undefined {
+    const number = Math.floor(featureId / 10);
+    switch (featureId % 10) {
+      case 1:
+        return OSMID.node(number);
+      case 2:
+        return OSMID.way(number);
+      case 3:
+        return OSMID.relation(number);
+      default:
+        return undefined;
+    }
+  }
+
+  get tileFeatureId(): number {
+    return this.idNumber * 10 + { node: 1, way: 2, relation: 3 }[this.idType];
+  }
+
+  /// The geocoder's id for it.
+  get gid(): string {
+    return `openstreetmap:venue:${this.idType}/${this.idNumber}`;
+  }
+
   static deserialize(serializedId: string): OSMID {
     const [typeName, idString] = serializedId.split('/');
     const id = Number(idString);

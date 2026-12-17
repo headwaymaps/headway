@@ -2,6 +2,7 @@
   <div class="top-card">
     <search-box
       :initial-input-text="searchText"
+      offers-kinds
       @did-select-place="searchBoxDidSelectPlace"
       @did-submit-search="searchBoxDidSubmitSearch"
     />
@@ -62,7 +63,7 @@ import { baseMapPromise, getBaseMap } from 'src/components/BaseMap.vue';
 import SearchBox from 'src/components/SearchBox.vue';
 import SearchListItem from 'src/components/SearchListItem.vue';
 import PlaceCard from 'src/components/PlaceCard.vue';
-import Place, { PlaceId } from 'src/models/Place';
+import Place, { PlaceId, PlaceStorage } from 'src/models/Place';
 import PeliasClient from 'src/services/PeliasClient';
 import Markers from 'src/utils/Markers';
 import { supportsHover } from 'src/utils/misc';
@@ -108,6 +109,7 @@ export default defineComponent({
     },
     searchBoxDidSelectPlace(place?: Place): void {
       if (place) {
+        PlaceStorage.preview(place);
         this.$router.push(`/place/${place.urlEncodedId()}`);
       } else {
         // User "cleared" search field

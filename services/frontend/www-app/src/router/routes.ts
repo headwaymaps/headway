@@ -1,4 +1,5 @@
 import { RouteRecordRaw } from 'vue-router';
+import PlaceKind from 'src/models/PlaceKind';
 
 const routes: RouteRecordRaw[] = [
   {
@@ -35,6 +36,23 @@ const routes: RouteRecordRaw[] = [
         path: '/search/:searchText',
         props: true,
         component: () => import('pages/SearchPage.vue'),
+      },
+    ],
+  },
+  {
+    path: '/nearby',
+    component: () => import('layouts/MainLayout.vue'),
+    props: {
+      appClass: 'front-page',
+    },
+    children: [
+      {
+        name: 'nearby',
+        path: `/nearby/:kindId(${PlaceKind.all.map((kind) => kind.id).join('|')})`,
+        props: (route) => ({
+          kind: PlaceKind.withId(route.params.kindId as string),
+        }),
+        component: () => import('pages/NearbyPage.vue'),
       },
     ],
   },
@@ -100,8 +118,16 @@ const routes: RouteRecordRaw[] = [
   ...(process.env.DEV
     ? [
         {
+          path: '/dev',
+          component: () => import('pages/DevPage.vue'),
+        },
+        {
           path: '/dev/shields',
           component: () => import('pages/ShieldQaPage.vue'),
+        },
+        {
+          path: '/dev/places',
+          component: () => import('pages/PlaceIconQaPage.vue'),
         },
         {
           path: '/dev/buildings',
