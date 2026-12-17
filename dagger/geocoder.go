@@ -115,6 +115,7 @@ func (h *Headway) BuildPlanetAdminAreas(
 func (h *Headway) GeocoderInitContainer(ctx context.Context) *dagger.Container {
 	return downloadContainer().
 		WithFile("/app/init.sh", h.ServiceDir("geocoder").File("init.sh"), dagger.ContainerWithFileOpts{Permissions: 0755}).
+		WithFile("/app/init_place_details.sh", h.ServiceDir("geocoder").File("init_place_details.sh"), dagger.ContainerWithFileOpts{Permissions: 0755}).
 		WithDefaultArgs([]string{"/app/init.sh"})
 }
 

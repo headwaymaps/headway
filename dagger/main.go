@@ -50,6 +50,9 @@ type Headway struct {
 	// The OpenGeocode admin areas release under BuildFixturesUrl, as bin/publish-admin-areas publishes it.
 	AdminAreasRelease string
 
+	// The Wikidata release under BuildFixturesUrl, as bin/publish-wikidata publishes it.
+	WikidataRelease string
+
 	// Limits how many CPU-heavy steps run at once, across map and transit builds.
 	buildSlots *semaphore.Weighted
 }
@@ -316,6 +319,10 @@ func (h *Headway) WithArea(
 	// The OpenGeocode admin areas release under buildFixturesUrl, as bin/publish-admin-areas publishes it.
 	// +optional
 	adminAreasRelease string,
+
+	// The Wikidata release under buildFixturesUrl, as bin/publish-wikidata publishes it.
+	// +optional
+	wikidataRelease string,
 ) *Headway {
 	h.IsPlanetBuild = countries == "ALL"
 	h.Countries = countries
@@ -328,6 +335,7 @@ func (h *Headway) WithArea(
 	h.BuildFixturesUrl = buildFixturesUrl
 	h.OpenaddressesUrl = openaddressesUrl
 	h.AdminAreasRelease = adminAreasRelease
+	h.WikidataRelease = wikidataRelease
 	if localPbf == nil {
 		h.OSMExport = h.DownloadPBF(area)
 	} else {
@@ -405,7 +413,7 @@ func (h *Headway) Build(ctx context.Context,
 }
 
 // The artifacts.json keys built outside of transit.
-var mapArtifactKeys = []string{"osm", "pmtiles", "valhalla", "opengeocode", "terrain", "landcover"}
+var mapArtifactKeys = []string{"osm", "pmtiles", "valhalla", "opengeocode", "place-details", "terrain", "landcover"}
 
 // The keys built by BuildTransit. A zone's graph and GTFS can also be picked
 // individually, e.g. "otp-graphs.london".
@@ -504,6 +512,12 @@ func (h *Headway) buildMapArtifacts(ctx context.Context, keys []string) (*dagger
 	if selected("opengeocode") {
 		stepCtx, span := startStep(ctx, "opengeocode-prepare")
 		artifacts = append(artifacts, h.OpengeocodePack(stepCtx).Compress())
+		span.End()
+	}
+
+	if selected("place-details") {
+		stepCtx, span := startStep(ctx, "place-details-prepare")
+		artifacts = append(artifacts, h.PlaceDetails(stepCtx).Compress())
 		span.End()
 	}
 

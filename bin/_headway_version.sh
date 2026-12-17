@@ -21,9 +21,14 @@
 # A bump in the DATA tag pretty much always implies a bump in the CONTAINER
 # tag, but not necessarily vice-versa.
 
-export HEADWAY_DATA_TAG=0.16.0
+export HEADWAY_DATA_TAG=0.17.0
 
 # # Schema change Log
+#
+# ## DATA v0.17.0, CONTAINER v0.18.0
+#
+# BREAKING DATA/CONTAINER: The geocoder serves place details from Wikidata, so
+# it needs the new place-details artifact.
 #
 # ## DATA v0.16.0, CONTAINER v0.17.0
 #

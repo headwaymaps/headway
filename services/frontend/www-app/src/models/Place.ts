@@ -226,6 +226,16 @@ export class PlaceStorage {
   }
 }
 
+/// What Wikidata adds to a place, in the browser's language.
+export interface PlaceDetails {
+  description?: string;
+  wikipedia_url?: string;
+  opened_year?: number;
+  established_year?: number;
+  architects: string[];
+  height_meters?: number;
+}
+
 type PlaceProperties = {
   countryCode?: string;
   name?: string;
@@ -233,6 +243,7 @@ type PlaceProperties = {
   phone?: string;
   website?: string;
   openingHours?: string;
+  details?: PlaceDetails;
   area?: string;
 };
 
@@ -247,6 +258,7 @@ export default class Place {
   public phone?: string | undefined;
   public website?: string | undefined;
   public openingHours?: string | undefined;
+  public details?: PlaceDetails | undefined;
   /// The city or region containing this place, e.g. "Boise, Idaho".
   public area?: string | undefined;
 
@@ -265,6 +277,7 @@ export default class Place {
     this.phone = props.phone;
     this.website = props.website;
     this.openingHours = props.openingHours;
+    this.details = props.details;
     this.area = props.area;
   }
 
@@ -331,6 +344,8 @@ export default class Place {
     const phone = feature.properties?.addendum?.osm?.phone;
     const openingHours = feature.properties?.addendum?.osm?.opening_hours;
 
+    const details = feature.properties?.addendum?.wikidata;
+
     const area =
       [feature.properties?.locality, feature.properties?.region]
         .filter((part) => part)
@@ -344,6 +359,7 @@ export default class Place {
       website,
       phone,
       openingHours,
+      details,
     });
     return place;
   }

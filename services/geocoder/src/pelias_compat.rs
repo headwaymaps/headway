@@ -1,5 +1,7 @@
 //! OpenGeocode results in the shape of Pelias's v1 API.
 
+use geocoder::place_details::{LocalizedDetails, PlaceDetailsStore};
+use geocoder::wikidata::WikidataId;
 use open_geocode::api::{Common, ForwardFeature, Point, ReverseFeature};
 use open_geocode::record::Layer as OgLayer;
 use serde::Serialize;
@@ -221,6 +223,16 @@ impl Collection {
         }
     }
 
+    /// Adds what Wikidata says about each place, in the language.
+    pub fn with_details(mut self, store: &PlaceDetailsStore, language: &str) -> Self {
+        for feature in &mut self.features {
+            if let Err(error) = feature.add_details(store, language) {
+                log::error!("no details for {}: {error:#}", feature.properties.gid);
+            }
+        }
+        self
+    }
+
     /// The box around every feature, spanning all longitudes when one
     /// crosses the antimeridian.
     fn bounds(features: &[Feature]) -> Option<[f64; 4]> {
@@ -250,6 +262,16 @@ impl Feature {
 
     pub fn distance(&self) -> Option<f64> {
         self.properties.distance
+    }
+
+    /// Adds what Wikidata says about the place.
+    fn add_details(&mut self, store: &PlaceDetailsStore, language: &str) -> anyhow::Result<()> {
+        if let Some(addendum) = &mut self.properties.addendum {
+            if let Some(wikidata_id) = addendum.osm.wikidata {
+                addendum.wikidata = store.find(wikidata_id, language)?;
+            }
+        }
+        Ok(())
     }
 
     /// The box a feature covers, spanning all longitudes when it crosses the
@@ -302,6 +324,8 @@ struct Properties {
 #[derive(Debug, Serialize)]
 struct Addendum {
     osm: OsmAddendum,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    wikidata: Option<LocalizedDetails>,
 }
 
 #[derive(Debug, Serialize)]
@@ -313,7 +337,7 @@ struct OsmAddendum {
     #[serde(skip_serializing_if = "Option::is_none")]
     opening_hours: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    wikidata: Option<String>,
+    wikidata: Option<WikidataId>,
 }
 
 impl From<ForwardFeature> for Feature {
@@ -345,7 +369,7 @@ impl Feature {
             context,
             ..
         } = common;
-        let wikidata = wikidata.map(|item| format!("Q{item}"));
+        let wikidata = wikidata.map(WikidataId);
         let layer = Layer::from(layer);
         let source = Source::from_og_id(&id);
         let (phone, website) = contact.map_or((None, None), |c| (c.phone, c.website));
@@ -358,6 +382,7 @@ impl Feature {
                         opening_hours,
                         wikidata,
                     },
+                    wikidata: None,
                 });
         let country_code = address
             .country

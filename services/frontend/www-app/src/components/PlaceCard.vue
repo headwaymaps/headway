@@ -13,6 +13,9 @@
         @click="() => didPressClose?.()"
       />
     </div>
+    <div v-if="details?.description" class="hw-secondary place-description">
+      {{ details.description }}
+    </div>
   </q-card-section>
   <q-card-section>
     <slot name="actions">
@@ -52,6 +55,14 @@
     <place-field v-if="openingHours && showMoreOpeningHours" icon="none">
       <opening-hours-table :opening-hours="openingHours" />
     </place-field>
+    <place-field v-if="facts.length > 0" icon="info">
+      {{ facts.join(' · ') }}
+    </place-field>
+    <place-field v-if="details?.wikipedia_url" icon="menu_book">
+      <a :href="details.wikipedia_url" target="_blank" rel="noopener">{{
+        $t('place_wikipedia')
+      }}</a>
+    </place-field>
     <div
       v-if="isEditable"
       :style="{
@@ -81,9 +92,14 @@
 </template>
 <script lang="ts">
 import { i18n } from 'src/i18n/lang';
-import Place from 'src/models/Place';
+import Place, { type PlaceDetails } from 'src/models/Place';
 import OpeningHours from 'src/models/OpeningHours';
-import { formatLngLatAsLatLng } from 'src/utils/format';
+import {
+  formatDistance,
+  formatLngLatAsLatLng,
+  getElevationUnits,
+} from 'src/utils/format';
+import { DistanceUnits } from 'src/utils/models';
 import { defineComponent } from 'vue';
 import OpeningHoursTable from './OpeningHoursTable.vue';
 import OpeningHoursStatus from './OpeningHoursStatus.vue';
@@ -167,6 +183,59 @@ export default defineComponent({
       }
       return undefined;
     },
+    details(): PlaceDetails | undefined {
+      return this.place.details;
+    },
+    facts(): string[] {
+      if (!this.details) {
+        return [];
+      }
+      const {
+        opened_year: openedYear,
+        established_year: establishedYear,
+        architects,
+        height_meters: heightMeters,
+      } = this.details;
+      const facts = [];
+      if (openedYear !== undefined) {
+        facts.push(
+          i18n.global.t('place_opened_$year', { year: String(openedYear) }),
+        );
+      } else if (establishedYear !== undefined) {
+        facts.push(
+          i18n.global.t('place_established_$year', {
+            year: String(establishedYear),
+          }),
+        );
+      }
+      if (architects.length == 1) {
+        facts.push(
+          i18n.global.t('place_architect_$name', { name: architects[0] }),
+        );
+      } else if (architects.length > 1) {
+        facts.push(
+          i18n.global.t('place_architects_$names', {
+            names: architects.join(i18n.global.t('punctuation_list_seperator')),
+          }),
+        );
+      }
+      if (heightMeters !== undefined) {
+        const units = getElevationUnits(
+          this.place.preferredDistanceUnits() ?? DistanceUnits.Kilometers,
+        );
+        facts.push(
+          i18n.global.t('place_height_$height', {
+            height: formatDistance(
+              heightMeters,
+              DistanceUnits.Meters,
+              units,
+              0,
+            ),
+          }),
+        );
+      }
+      return facts;
+    },
     isEditable(): boolean {
       return !!this.osmEditUrl;
     },
@@ -199,6 +268,10 @@ export default defineComponent({
 </script>
 
 <style lang="scss">
+.place-description::first-letter {
+  text-transform: uppercase;
+}
+
 // mobile layout
 @media screen and (max-width: 799px) {
   .title-bar {

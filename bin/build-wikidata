@@ -1,0 +1,51 @@
+#!/bin/bash -e
+
+# Builds the worldwide place details that every area's build takes its own from,
+# from the given or else latest Wikidata dump, into data/wikidata/wikidata-<dump date>.geomedea,
+# ready for bin/publish-wikidata.
+#
+# The Wikidata dump is over 100 GB to download.
+
+cd "$(git rev-parse --show-toplevel)"
+
+DATE="${1:-}"
+if [ "$#" -gt 1 ] || [[ -n $DATE && ! $DATE =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+    echo "usage: $0 [YYYY-MM-DD]" >&2
+    echo "the date of a dump listed at https://dumps.wikimedia.org/wikidatawiki/entities/, or else the latest" >&2
+    exit 1
+fi
+
+DUMPS_URL="https://dumps.wikimedia.org/wikidatawiki/entities"
+
+# The newest dump with all the entities as JSON, as YYYY-MM-DD.
+function latest_dump_date() {
+    local days
+    days=$(curl -fsS -A headway "${DUMPS_URL}/" | grep -oE 'href="[0-9]{8}/"' | grep -oE '[0-9]{8}' | sort -r)
+    for day in $days; do
+        if curl -fsI -A headway -o /dev/null "${DUMPS_URL}/${day}/wikidata-${day}-all.json.bz2"; then
+            echo "${day:0:4}-${day:4:2}-${day:6:2}"
+            return
+        fi
+    done
+    echo "No JSON dump of all entities at ${DUMPS_URL}" >&2
+    exit 1
+}
+
+if [ -z "$DATE" ]; then
+    DATE=$(latest_dump_date)
+fi
+echo "==> Using the Wikidata dump from ${DATE}" >&2
+
+source bin/_source-env.sh builds/planet
+
+OUTPUT="data/wikidata/wikidata-${DATE}.geomedea"
+if [ -e "$OUTPUT" ]; then
+    echo "${OUTPUT} already exists" >&2
+    exit 1
+fi
+
+echo "==> Fetching the planet" >&2
+builds/planet/prebuild.sh
+
+echo "==> Building ${OUTPUT}" >&2
+dagger --progress=plain -c "with-area ${HEADWAY_AREA} --countries=${HEADWAY_COUNTRIES} --local-pbf ${HEADWAY_AREA}.osm.pbf | build-planet-wikidata ${DATE} | export '${OUTPUT}'"

@@ -44,5 +44,6 @@ export HEADWAY_OTP_GRAPH_FILE=$(bin/artifacts --optional otp-graphs "$CONFIG_DIR
 export HEADWAY_PMTILES_FILE=$(bin/artifacts --optional pmtiles "$CONFIG_DIR")
 export HEADWAY_VALHALLA_FILE=$(bin/artifacts --optional valhalla "$CONFIG_DIR")
 export HEADWAY_OPENGEOCODE_FILE=$(bin/artifacts --optional opengeocode "$CONFIG_DIR")
+export HEADWAY_PLACE_DETAILS_FILE=$(bin/artifacts --optional place-details "$CONFIG_DIR")
 export HEADWAY_TERRAIN_FILE=$(bin/artifacts --optional terrain "$CONFIG_DIR")
 export HEADWAY_LANDCOVER_FILE=$(bin/artifacts --optional landcover "$CONFIG_DIR")

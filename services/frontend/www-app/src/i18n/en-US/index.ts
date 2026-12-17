@@ -115,6 +115,12 @@ export default {
   attributions: 'Attributions',
   edit_poi_about_osm:
     'This data is from OpenStreetMap, a community maintained mapping project. You can edit OpenStreetMap, and your edits will eventually be reflected here.',
+  place_opened_$year: 'Opened {year}',
+  place_established_$year: 'Established {year}',
+  place_architect_$name: 'Architect: {name}',
+  place_architects_$names: 'Architects: {names}',
+  place_height_$height: '{height} tall',
+  place_wikipedia: 'Wikipedia',
   opening_hours_is_open: 'Open',
   opening_hours_is_open_until_$time: 'Open until {time}',
   opening_hours_is_open_until_later_$day_$time: 'Open until {time} {day}',
