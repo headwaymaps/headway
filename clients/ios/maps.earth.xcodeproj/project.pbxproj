@@ -52,6 +52,7 @@
 		456C6CEC2B71B15100AAFBE6 /* PlaceList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 456C6CEB2B71B15100AAFBE6 /* PlaceList.swift */; };
 		456C6CEE2B71B28E00AAFBE6 /* PlaceDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 456C6CED2B71B28E00AAFBE6 /* PlaceDetail.swift */; };
 		456C6CF12B71BBD200AAFBE6 /* AddressFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 456C6CF02B71BBD200AAFBE6 /* AddressFormatter.swift */; };
+		AF8073C028155DC2B0218B41 /* PlaceKindTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A7D364AD636E57B5402D2A /* PlaceKindTest.swift */; };
 		456C6CF32B7306D000AAFBE6 /* PlaceTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 456C6CF22B7306D000AAFBE6 /* PlaceTest.swift */; };
 		4571DB8B2BD87B4C00C919D8 /* View+roundedBorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4571DB8A2BD87B4C00C919D8 /* View+roundedBorder.swift */; };
 		4571DB8D2BD9A8C000C919D8 /* TripDatePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4571DB8C2BD9A8C000C919D8 /* TripDatePicker.swift */; };
@@ -60,6 +61,7 @@
 		45831E312BC8A3A1007E7AA4 /* MapContents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45831E302BC8A3A1007E7AA4 /* MapContents.swift */; };
 		45831E332BC8A4C3007E7AA4 /* MapContentsTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45831E322BC8A4C3007E7AA4 /* MapContentsTest.swift */; };
 		45831E352BCDC8A2007E7AA4 /* FrontPageSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45831E342BCDC8A2007E7AA4 /* FrontPageSearch.swift */; };
+		8E8193818FC5377A5857AFD6 /* PlaceKind.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65C2C7910402E043C9B81AD1 /* PlaceKind.swift */; };
 		45831E372BCDC8DB007E7AA4 /* SearchQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45831E362BCDC8DB007E7AA4 /* SearchQueue.swift */; };
 		45831E392BCDC940007E7AA4 /* Logging.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45831E382BCDC940007E7AA4 /* Logging.swift */; };
 		45831E3D2BCDFDAD007E7AA4 /* PreferencesController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45831E3C2BCDFDAD007E7AA4 /* PreferencesController.swift */; };
@@ -174,6 +176,7 @@
 		456C6CEB2B71B15100AAFBE6 /* PlaceList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceList.swift; sourceTree = "<group>"; };
 		456C6CED2B71B28E00AAFBE6 /* PlaceDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceDetail.swift; sourceTree = "<group>"; };
 		456C6CF02B71BBD200AAFBE6 /* AddressFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressFormatter.swift; sourceTree = "<group>"; };
+		96A7D364AD636E57B5402D2A /* PlaceKindTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceKindTest.swift; sourceTree = "<group>"; };
 		456C6CF22B7306D000AAFBE6 /* PlaceTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceTest.swift; sourceTree = "<group>"; };
 		4571DB8A2BD87B4C00C919D8 /* View+roundedBorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "View+roundedBorder.swift"; sourceTree = "<group>"; };
 		4571DB8C2BD9A8C000C919D8 /* TripDatePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TripDatePicker.swift; sourceTree = "<group>"; };
@@ -182,6 +185,7 @@
 		45831E302BC8A3A1007E7AA4 /* MapContents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapContents.swift; sourceTree = "<group>"; };
 		45831E322BC8A4C3007E7AA4 /* MapContentsTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MapContentsTest.swift; sourceTree = "<group>"; };
 		45831E342BCDC8A2007E7AA4 /* FrontPageSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrontPageSearch.swift; sourceTree = "<group>"; };
+		65C2C7910402E043C9B81AD1 /* PlaceKind.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceKind.swift; sourceTree = "<group>"; };
 		45831E362BCDC8DB007E7AA4 /* SearchQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchQueue.swift; sourceTree = "<group>"; };
 		45831E382BCDC940007E7AA4 /* Logging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logging.swift; sourceTree = "<group>"; };
 		45831E3C2BCDFDAD007E7AA4 /* PreferencesController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesController.swift; sourceTree = "<group>"; };
@@ -345,6 +349,7 @@
 				45AA000A2E7A00010000AAAA /* VehiclePositionsRequestTest.swift */,
 				45AA000C2E7A00010000AAAA /* TripPlanResponseTest.swift */,
 				4563BA032B687AA5005A677A /* maps_earthTests.swift */,
+				96A7D364AD636E57B5402D2A /* PlaceKindTest.swift */,
 				456C6CF22B7306D000AAFBE6 /* PlaceTest.swift */,
 				A1B2C3D4E5F60718293A4B5D /* TripPlanTest.swift */,
 				450C5F1E2B963B5700394697 /* TripTest.swift */,
@@ -450,6 +455,7 @@
 				45A33C782C8919E9007FB635 /* MLNBounds+Extensions.swift */,
 				45520EEF2E8C9ACB0001779A /* OfflineRegion.swift */,
 				45971ABA2B71995D0050BECE /* Place.swift */,
+				65C2C7910402E043C9B81AD1 /* PlaceKind.swift */,
 				45831E362BCDC8DB007E7AA4 /* SearchQueue.swift */,
 				450C5F1C2B961DFC00394697 /* Trip.swift */,
 				45992B502B9B5B4300A64AEE /* TripPlan.swift */,
@@ -762,6 +768,7 @@
 				4562F34A2BA50BBB00FD8621 /* SheetContent.swift in Sources */,
 				4545AA772BA3B88D00958306 /* ManeuverList.swift in Sources */,
 				450855232BCF36BF00B7678C /* Bench.swift in Sources */,
+				8E8193818FC5377A5857AFD6 /* PlaceKind.swift in Sources */,
 				45831E372BCDC8DB007E7AA4 /* SearchQueue.swift in Sources */,
 				45F5ECC82BA011C9007A4657 /* CloseButton.swift in Sources */,
 				45831E392BCDC940007E7AA4 /* Logging.swift in Sources */,
@@ -785,6 +792,7 @@
 				450C5F1F2B963B5700394697 /* TripTest.swift in Sources */,
 				D2134EFCD954B62DEDB87254 /* GradeTest.swift in Sources */,
 				4563BA042B687AA5005A677A /* maps_earthTests.swift in Sources */,
+				AF8073C028155DC2B0218B41 /* PlaceKindTest.swift in Sources */,
 				456C6CF32B7306D000AAFBE6 /* PlaceTest.swift in Sources */,
 				45BB39BF2C0FC0DC007145CE /* UniversalLinkTest.swift in Sources */,
 			);

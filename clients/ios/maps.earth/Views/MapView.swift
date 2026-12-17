@@ -122,6 +122,7 @@ extension TripPlace: IntoMarkerLocation {
 
 struct MapView: View {
   @Binding var searchResults: [Place]?
+  var searchedKind: PlaceKind?
   @Binding var selectedPlace: Place?
   @Binding var pendingMapFocus: MapFocus?
   @ObservedObject var tripPlan: TripPlan
@@ -139,7 +140,7 @@ struct MapView: View {
       let sides = sheetFrames.sides
       ZStack {
         MapViewWrapper(
-          searchResults: $searchResults, selectedPlace: $selectedPlace,
+          searchResults: $searchResults, searchedKind: searchedKind, selectedPlace: $selectedPlace,
           pendingMapFocus: $pendingMapFocus, tripPlan: tripPlan,
           userLocationManager: _userLocationManager,
           showOfflineDownloadPrompt: $showOfflineDownloadPrompt,
@@ -184,6 +185,7 @@ extension MapView {
 
 struct MapViewWrapper {
   @Binding var searchResults: [Place]?
+  let searchedKind: PlaceKind?
   @Binding var selectedPlace: Place?
   @Binding var pendingMapFocus: MapFocus?
   @ObservedObject var tripPlan: TripPlan
@@ -313,15 +315,7 @@ extension MapViewWrapper: UIViewRepresentable {
           if self.userLocationManager.state == .following {
             self.userLocationManager.state = .showing
           }
-          if let bbox = place.bbox {
-            let bounds = Bounds(bbox: bbox).mlnBounds
-            context.coordinator.zoom(
-              mapView: mapView, bounds: bounds, bufferMeters: 200,
-              animated: true)
-          } else {
-            context.coordinator.zoom(
-              mapView: mapView, center: place.location, bufferMeters: 100, animated: true)
-          }
+          context.coordinator.focus(place: place, mapView: mapView)
         case .trip(let trip):
           self.pendingMapFocus = nil
           if self.userLocationManager.state == .following {
@@ -386,17 +380,14 @@ extension MapViewWrapper: UIViewRepresentable {
         ? [] : TripGroup.group(trips).filter { !$0.trips.contains(selectedTrip) }.map(\.first)
       mapContents = .trips(
         selected: selected, unselected: alternates.map { MapTrip(trip: $0, isSelected: false) })
-    } else if let places = self.searchResults {
-      let selected = selectedPlace.map {
-        PlaceMarker(place: $0.intoMarkerLocation, style: .pin)
-      }
-      let unselected = places.filter { $0 != selectedPlace }.map {
-        PlaceMarker(place: $0.intoMarkerLocation, style: .pin)
-      }
-      mapContents = .pins(selected: selected, unselected: unselected)
     } else if let selectedPlace {
+      mapContents = .place(selectedPlace)
+    } else if let searchedKind {
+      mapContents = .kind(searchedKind)
+    } else if let places = self.searchResults {
       mapContents = .pins(
-        selected: PlaceMarker(place: selectedPlace.intoMarkerLocation, style: .pin), unselected: [])
+        selected: nil,
+        unselected: places.map { PlaceMarker(place: $0.intoMarkerLocation, style: .pin) })
     } else {
       mapContents = .empty
     }
@@ -503,6 +494,27 @@ extension MapViewWrapper: UIViewRepresentable {
       Task { @MainActor in vehicleOverlay.stop() }
     }
 
+    /// Centers on the place, zooming in if need be. Only zooms out for one that isn't in view.
+    @MainActor
+    func focus(place: Place, mapView: MLNMapView) {
+      let center = place.location.asCoordinate
+      let bounds =
+        place.bbox.map { Bounds(bbox: $0).mlnBounds } ?? MLNCoordinateBounds(sw: center, ne: center)
+      let bufferMeters: Float64 = place.bbox == nil ? 100 : 200
+      let camera = mapView.cameraThatFitsCoordinateBounds(
+        bounds.extend(bufferMeters: bufferMeters), edgePadding: Self.boundsPadding)
+      let placeZoomLevel = MLNZoomLevelForAltitude(
+        camera.altitude, camera.pitch, center.latitude, mapView.bounds.size)
+      let isInView = mapView.bounds.contains(mapView.convert(center, toPointTo: mapView))
+      if mapView.zoomLevel >= placeZoomLevel, isInView || place.bbox == nil {
+        mapView.setCenter(center, animated: true)
+      } else {
+        zoom(mapView: mapView, bounds: bounds, bufferMeters: bufferMeters, animated: true)
+      }
+    }
+
+    private static let boundsPadding = UIEdgeInsets(top: 30, left: 30, bottom: 50, right: 30)
+
     // Zooms, with bottom padding so that bottom sheet doesn't cover the point.
     func zoom(mapView: MLNMapView, center: LngLat, bufferMeters: Float64, animated isAnimated: Bool)
     {
@@ -517,13 +529,8 @@ extension MapViewWrapper: UIViewRepresentable {
     ) {
       let bufferedBounds = bounds.extend(bufferMeters: bufferMeters)
 
-      let inset: CGFloat = 30
-      let extraBottomInset: CGFloat = 20
-      let padding = UIEdgeInsets(
-        top: inset, left: inset, bottom: inset + extraBottomInset, right: inset)
-
       mapView.setVisibleCoordinateBounds(
-        bufferedBounds, edgePadding: padding, animated: true, completionHandler: nil)
+        bufferedBounds, edgePadding: Self.boundsPadding, animated: true, completionHandler: nil)
     }
 
     /// The leg the elevation scrubber runs along: the selected trip's, when it's a single walking or
@@ -617,7 +624,7 @@ extension MapViewWrapper: UIViewRepresentable {
         switch mapContents {
         case .trips(let selected, let unselected):
           [(selected.trip, true)] + unselected.map { ($0.trip, false) }
-        case .pins, .empty: []
+        case .place, .kind, .pins, .empty: []
         }
       guard case .success(let trips) = self.mapView.tripPlan.trips, !shown.isEmpty else {
         showDurations([], mapView: mapView)
@@ -751,6 +758,105 @@ extension MapViewWrapper: UIViewRepresentable {
       return true
     }
 
+    private var kindLayer: PlaceKindLayer?
+
+    @MainActor
+    private func reconcileSearchedKind(from oldContents: MapContents, mapView: MLNMapView) {
+      let searchedKind = mapContents.searchedKind
+      guard searchedKind != oldContents.searchedKind else { return }
+      if let style = mapView.style {
+        kindLayer?.remove(from: style)
+        drawSearchedKind(in: style)
+      }
+      if searchedKind != nil, mapView.zoomLevel < PlaceKindLayer.minimumZoomLevel {
+        mapView.setCenter(
+          mapView.centerCoordinate, zoomLevel: PlaceKindLayer.arrivalZoomLevel, animated: true)
+      }
+    }
+
+    fileprivate func drawSearchedKind(in style: MLNStyle) {
+      kindLayer = mapContents.searchedKind.flatMap { PlaceKindLayer(kind: $0, in: style) }
+    }
+
+    fileprivate var raisedBadge: RaisedBadgeAnnotation?
+    /// Badges standing in for their places' own icons, until the map has drawn those again.
+    private var departingBadges: [DepartingBadge] = []
+
+    @MainActor
+    private func reconcileBadge(from oldContents: MapContents, mapView: MLNMapView) {
+      guard mapContents.badge != oldContents.badge else { return }
+      lowerBadge(mapView: mapView)
+      if mapContents.badge != nil { restoreIcons(mapView: mapView) }
+      raiseBadge(mapView: mapView)
+    }
+
+    /// Swaps the place's pin for its badge, once the map has it.
+    @MainActor
+    func raiseBadge(mapView: MLNMapView) {
+      guard raisedBadge == nil, let style = mapView.style,
+        let annotation = mapContents.badge?.raise(in: style)
+      else { return }
+      raisedBadge = annotation
+      removeDepartingBadges(mapView: mapView) { $0.annotation.featureID == annotation.featureID }
+      mapView.addAnnotation(annotation)
+      updateSelectedPin(mapView: mapView)
+    }
+
+    @MainActor
+    func lowerBadge(mapView: MLNMapView) {
+      guard let raisedBadge else { return }
+      self.raisedBadge = nil
+      updateSelectedPin(mapView: mapView)
+      let departing = DepartingBadge(annotation: raisedBadge)
+      departingBadges.append(departing)
+      let land = { [weak self, weak mapView] in
+        departing.hasLanded = true
+        guard let self, let mapView else { return }
+        self.restoreIcons(mapView: mapView)
+        self.removeDepartingBadges(mapView: mapView) { $0.isReplaced }
+      }
+      if let view = mapView.view(for: raisedBadge) as? RaisedBadgeView {
+        view.lower(completion: land)
+      } else {
+        land()
+      }
+    }
+
+    /// Has the map draw the departing places' own icons again.
+    @MainActor
+    fileprivate func restoreIcons(mapView: MLNMapView) {
+      for departing in departingBadges where departing.icon == .hidden {
+        departing.icon = .restoring
+        if let style = mapView.style {
+          SelectedBadge.lower(departing.annotation, in: style)
+        }
+      }
+    }
+
+    @MainActor
+    fileprivate func didDrawIcons(mapView: MLNMapView) {
+      for departing in departingBadges where departing.icon == .restoring {
+        departing.icon = .drawn
+      }
+      removeDepartingBadges(mapView: mapView) { $0.isReplaced }
+    }
+
+    @MainActor
+    private func removeDepartingBadges(
+      mapView: MLNMapView, where isDone: (DepartingBadge) -> Bool
+    ) {
+      mapView.removeAnnotations(departingBadges.filter(isDone).map(\.annotation))
+      departingBadges.removeAll(where: isDone)
+    }
+
+    @MainActor
+    private func updateSelectedPin(mapView: MLNMapView) {
+      guard let selected = mapContents.selectedPin else { return }
+      mapView.view(for: selected.annotation)?.alpha = selectedPinAlpha
+    }
+
+    fileprivate var selectedPinAlpha: CGFloat { raisedBadge == nil ? 1 : 0 }
+
     @MainActor
     func reconcile(newContents: MapContents, mapView: MLNMapView) {
       AssertMainThread()
@@ -769,14 +875,17 @@ extension MapViewWrapper: UIViewRepresentable {
       for add in diff.adds {
         add.add(to: mapView)
       }
+      let oldContents = self.mapContents
       self.mapContents = newContents
+      reconcileSearchedKind(from: oldContents, mapView: mapView)
+      reconcileBadge(from: oldContents, mapView: mapView)
 
       // transit vehicle locations poll to update more often than the rest of the contents
       // so we update them separately
       switch newContents {
       case .trips(let selected, let unselected):
         self.vehicleOverlay.update(mapView: mapView, selected: selected, unselected: unselected)
-      case .pins, .empty:
+      case .place, .kind, .pins, .empty:
         self.vehicleOverlay.stop()
       }
       updateTripDurations(mapView: mapView)
@@ -819,34 +928,29 @@ extension MapViewWrapper: UIViewRepresentable {
       }
     }
 
-    /// Looks up the place at `lngLat`, and picks it unless another was picked in the meantime.
+    /// Shows a place the map has drawn, whose details are looked up once it's shown.
     @MainActor
-    func pickPlace(at lngLat: LngLat) {
-      let picked = pickedPlace
-      let initialPlace = picked.wrappedValue
-      Task {
-        do {
-          let place =
-            try await GeocodeClient().details(placeID: .lngLat(lngLat))
-            ?? Place(location: lngLat.asCLLocation)
-          await MainActor.run {
-            guard initialPlace == picked.wrappedValue else {
-              print("ignoring picked place since user has since picked another place.")
-              return
-            }
-            picked.wrappedValue = place
-          }
-        } catch {
-          logger.error("error fetching picked place: \(error)")
+    private func pick(_ feature: MLNPointFeature) {
+      let location = LngLat(coord: feature.coordinate)
+      let name = feature.attribute(forKey: "name") as? String
+      let subclass = feature.attribute(forKey: "subclass") as? String ?? ""
+      pickedPlace.wrappedValue =
+        if name == nil, let kind = PlaceKind.allCases.first(where: { $0.subclass == subclass }) {
+          Place(previewOf: kind, at: location)
+        } else {
+          (feature.identifier as? NSNumber).flatMap {
+            Place(
+              previewOf: name ?? subclass.replacingOccurrences(of: "_", with: " ").capitalized,
+              tileFeatureID: $0.intValue, at: location)
+          } ?? Place(previewOfPinAt: location)
         }
-      }
     }
 
     /// The point of interest labeled under `point`, if any.
     @MainActor
     func poi(at point: CGPoint, mapView: MLNMapView) -> MLNPointFeature? {
       // to get layerIds: print(">>>> mapView layers: \(mapView.style!.layers)")
-      let poiLayers = Set(["poi_z14", "poi_z15", "poi_z16"])
+      let poiLayers = Set(["poi_ranked", "poi_transit", "poi_stop"])
       return mapView.visibleFeatures(at: point, styleLayerIdentifiers: poiLayers).first
         as? MLNPointFeature
     }
@@ -871,9 +975,25 @@ extension MapViewWrapper: UIViewRepresentable {
         let tripLegId = tripLegId(near: touchPoint, mapView: mapView)
       {
         self.mapView(mapView, didTapTripLegId: tripLegId)
-      } else if let poi = poi(at: touchPoint, mapView: mapView) {
-        pickPlace(at: LngLat(coord: poi.coordinate))
+      } else if let found = searchedPlace(near: touchPoint, mapView: mapView)
+        ?? poi(at: touchPoint, mapView: mapView)
+      {
+        pick(found)
       }
+    }
+
+    /// The closest place of the kind searched for, if any is near `point`.
+    @MainActor
+    private func searchedPlace(near point: CGPoint, mapView: MLNMapView) -> MLNPointFeature? {
+      let slop: CGFloat = 10
+      let touchRect = CGRect(origin: point, size: .zero).insetBy(dx: -slop, dy: -slop)
+      let distance = { (feature: MLNPointFeature) in
+        let drawn = mapView.convert(feature.coordinate, toPointTo: mapView)
+        return hypot(drawn.x - point.x, drawn.y - point.y)
+      }
+      return mapView.visibleFeatures(
+        in: touchRect, styleLayerIdentifiers: [PlaceKindLayer.layerIdentifier]
+      ).compactMap { $0 as? MLNPointFeature }.min { distance($0) < distance($1) }
     }
 
     /// The trip leg drawn near `point`, if any.
@@ -906,7 +1026,8 @@ extension MapViewWrapper: UIViewRepresentable {
       UIImpactFeedbackGenerator(style: .medium).impactOccurred()
       dropsNextPin = true
       let point = gesture.location(in: mapView)
-      pickPlace(at: LngLat(coord: mapView.convert(point, toCoordinateFrom: mapView)))
+      pickedPlace.wrappedValue = Place(
+        previewOfPinAt: LngLat(coord: mapView.convert(point, toCoordinateFrom: mapView)))
     }
   }
 }
@@ -919,7 +1040,24 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
   }
 
   @MainActor
+  func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+    drawSearchedKind(in: style)
+    lowerBadge(mapView: mapView)
+    restoreIcons(mapView: mapView)
+    raiseBadge(mapView: mapView)
+  }
+
+  @MainActor
+  func mapViewDidBecomeIdle(_ mapView: MLNMapView) {
+    didDrawIcons(mapView: mapView)
+    raiseBadge(mapView: mapView)
+  }
+
+  @MainActor
   func mapViewRegionIsChanging(_ mapView: MLNMapView) {
+    if let raisedBadge, let view = mapView.view(for: raisedBadge) as? RaisedBadgeView {
+      view.closeUpGrowth = Medallion.growth(zoomLevel: mapView.zoomLevel)
+    }
     self.mapView.mapHeading.update(direction: mapView.direction)
   }
 
@@ -970,7 +1108,7 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
       return
     }
     switch self.mapContents {
-    case .trips, .empty:
+    case .trips, .place, .kind, .empty:
       break
     case .pins(selected: _, let unselected):
       if let mapPlace = unselected.first(where: { $0.annotation.isEqual(annotation) }) {
@@ -1085,6 +1223,14 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
     if let stopCandidateAnnotation, annotation === stopCandidateAnnotation {
       return pinView()
     }
+    if let raisedBadge = annotation as? RaisedBadgeAnnotation {
+      let view = RaisedBadgeView(
+        image: raisedBadge.image,
+        closeUpGrowth: Medallion.growth(zoomLevel: mapView.zoomLevel))
+      // Once it's on the map, so it animates from where it lands.
+      DispatchQueue.main.async { view.rise() }
+      return view
+    }
     guard let pointAnnotation = annotation as? MLNPointAnnotation,
       let marker = PlaceMarker.markerLookup[pointAnnotation]
     else {
@@ -1092,7 +1238,11 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
     }
     switch marker.style {
     case .pin:
-      return pinView()
+      let view = pinView()
+      if marker == mapContents.selectedPin {
+        view.alpha = selectedPinAlpha
+      }
+      return view
     case .start:
       let view = MLNAnnotationView()
       view.addSubview(StartMarkerView())
@@ -1260,7 +1410,8 @@ struct OfflineDownloadPrompt: View {
   let tripPlan = ObservedObject(initialValue: FixtureData.transitTripPlan)
   let searchQueue = Binding.constant(SearchQueue(mostRecentResults: FixtureData.places.all))
   return MapViewWrapper(
-    searchResults: searchQueue.mostRecentResults, selectedPlace: tripPlan.projectedValue.navigateTo,
+    searchResults: searchQueue.mostRecentResults, searchedKind: nil,
+    selectedPlace: tripPlan.projectedValue.navigateTo,
     pendingMapFocus: .constant(nil),
     tripPlan: tripPlan.wrappedValue,
     showOfflineDownloadPrompt: .constant(false),

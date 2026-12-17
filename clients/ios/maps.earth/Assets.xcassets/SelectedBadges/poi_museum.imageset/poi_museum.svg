@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="75" height="75" viewBox="-3 -3 32 32">
+<defs><linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c668de"/><stop offset="1" stop-color="#4c239f"/></linearGradient></defs>
+<circle cx="13" cy="13.90" r="11.799999999999999" fill="#000" opacity="0.10"/>
+<circle cx="13" cy="13.60" r="11.399999999999999" fill="#000" opacity="0.18"/>
+<path transform="translate(13 13.60)" d="M-4.73 10.15C-2.73 11.08 -1.5 12.10 -.6 13.70Q0 14.70 .6 13.70C1.5 12.10 2.73 11.08 4.73 10.15z" fill="#000" opacity="0.18"/>
+<circle cx="13" cy="13.00" r="11.2" fill="#fff"/>
+<path transform="translate(13 13.00)" d="M-4.73 10.15C-2.73 11.08 -1.5 12.10 -.6 13.70Q0 14.70 .6 13.70C1.5 12.10 2.73 11.08 4.73 10.15z" fill="#fff"/>
+<circle cx="13" cy="13.00" r="9.6" fill="url(#enamel)"/>
+<g fill="#fff" transform="translate(6.70 6.70) scale(0.840)"><path d="M7.5 1.4L13.4 4.6H1.6z" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/><path fill-rule="evenodd" d="M2.80 5.9h9.40a0.4 0.4 0 0 1 0.4 0.4v5.50a0.4 0.4 0 0 1 -0.4 0.4h-9.40a0.4 0.4 0 0 1 -0.4 -0.4v-5.50a0.4 0.4 0 0 1 0.4 -0.4zM4 11.4V6.9H5.8L7.5 9.2L9.2 6.9H11V11.4H9.5V9.2L7.5 11.7L5.5 9.2V11.4z"/><path d="M1.8 13.5H13.2" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>
