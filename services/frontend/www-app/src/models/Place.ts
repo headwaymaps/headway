@@ -283,6 +283,14 @@ export default class Place {
     return new Place(PlaceId.location(location), location);
   }
 
+  static atPosition({ coords }: GeolocationPosition, name: string): Place {
+    const place = Place.bareLocation(
+      new LngLat(coords.longitude, coords.latitude),
+    );
+    place.name = name;
+    return place;
+  }
+
   public serializedId(): string {
     return this.id.serialized();
   }

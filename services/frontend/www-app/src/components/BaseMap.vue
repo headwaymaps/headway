@@ -76,6 +76,12 @@ export let map: MaplibreMap | null = null;
 const mapContainerId = 'map';
 // A longer flight is a dizzying detour, so we jump instead.
 const MAX_FLIGHT_DURATION_MS = 2500;
+/// How close to look at a place.
+const PLACE_ZOOM = 16;
+
+function boundsPadding(): number {
+  return Math.min(window.innerWidth, window.innerHeight) / 8;
+}
 export const mapStyle =
   process.env.HEADWAY_LOCAL_STYLE === 'true'
     ? '/local-style/basic-v4.json'
@@ -156,6 +162,7 @@ export interface BaseMapInterface {
   getZoom: () => number;
   getCenter: () => LngLat;
   getBounds: () => LngLatBounds;
+  coveredWidth: () => number;
   flyTo: (location: LngLatLike, options?: FlyToOptions) => void;
   panBy: (offset: [number, number]) => void;
   slideUnder: (lngLat: LngLatLike, previous?: LngLatLike) => void;
@@ -238,6 +245,10 @@ interface SimpleMarker {
 export default defineComponent({
   name: 'BaseMap',
   components: { MapDebugPanel },
+  props: {
+    /// Whether a panel lies over the map's left side, on desktop.
+    hasPanel: { type: Boolean, required: true },
+  },
   data: function (): {
     pendingCameraMove?: () => void;
     markers: Map<string, SimpleMarker>;
@@ -269,13 +280,18 @@ export default defineComponent({
   computed: {
     debugEnabled: () => debugEnabled.value,
   },
+  watch: {
+    hasPanel: { handler: 'panelDidToggle', flush: 'post' },
+  },
   mounted: async function () {
     const map = await loadMap();
+    map.setPadding({ left: this.coveredWidth() });
     this.mapReady = true;
     // This might be the ugliest thing in this whole web app. Expose methods through an internal thing.
     baseMapMethods = {
       getCenter: () => map.getCenter(),
       getBounds: () => map.getBounds(),
+      coveredWidth: this.coveredWidth,
       getZoom: () => map.getZoom(),
       setCursor: this.setCursor,
       flyToPlace: this.flyToPlace,
@@ -403,6 +419,9 @@ export default defineComponent({
       // Without this resize, I was finding that "fitBounds" would provide
       // incorrect results.
       map.resize();
+      // Setting it stops whatever move is under way.
+      const left = this.coveredWidth();
+      if (map.getPadding().left !== left) map.setPadding({ left });
     }).observe(mapElement);
 
     this.pushTouchHandler('longpress', (event) => {
@@ -678,23 +697,30 @@ export default defineComponent({
         map.getCanvas().style.cursor = value;
       });
     },
-    flyToPlace(place: Place, options?: FlyToOptions): void {
-      if (place.bbox) {
-        const defaultOptions = {
-          maxZoom: 16,
-        };
-        options = { ...defaultOptions, ...(options || {}) };
-        // prefer bounds when available so we don't "overzoom" on a large
-        // entity like an entire city.
-        this.fitBounds(place.bbox, options);
-      } else {
-        const defaultOptions = {
-          maxZoom: 16,
-          zoom: 16,
-        };
-        options = { ...defaultOptions, ...(options || {}) };
-        this.flyTo(place.point, options);
-      }
+    /// Centers on the place, zooming in if need be. Only zooms out for one that isn't in view.
+    flyToPlace(place: Place, options: FlyToOptions = {}): void {
+      this.moveCamera(() => {
+        if (!map) return;
+        const zoom = map.getZoom();
+        const closeUp = { maxZoom: PLACE_ZOOM, ...options };
+        // Bounds keep us from "overzooming" on a large entity like an entire city.
+        const placeZoom = place.bbox
+          ? map.cameraForBounds(place.bbox, {
+              padding: boundsPadding(),
+              ...closeUp,
+            })!.zoom!
+          : PLACE_ZOOM;
+        if (zoom >= placeZoom && map.getBounds().contains(place.point)) {
+          map.easeTo({ ...options, center: place.point });
+        } else if (place.bbox) {
+          this.fitBounds(place.bbox, closeUp);
+        } else {
+          this.flyTo(place.point, {
+            zoom: Math.max(zoom, PLACE_ZOOM),
+            ...options,
+          });
+        }
+      });
     },
     /// Pans, without zooming, so that `lngLat` lands where `previous` is on screen: a point being
     /// scrubbed holds still while the map slides under it. A `previous` out of view is first
@@ -705,8 +731,9 @@ export default defineComponent({
       }
       const margin = 24;
       const { clientWidth: width, clientHeight: height } = map.getContainer();
+      const left = this.coveredWidth() + margin;
       const dot = map.project(previous ?? lngLat);
-      const anchorX = Math.min(Math.max(dot.x, margin), width - margin);
+      const anchorX = Math.min(Math.max(dot.x, left), width - margin);
       const anchorY = Math.min(Math.max(dot.y, margin), height - margin);
       const point = map.project(lngLat);
       map.panBy([point.x - anchorX, point.y - anchorY], { animate: false });
@@ -726,15 +753,33 @@ export default defineComponent({
     ): void {
       this.moveCamera(() =>
         map?.fitBounds(bounds, {
-          padding: Math.min(window.innerWidth, window.innerHeight) / 8,
+          padding: boundsPadding(),
           ...options,
           maxDuration: MAX_FLIGHT_DURATION_MS,
         }),
       );
     },
+    /// How much of the map's left side is under the panel.
+    coveredWidth(): number {
+      const isDesktop = window.matchMedia('(min-width: 800px)').matches;
+      if (!this.hasPanel || !isDesktop) return 0;
+      return document.querySelector<HTMLElement>('.bottom-card')!.offsetWidth;
+    },
+    /// Centers the map on what's left uncovered, without moving the picture.
+    panelDidToggle() {
+      if (!map) return;
+      const { clientWidth: width, clientHeight: height } = map.getContainer();
+      const left = this.coveredWidth();
+      map.jumpTo({
+        center: map.unproject([(left + width) / 2, height / 2]),
+        padding: { left },
+      });
+    },
     /// Moves now, or once the map has loaded; only the latest move before then is kept.
     moveCamera(move: () => void): void {
       if (this.loaded) {
+        // The cards around it may have just changed size, and a move aims by the map's.
+        map?.resize();
         move();
       } else {
         this.pendingCameraMove = move;
