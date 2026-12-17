@@ -322,9 +322,9 @@ export default class Place {
 
     // "addendum": {
     //   "osm": {
-    //       "website": "https://www.adasbooks.com",
-    //       "phone": "+1 206 322 1058",
-    //       "opening_hours": "Su-Th 08:00-21:00; Fr-Sa 08:00-22:00"
+    //       "website": "https://hopvinepub.com/",
+    //       "phone": "+1-206-328-3120",
+    //       "opening_hours": "Su-Fr 13:00-22:00; Sa 13:00-23:00"
     //   }
     // }
     const website = feature.properties?.addendum?.osm?.website;

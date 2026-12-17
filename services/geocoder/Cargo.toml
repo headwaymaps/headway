@@ -1,0 +1,13 @@
+[package]
+name = "geocoder"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+actix-web = { workspace = true }
+env_logger = { workspace = true }
+log = { workspace = true }
+open-geocode = { git = "https://github.com/headwaymaps/open-geocode.git", rev = "460dd6dd6bab85ed57daf24f2472b782652cc20e" }
+serde = { workspace = true }
+tokio = { version = "1.54.2", default-features = false, features = ["sync"] }

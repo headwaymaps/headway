@@ -33,10 +33,9 @@ should_run() {
 should_run "dagger" && panes_add "dagger fmt" bash -c "cd dagger && go fmt"
 should_run "frontend" && panes_add "frontend checks" bash -c "cd services/frontend/www-app && yarn install && yarn quasar prepare && yarn fmt && yarn lint && yarn tsc && yarn test"
 should_run "rust" && panes_add "Rust workspace checks" bash -c "cargo fmt --all && cargo clippy --workspace --all-targets --all-features -- -D warnings && cargo test --workspace --all-targets"
-should_run "pelias" && panes_add "pelias config checks" bash -c "cd services/pelias/generate_config && yarn install && yarn fmt && yarn lint && yarn build"
 
 if [[ ${#panes_names[@]} -eq 0 ]]; then
-    echo "Unknown check: '$filter'. Valid options: dagger, frontend, rust, pelias"
+    echo "Unknown check: '$filter'. Valid options: dagger, frontend, rust"
     exit 1
 fi
 

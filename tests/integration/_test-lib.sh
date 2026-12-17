@@ -60,6 +60,25 @@ run_jq_test() {
     return 0
 }
 
+# Helper function to check for an empty 200. An unproxied path is also a 200, but serves index.html.
+run_empty_test() {
+    local test_name=$1
+    local url=$2
+
+    echo -n "  Testing $test_name... "
+
+    response=$(curl -s -o /dev/null -w "HTTP %{http_code}, %{size_download} bytes" "$url")
+    if [ "$response" != "HTTP 200, 0 bytes" ]; then
+        echo "FAIL ($response)"
+        TESTS_FAILED=$((TESTS_FAILED + 1))
+        return 1
+    fi
+
+    echo "PASS"
+    TESTS_PASSED=$((TESTS_PASSED + 1))
+    return 0
+}
+
 # Helper function to check binary content
 # Optional 5th arg: value for a request `Accept` header (for content negotiation).
 run_binary_test() {

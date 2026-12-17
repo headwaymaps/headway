@@ -287,6 +287,10 @@ export default defineConfig((/* ctx */) => {
           // target: 'http://0.0.0.0:4000',
           // rewrite: (path) => path.replace(/^\/pelias/, ''),
         },
+        '/geocode': {
+          changeOrigin: true,
+          target: HEADWAY_HOST,
+        },
         '/travelmux': {
           changeOrigin: true,
           ...travelmuxProxy,
