@@ -15,11 +15,10 @@
 
 <script lang="ts">
 import { defineComponent, markRaw } from 'vue';
-import { LngLat, type MapGeoJSONFeature } from 'maplibre-gl';
+import type { MapGeoJSONFeature } from 'maplibre-gl';
 import { baseMapPromise, map } from 'src/components/BaseMap.vue';
 import SearchBox from 'src/components/SearchBox.vue';
-import OSMID from 'src/models/OSMID';
-import Place, { PlaceId, PlaceStorage } from 'src/models/Place';
+import Place, { PlaceStorage } from 'src/models/Place';
 import PlaceKind from 'src/models/PlaceKind';
 import PlaceKindLayer from 'src/models/PlaceKindLayer';
 
@@ -62,31 +61,10 @@ export default defineComponent({
         baseMap.flyTo(baseMap.getCenter(), { zoom: ARRIVAL_ZOOM });
       }
     },
-    async didClickPlace(feature: MapGeoJSONFeature) {
-      const id = (await this.namedPlaceId(feature)) ?? this.spotId(feature);
-      if (!this.hasLeft) this.$router.push(`/place/${id.urlEncoded()}`);
-    },
-    /// The geocoder only knows about places with names.
-    async namedPlaceId(
-      feature: MapGeoJSONFeature,
-    ): Promise<PlaceId | undefined> {
-      const osmId = OSMID.fromTileFeatureId(Number(feature.id));
-      if (!feature.properties.name || !osmId) return undefined;
-      const id = PlaceId.gid(
-        `openstreetmap:venue:${osmId.idType}/${osmId.idNumber}`,
-        this.kind,
-      );
-      try {
-        await PlaceStorage.fetchFromId(id);
-        return id;
-      } catch {
-        return undefined;
-      }
-    },
-    spotId(feature: MapGeoJSONFeature): PlaceId {
-      const { coordinates } = feature.geometry as GeoJSON.Point;
-      const location = LngLat.convert(coordinates as [number, number]);
-      return PlaceId.location(location, this.kind);
+    didClickPlace(feature: MapGeoJSONFeature) {
+      const place = Place.fromMapFeature(feature, this.kind);
+      PlaceStorage.previewWithDetails(place);
+      this.$router.push(`/place/${place.urlEncodedId()}`);
     },
     searchBoxDidSelectPlace(place?: Place) {
       this.$router.push(place ? `/place/${place.urlEncodedId()}` : '/');

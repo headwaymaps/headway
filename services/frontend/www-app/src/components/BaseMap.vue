@@ -49,6 +49,7 @@ import type {
   LngLatBounds,
   LngLatBoundsLike,
   LngLatLike,
+  MapGeoJSONFeature,
   MapLayerEventType,
   MapMouseEvent,
   MapOptions,
@@ -59,7 +60,6 @@ import type {
 import 'maplibre-gl/dist/maplibre-gl.css';
 import Prefs from 'src/utils/Prefs';
 import Config from 'src/utils/Config';
-import { mapFeatureToPlace } from 'src/utils/models';
 import { debounce } from 'lodash';
 import { medallionGrowth } from 'src/utils/Markers';
 import Place, { PlaceId, PlaceStorage } from 'src/models/Place';
@@ -447,35 +447,14 @@ export default defineComponent({
         console.warn('poi_click without features');
         return;
       }
-      const feature = event.features[0]!;
-      if (!this.placeSelectionHandler) {
-        const { coordinates } = feature.geometry as GeoJSON.Point;
-        const point = LngLat.convert(coordinates as [number, number]);
-        const preview = new Place(PlaceId.location(point), point, undefined, {
-          name: feature.properties?.name,
-        });
-        const details = mapFeatureToPlace(feature).then(
-          (place) => place ?? PlaceStorage.fetchFromId(preview.id),
-          () => PlaceStorage.fetchFromId(preview.id),
-        );
-        PlaceStorage.preview(preview, details);
-        this.selectPlace(preview.id);
-        return;
-      }
-      const place = await mapFeatureToPlace(feature);
-      if (place?.id.gid) {
-        this.selectPlace(PlaceId.gid(place.id.gid));
+      const place = Place.fromMapFeature(
+        event.features[0] as MapGeoJSONFeature,
+      );
+      if (this.placeSelectionHandler) {
+        this.selectPlace((await PlaceStorage.fetchDetails(place)).id);
       } else {
-        // There are certain OSM features that fail to reverse-geocode - maybe OSM
-        // entities which aren't in pelias? In that case, we just use its lng/lat
-        // so the person can still get routing directions to it.
-        console.warn(
-          'Could not canonicalize map feature, falling back to lon/lat',
-        );
-        const { coordinates } = feature.geometry as GeoJSON.Point;
-        this.selectPlace(
-          PlaceId.location(LngLat.convert(coordinates as [number, number])),
-        );
+        PlaceStorage.previewWithDetails(place);
+        this.selectPlace(place.id);
       }
     });
 

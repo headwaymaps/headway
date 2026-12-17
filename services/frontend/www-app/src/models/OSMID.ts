@@ -28,6 +28,11 @@ export default class OSMID {
     return this.idNumber * 10 + { node: 1, way: 2, relation: 3 }[this.idType];
   }
 
+  /// The geocoder's id for it.
+  get gid(): string {
+    return `openstreetmap:venue:${this.idType}/${this.idNumber}`;
+  }
+
   static deserialize(serializedId: string): OSMID {
     const [typeName, idString] = serializedId.split('/');
     const id = Number(idString);
