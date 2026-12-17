@@ -16,6 +16,7 @@ struct FrontPageSearch: View {
   var didDismissSearch: () -> Void = {}
   var didSubmitSearch: () -> Void = {}
   var didFocusSearch: () -> Void = {}
+  var didSelectKind: (PlaceKind) -> Void = { _ in }
   @Binding var placeDetailsDetent: PresentationDetent
 
   @EnvironmentObject var userLocationManager: UserLocationManager
@@ -37,6 +38,7 @@ struct FrontPageSearch: View {
           selectedPlace = place
           selectedPlaceFromFavorite = false
         },
+        didSelectKind: didSelectKind,
         slotContent: {
           if queryText.isEmpty && !preferences.favoritePlaces.isEmpty {
             FavoritePlaces(

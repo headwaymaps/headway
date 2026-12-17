@@ -122,6 +122,7 @@ extension TripPlace: IntoMarkerLocation {
 
 struct MapView: View {
   @Binding var searchResults: [Place]?
+  var searchedKind: PlaceKind?
   @Binding var selectedPlace: Place?
   @Binding var pendingMapFocus: MapFocus?
   @ObservedObject var tripPlan: TripPlan
@@ -139,7 +140,7 @@ struct MapView: View {
       let sides = sheetFrames.sides
       ZStack {
         MapViewWrapper(
-          searchResults: $searchResults, selectedPlace: $selectedPlace,
+          searchResults: $searchResults, searchedKind: searchedKind, selectedPlace: $selectedPlace,
           pendingMapFocus: $pendingMapFocus, tripPlan: tripPlan,
           userLocationManager: _userLocationManager,
           showOfflineDownloadPrompt: $showOfflineDownloadPrompt,
@@ -184,6 +185,7 @@ extension MapView {
 
 struct MapViewWrapper {
   @Binding var searchResults: [Place]?
+  let searchedKind: PlaceKind?
   @Binding var selectedPlace: Place?
   @Binding var pendingMapFocus: MapFocus?
   @ObservedObject var tripPlan: TripPlan
@@ -380,6 +382,8 @@ extension MapViewWrapper: UIViewRepresentable {
         selected: selected, unselected: alternates.map { MapTrip(trip: $0, isSelected: false) })
     } else if let selectedPlace {
       mapContents = .place(selectedPlace)
+    } else if let searchedKind {
+      mapContents = .kind(searchedKind)
     } else if let places = self.searchResults {
       mapContents = .pins(
         selected: nil,
@@ -620,7 +624,7 @@ extension MapViewWrapper: UIViewRepresentable {
         switch mapContents {
         case .trips(let selected, let unselected):
           [(selected.trip, true)] + unselected.map { ($0.trip, false) }
-        case .place, .pins, .empty: []
+        case .place, .kind, .pins, .empty: []
         }
       guard case .success(let trips) = self.mapView.tripPlan.trips, !shown.isEmpty else {
         showDurations([], mapView: mapView)
@@ -754,6 +758,26 @@ extension MapViewWrapper: UIViewRepresentable {
       return true
     }
 
+    private var kindLayer: PlaceKindLayer?
+
+    @MainActor
+    private func reconcileSearchedKind(from oldContents: MapContents, mapView: MLNMapView) {
+      let searchedKind = mapContents.searchedKind
+      guard searchedKind != oldContents.searchedKind else { return }
+      if let style = mapView.style {
+        kindLayer?.remove(from: style)
+        drawSearchedKind(in: style)
+      }
+      if searchedKind != nil, mapView.zoomLevel < PlaceKindLayer.minimumZoomLevel {
+        mapView.setCenter(
+          mapView.centerCoordinate, zoomLevel: PlaceKindLayer.arrivalZoomLevel, animated: true)
+      }
+    }
+
+    fileprivate func drawSearchedKind(in style: MLNStyle) {
+      kindLayer = mapContents.searchedKind.flatMap { PlaceKindLayer(kind: $0, in: style) }
+    }
+
     fileprivate var raisedBadge: RaisedBadgeAnnotation?
     /// Badges standing in for their places' own icons, until the map has drawn those again.
     private var departingBadges: [DepartingBadge] = []
@@ -853,6 +877,7 @@ extension MapViewWrapper: UIViewRepresentable {
       }
       let oldContents = self.mapContents
       self.mapContents = newContents
+      reconcileSearchedKind(from: oldContents, mapView: mapView)
       reconcileBadge(from: oldContents, mapView: mapView)
 
       // transit vehicle locations poll to update more often than the rest of the contents
@@ -860,7 +885,7 @@ extension MapViewWrapper: UIViewRepresentable {
       switch newContents {
       case .trips(let selected, let unselected):
         self.vehicleOverlay.update(mapView: mapView, selected: selected, unselected: unselected)
-      case .place, .pins, .empty:
+      case .place, .kind, .pins, .empty:
         self.vehicleOverlay.stop()
       }
       updateTripDurations(mapView: mapView)
@@ -906,13 +931,36 @@ extension MapViewWrapper: UIViewRepresentable {
     /// Looks up the place at `lngLat`, and picks it unless another was picked in the meantime.
     @MainActor
     func pickPlace(at lngLat: LngLat) {
+      pickPlace {
+        try await GeocodeClient().details(placeID: .lngLat(lngLat))
+          ?? Place(location: lngLat.asCLLocation)
+      }
+    }
+
+    /// Looks up one of the places of the kind searched for. The geocoder only knows the named ones.
+    @MainActor
+    private func pickPlace(_ feature: MLNPointFeature, of kind: PlaceKind) {
+      let location = LngLat(coord: feature.coordinate)
+      let hasName = feature.attribute(forKey: "name") != nil
+      let gid = (feature.identifier as? NSNumber).flatMap { Place.gid(tileFeatureID: $0.intValue) }
+      pickPlace {
+        if hasName, let gid,
+          let place = try? await GeocodeClient().details(placeID: .venue(gid: gid))
+        {
+          return place
+        }
+        return (try? await GeocodeClient().details(placeID: .kind(kind, at: location)))
+          ?? Place(kind: kind, location: location)
+      }
+    }
+
+    @MainActor
+    private func pickPlace(_ lookUp: @escaping () async throws -> Place) {
       let picked = pickedPlace
       let initialPlace = picked.wrappedValue
       Task {
         do {
-          let place =
-            try await GeocodeClient().details(placeID: .lngLat(lngLat))
-            ?? Place(location: lngLat.asCLLocation)
+          let place = try await lookUp()
           await MainActor.run {
             guard initialPlace == picked.wrappedValue else {
               print("ignoring picked place since user has since picked another place.")
@@ -955,9 +1003,27 @@ extension MapViewWrapper: UIViewRepresentable {
         let tripLegId = tripLegId(near: touchPoint, mapView: mapView)
       {
         self.mapView(mapView, didTapTripLegId: tripLegId)
+      } else if let searchedKind = mapContents.searchedKind,
+        let found = searchedPlace(near: touchPoint, mapView: mapView)
+      {
+        pickPlace(found, of: searchedKind)
       } else if let poi = poi(at: touchPoint, mapView: mapView) {
         pickPlace(at: LngLat(coord: poi.coordinate))
       }
+    }
+
+    /// The closest place of the kind searched for, if any is near `point`.
+    @MainActor
+    private func searchedPlace(near point: CGPoint, mapView: MLNMapView) -> MLNPointFeature? {
+      let slop: CGFloat = 10
+      let touchRect = CGRect(origin: point, size: .zero).insetBy(dx: -slop, dy: -slop)
+      let distance = { (feature: MLNPointFeature) in
+        let drawn = mapView.convert(feature.coordinate, toPointTo: mapView)
+        return hypot(drawn.x - point.x, drawn.y - point.y)
+      }
+      return mapView.visibleFeatures(
+        in: touchRect, styleLayerIdentifiers: [PlaceKindLayer.layerIdentifier]
+      ).compactMap { $0 as? MLNPointFeature }.min { distance($0) < distance($1) }
     }
 
     /// The trip leg drawn near `point`, if any.
@@ -1004,6 +1070,7 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
 
   @MainActor
   func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
+    drawSearchedKind(in: style)
     lowerBadge(mapView: mapView)
     restoreIcons(mapView: mapView)
     raiseBadge(mapView: mapView)
@@ -1070,7 +1137,7 @@ extension MapViewWrapper.Coordinator: @MainActor MLNMapViewDelegate {
       return
     }
     switch self.mapContents {
-    case .trips, .place, .empty:
+    case .trips, .place, .kind, .empty:
       break
     case .pins(selected: _, let unselected):
       if let mapPlace = unselected.first(where: { $0.annotation.isEqual(annotation) }) {
@@ -1372,7 +1439,8 @@ struct OfflineDownloadPrompt: View {
   let tripPlan = ObservedObject(initialValue: FixtureData.transitTripPlan)
   let searchQueue = Binding.constant(SearchQueue(mostRecentResults: FixtureData.places.all))
   return MapViewWrapper(
-    searchResults: searchQueue.mostRecentResults, selectedPlace: tripPlan.projectedValue.navigateTo,
+    searchResults: searchQueue.mostRecentResults, searchedKind: nil,
+    selectedPlace: tripPlan.projectedValue.navigateTo,
     pendingMapFocus: .constant(nil),
     tripPlan: tripPlan.wrappedValue,
     showOfflineDownloadPrompt: .constant(false),

@@ -33,7 +33,7 @@ struct GeocodeClient {
         return "autocomplete"
       case .place(.venue):
         return "place"
-      case .place(.lngLat):
+      case .place(.lngLat), .place(.kind):
         return "reverse"
       }
     }
@@ -51,7 +51,7 @@ struct GeocodeClient {
         switch placeId {
         case .venue:
           return [URLQueryItem(name: "ids", value: placeId.serialized)]
-        case .lngLat(let lngLat):
+        case .lngLat(let lngLat), .kind(_, at: let lngLat):
           return [
             URLQueryItem(name: "point.lat", value: String(lngLat.lat)),
             URLQueryItem(name: "point.lon", value: String(lngLat.lng)),
@@ -80,11 +80,10 @@ struct GeocodeClient {
         assert(response.places.count == 1)
       }
     }
-    guard
-      let place = response.places.first(where: { $0.properties.layer == "venue" })
-        ?? response.places.first
-    else {
-      return nil
+    let place =
+      response.places.first(where: { $0.properties.layer == "venue" }) ?? response.places.first
+    if case .kind(let kind, let location) = placeID {
+      return Place(kind: kind, location: location, surroundings: place)
     }
     return place
   }

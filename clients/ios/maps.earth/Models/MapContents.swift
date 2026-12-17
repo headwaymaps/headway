@@ -15,6 +15,7 @@ import Turf
 enum MapContents {
   case trips(selected: MapTrip, unselected: [MapTrip])
   case place(Place)
+  case kind(PlaceKind)
   case pins(selected: PlaceMarker?, unselected: [PlaceMarker])
   case empty
 
@@ -32,7 +33,7 @@ enum MapContents {
       return selectedPin.map { [.marker($0)] } ?? []
     case .pins(selected: nil, let unselected):
       return unselected.map(MapRenderable.marker)
-    case .empty:
+    case .kind, .empty:
       return []
     }
   }
@@ -41,12 +42,16 @@ enum MapContents {
     switch self {
     case .place(let place): PlaceMarker(place: place.intoMarkerLocation, style: .pin)
     case .pins(let selected, _): selected
-    case .trips, .empty: nil
+    case .trips, .kind, .empty: nil
     }
   }
 
   var badge: SelectedBadge? {
     if case .place(let place) = self { SelectedBadge(place: place) } else { nil }
+  }
+
+  var searchedKind: PlaceKind? {
+    if case .kind(let kind) = self { kind } else { nil }
   }
 
   func diff(newContents: MapContents) -> Diff {
@@ -405,6 +410,8 @@ struct SelectedBadge: Equatable {
     let identity: [Any]? =
       if let featureID = place.tileFeatureID {
         ["==", ["id"], featureID]
+      } else if case .kind(let kind, _) = place.id {
+        ["==", ["get", "subclass"], kind.subclass]
       } else {
         nil
       }
@@ -445,7 +452,53 @@ struct SelectedBadge: Equatable {
       ["distance", ["type": "Point", "coordinates": [place.lng, place.lat]]],
       Self.sameSpotMeters,
     ]
+    if case .kind(let kind, _) = place.id {
+      return ["all", ["==", ["get", "subclass"], kind.subclass], isHere]
+    }
     return place.gid == gidString(lngLat: place.location) ? isHere : nil
+  }
+}
+
+/// Draws every place of one kind, and dims the rest.
+struct PlaceKindLayer {
+  static let layerIdentifier = "searched_poi"
+  /// The tiles carry no places when zoomed out further than this.
+  static let minimumZoomLevel = 14.0
+  static let arrivalZoomLevel = 15.0
+  private static let otherPlacesOpacity = 0.3
+
+  private struct Opacities {
+    let icon: NSExpression?
+    let text: NSExpression?
+  }
+  /// The style's own opacities of what's dimmed, by layer.
+  private let undimmed: [String: Opacities]
+
+  /// Nil when the style can't draw them.
+  init?(kind: PlaceKind, in style: MLNStyle) {
+    guard let layer = style.layer(withIdentifier: Self.layerIdentifier) as? MLNSymbolStyleLayer
+    else { return nil }
+    layer.predicate = NSPredicate(mglJSONObject: ["==", ["get", "subclass"], kind.subclass])
+    layer.isVisible = true
+
+    let dimmed = NSExpression(forConstantValue: Self.otherPlacesOpacity)
+    var undimmed: [String: Opacities] = [:]
+    for case let layer as MLNSymbolStyleLayer in style.layers
+    where layer.identifier.hasPrefix("poi_") {
+      undimmed[layer.identifier] = Opacities(icon: layer.iconOpacity, text: layer.textOpacity)
+      layer.iconOpacity = dimmed
+      layer.textOpacity = dimmed
+    }
+    self.undimmed = undimmed
+  }
+
+  func remove(from style: MLNStyle) {
+    style.layer(withIdentifier: Self.layerIdentifier)?.isVisible = false
+    for (identifier, opacities) in undimmed {
+      let layer = style.layer(withIdentifier: identifier) as? MLNSymbolStyleLayer
+      layer?.iconOpacity = opacities.icon
+      layer?.textOpacity = opacities.text
+    }
   }
 }
 

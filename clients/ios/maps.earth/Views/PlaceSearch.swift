@@ -17,6 +17,8 @@ struct PlaceSearch<Content: View>: View {
   var didSubmitSearch: () -> Void = {}
   var didFocusSearch: () -> Void = {}
   var didSelectPlace: (Place) -> Void = { _ in }
+  /// Offers to show every place of the kind being typed, e.g. trash cans.
+  var didSelectKind: ((PlaceKind) -> Void)?
 
   let slotContent: Content
 
@@ -35,6 +37,7 @@ struct PlaceSearch<Content: View>: View {
     didSubmitSearch: @escaping () -> Void = {},
     didFocusSearch: @escaping () -> Void = {},
     didSelectPlace: @escaping (Place) -> Void = { _ in },
+    didSelectKind: ((PlaceKind) -> Void)? = nil,
     @ViewBuilder slotContent: () -> Content = { EmptyView() }
   ) {
 
@@ -47,6 +50,7 @@ struct PlaceSearch<Content: View>: View {
     self.didSubmitSearch = didSubmitSearch
     self.didFocusSearch = didFocusSearch
     self.didSelectPlace = didSelectPlace
+    self.didSelectKind = didSelectKind
     self.slotContent = slotContent()
   }
   var body: some View {
@@ -95,8 +99,21 @@ struct PlaceSearch<Content: View>: View {
       }
       ScrollView {
         VStack(spacing: 16) {
+          let kind = didSelectKind == nil ? nil : PlaceKind.suggested(for: queryText)
+          if let kind {
+            Button(action: { didSelectKind?(kind) }) {
+              HStack {
+                Image(kind.menuImageName).resizable().frame(width: 26, height: 26)
+                Text("Show \(kind.pluralName)").hwText(.heading)
+                Spacer()
+              }
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Divider()
+          }
           if let places = places {
-            if places.isEmpty && !hasPendingQuery {
+            if places.isEmpty && !hasPendingQuery && kind == nil {
               Text("No results. 😢")
             }
             PlaceList(

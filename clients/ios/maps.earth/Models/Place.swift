@@ -44,6 +44,24 @@ extension Place {
     )
     self.init(location: lngLat, properties: properties)
   }
+
+  /// One of `kind`, with only the address of what's around it.
+  init(kind: PlaceKind, location: LngLat, surroundings: Place? = nil) {
+    var properties = PlaceProperties(
+      gid: PlaceID.kind(kind, at: location).serialized, name: kind.name, label: kind.name)
+    if let nearby = surroundings?.properties {
+      properties.address = nearby.address
+      properties.housenumber = nearby.housenumber
+      properties.street = nearby.street
+      properties.locality = nearby.locality
+      properties.region = nearby.region
+      properties.regionA = nearby.regionA
+      properties.postalcode = nearby.postalcode
+      properties.countryCode = nearby.countryCode
+      properties.country = nearby.country
+    }
+    self.init(location: location, properties: properties)
+  }
 }
 
 func gidString(lngLat: LngLat) -> String {
@@ -53,6 +71,8 @@ func gidString(lngLat: LngLat) -> String {
 enum PlaceID: Equatable, Hashable {
   case venue(gid: String)
   case lngLat(LngLat)
+  /// One of a kind that was searched for, which the geocoder doesn't know.
+  case kind(PlaceKind, at: LngLat)
 
   init?(pathComponents: inout IndexingIterator<[String]>) {
     guard let firstComponent = pathComponents.next() else {
@@ -67,8 +87,20 @@ enum PlaceID: Equatable, Hashable {
     self = PlaceID(string: firstComponent)
   }
 
-  /// Coordinate pairs are latitude first.
+  /// Coordinate pairs are latitude first. A kind follows what was found by searching for it.
   init(string: String) {
+    if let comma = string.lastIndex(of: ","),
+      let kind = PlaceKind(rawValue: String(string[string.index(after: comma)...]))
+    {
+      let placeID = PlaceID(string: String(string[..<comma]))
+      if case .lngLat(let location) = placeID {
+        self = .kind(kind, at: location)
+      } else {
+        self = placeID
+      }
+      return
+    }
+
     let fields = string.split(separator: ",")
     guard fields.count == 2, let first = Double(fields[0]), let second = Double(fields[1]) else {
       self = .venue(gid: string)
@@ -84,6 +116,8 @@ enum PlaceID: Equatable, Hashable {
       return gid
     case .lngLat(let lngLat):
       return "\(lngLat.lat),\(lngLat.lng)"
+    case .kind(let kind, let location):
+      return "\(location.lat),\(location.lng),\(kind.rawValue)"
     }
   }
 }
@@ -108,6 +142,12 @@ extension Place: Identifiable {
 }
 
 extension Place {
+  /// The gid of the place our tiles know as `tileFeatureID`.
+  static func gid(tileFeatureID: Int) -> String? {
+    guard let type = [1: "node", 2: "way", 3: "relation"][tileFeatureID % 10] else { return nil }
+    return "openstreetmap:venue:\(type)/\(tileFeatureID / 10)"
+  }
+
   /// Its id in our tiles, which end an OpenStreetMap id in a digit for the type.
   var tileFeatureID: Int? {
     let prefix = "openstreetmap:venue:"

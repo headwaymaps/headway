@@ -24,8 +24,8 @@ def write_contents(directory, **contents):
     (directory / "Contents.json").write_text(json.dumps({**contents, "info": info}, indent=2) + "\n")
 
 
-def import_badges(source, name, size=None):
-    badges = sorted(source.glob("poi_*.svg"))
+def import_badges(source, name, pattern="poi_*.svg", size=None):
+    badges = sorted(source.glob(pattern))
     if not badges:
         sys.exit(f"no badges in {source}")
     group = catalog / name
@@ -47,4 +47,6 @@ def import_badges(source, name, size=None):
 
 
 import_badges(assets / "selected", "SelectedBadges")
-import_badges(assets, "Badges", size=FLAT_SIZE)
+import_badges(assets / "menu", "MenuBadges")
+# The only one drawn on the map by the app, rather than by the style.
+import_badges(assets, "Badges", "poi_bicycle_parking.svg", size=FLAT_SIZE)
