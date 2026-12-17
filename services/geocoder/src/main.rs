@@ -1,10 +1,14 @@
-//! Serves Pelias's v1 search API from OpenGeocode, for clients that still speak Pelias.
+//! Serves Pelias's v1 search API from OpenGeocode, plus details from Wikidata.
 
 mod pelias_compat;
 
+use actix_web::dev::Payload;
+use actix_web::http::header::{AcceptLanguage, Header, Preference};
 use actix_web::http::StatusCode;
 use actix_web::rt::time::timeout;
-use actix_web::{web, App, HttpResponse, HttpServer, ResponseError};
+use actix_web::{web, App, FromRequest, HttpRequest, HttpResponse, HttpServer, ResponseError};
+use anyhow::Context;
+use geocoder::place_details::PlaceDetailsStore;
 use open_geocode::api::{ForwardCollection, ReverseCollection};
 use open_geocode::geocoder::Geocoder;
 use open_geocode::record::Layer;
@@ -12,7 +16,9 @@ use open_geocode::reverse::GeocodeOptions;
 use open_geocode::search::TextSearchOptions;
 use pelias_compat::{Collection, Feature, Gid};
 use serde::Deserialize;
+use std::convert::Infallible;
 use std::fmt;
+use std::future::Ready;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -173,37 +179,80 @@ fn reverse_features(collection: ReverseCollection) -> Vec<Feature> {
     collection.features.into_iter().map(Feature::from).collect()
 }
 
+struct PlaceSearch {
+    geocoder: Geocoder,
+    place_details: PlaceDetailsStore,
+}
+
+impl PlaceSearch {
+    fn answer(&self, lookup: impl Lookup, language: &Language) -> Result<Collection, Error> {
+        const TIMEOUT: Duration = Duration::from_secs(1);
+        let found = self
+            .geocoder
+            .within(TIMEOUT, |geocoder| Ok(lookup.answer(geocoder)))??;
+        Ok(found.with_details(&self.place_details, &language.0))
+    }
+}
+
+/// The language the client prefers, like `es`.
+struct Language(String);
+
+impl Default for Language {
+    fn default() -> Self {
+        Self("en".to_string())
+    }
+}
+
+impl FromRequest for Language {
+    type Error = Infallible;
+    type Future = Ready<Result<Self, Infallible>>;
+
+    fn from_request(request: &HttpRequest, _: &mut Payload) -> Self::Future {
+        let preferred =
+            AcceptLanguage::parse(request)
+                .ok()
+                .and_then(|accepted| match accepted.preference() {
+                    Preference::Specific(tag) => Some(Self(tag.primary_language().to_string())),
+                    Preference::Any => None,
+                });
+        std::future::ready(Ok(preferred.unwrap_or_default()))
+    }
+}
+
 /// Runs as many lookups at once as there are threads for them.
 struct Lookups {
-    geocoder: Arc<Geocoder>,
+    search: Arc<PlaceSearch>,
     slots: Arc<Semaphore>,
 }
 
 impl Lookups {
     const MAX_WAIT: Duration = Duration::from_secs(1);
-    const TIMEOUT: Duration = Duration::from_secs(1);
 
-    async fn run(&self, lookup: impl Lookup) -> Result<Collection, Error> {
+    async fn run(&self, lookup: impl Lookup, language: Language) -> Result<Collection, Error> {
         let slot = timeout(Self::MAX_WAIT, self.slots.clone().acquire_owned())
             .await
             .map_err(|_| Error::Busy)?
             .map_err(|e| Error::Internal(e.to_string()))?;
-        let geocoder = self.geocoder.clone();
+        let search = self.search.clone();
         web::block(move || {
             // The lookup outlives a request whose client leaves, so it holds the slot.
             let _slot = slot;
-            geocoder.within(Self::TIMEOUT, |geocoder| Ok(lookup.answer(geocoder)))
+            search.answer(lookup, &language)
         })
         .await
-        .map_err(|e| Error::Internal(e.to_string()))??
+        .map_err(|e| Error::Internal(e.to_string()))?
     }
 }
 
 async fn respond<L: Lookup>(
     lookups: web::Data<Lookups>,
     lookup: web::Query<L>,
+    language: Language,
 ) -> Result<web::Json<Collection>, Error> {
-    lookups.run(lookup.into_inner()).await.map(web::Json)
+    lookups
+        .run(lookup.into_inner(), language)
+        .await
+        .map(web::Json)
 }
 
 async fn alive() -> HttpResponse {
@@ -217,24 +266,32 @@ async fn ready(lookups: web::Data<Lookups>) -> Result<HttpResponse, Error> {
         focus_lat: None,
         focus_lon: None,
     };
-    lookups.run(search).await?;
+    lookups.run(search, Language::default()).await?;
     Ok(HttpResponse::Ok().finish())
 }
 
 #[actix_web::main]
-async fn main() -> std::io::Result<()> {
+async fn main() -> anyhow::Result<()> {
     env_logger::init();
     let pack = PathBuf::from(std::env::var("PACK").unwrap_or_else(|_| "/data/pack".into()));
     let port = std::env::var("PORT")
         .map_or(Ok(8000), |port| port.parse())
-        .expect("PORT must be a port number");
+        .context("PORT must be a port number")?;
+    let place_details = PathBuf::from(
+        std::env::var("PLACE_DETAILS_PATH")
+            .unwrap_or_else(|_| "/place-details/place-details.sqlite".into()),
+    );
     let threads = std::thread::available_parallelism()?.get();
     log::info!("opening {}", pack.display());
     let opening = Instant::now();
-    let geocoder = Geocoder::open(&pack).map_err(std::io::Error::other)?;
+    let geocoder = Geocoder::open(&pack).with_context(|| format!("opening {}", pack.display()))?;
     log::info!("opened {} in {:.1?}", pack.display(), opening.elapsed());
     let lookups = web::Data::new(Lookups {
-        geocoder: Arc::new(geocoder),
+        search: Arc::new(PlaceSearch {
+            geocoder,
+            place_details: PlaceDetailsStore::open(&place_details)
+                .with_context(|| format!("opening {}", place_details.display()))?,
+        }),
         slots: Arc::new(Semaphore::new(threads)),
     });
     log::info!("serving {} on port {port}", pack.display());
@@ -259,5 +316,28 @@ async fn main() -> std::io::Result<()> {
     .worker_max_blocking_threads(threads)
     .bind(("0.0.0.0", port))?
     .run()
-    .await
+    .await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use actix_web::test::TestRequest;
+
+    #[actix_web::test]
+    async fn the_preferred_language_is_the_highest_ranked() {
+        for (header, expected) in [
+            ("es-MX,es;q=0.9,en;q=0.8", "es"),
+            ("en;q=0.5,de", "de"),
+            ("*", "en"),
+            ("", "en"),
+        ] {
+            let request = TestRequest::default()
+                .insert_header(("Accept-Language", header))
+                .to_http_request();
+            let Ok(Language(language)) = Language::extract(&request).await;
+            assert_eq!(language, expected, "{header}");
+        }
+    }
 }

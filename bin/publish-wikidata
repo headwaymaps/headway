@@ -1,0 +1,46 @@
+#!/bin/bash -e
+
+function usage() {
+  cat << EOF2
+Copy the release from bin/build-wikidata to the asset host, for place details builds to read
+usage: $0 <release-file> [ --host remote.host.com | --local ]
+examples:
+    # Copy to ASSET_HOST from .bin-env
+    $0 data/wikidata/wikidata-2026-12-07.geomedea
+    # Copy to another host
+    $0 data/wikidata/wikidata-2026-12-07.geomedea --host data.maps.internal
+    # Copy to asset root on this host
+    $0 data/wikidata/wikidata-2026-12-07.geomedea --local
+EOF2
+}
+
+if [ "$#" -lt 1 ]; then
+    usage
+    exit 1
+fi
+source "$(git rev-parse --show-toplevel)/bin/_asset-host.sh"
+set_host "${@:2}"
+
+INPUT="$1"
+RELEASE=$(basename "$INPUT" .geomedea)
+OUTPUT_DIR="/srv/www/data.maps.earth/build_fixtures/wikidata"
+
+if [ ! -f "$INPUT" ]; then
+  echo "No Wikidata release at ${INPUT}"
+  echo "Run bin/build-wikidata"
+  exit 1
+fi
+
+if [ -z "$HOST" ]; then
+  mkdir -p "$OUTPUT_DIR"
+  destination="$OUTPUT_DIR"
+else
+  ssh "$HOST" mkdir -p "$OUTPUT_DIR"
+  destination="${HOST}:${OUTPUT_DIR}"
+fi
+
+echo "${INPUT} -> ${destination}"
+rsync -a --chmod=Fa+r --progress "$INPUT" "${destination}/"
+
+echo "Publishing complete."
+echo "To build with it, set WIKIDATA_RELEASE=${RELEASE} in bin/build"

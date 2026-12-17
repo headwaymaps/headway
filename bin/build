@@ -12,7 +12,7 @@ function usage() {
 usage: $0 <build-config-dir> [artifact...]
 
 Builds every artifact, or only those named by their artifacts.json key:
-    osm pmtiles valhalla opengeocode terrain landcover
+    osm pmtiles valhalla opengeocode place-details terrain landcover
     otp-graphs gtfs              (all transit zones)
     otp-graphs.<zone>            (one zone's graph and GTFS)
 
@@ -139,12 +139,15 @@ fi
 # Which admin areas are used when building the geocoder
 ADMIN_AREAS_RELEASE=admin-areas-2026-11-09
 
+# Which Wikidata items are used when building place details
+WIKIDATA_RELEASE=wikidata-2026-12-07
+
 USE_ONLY_FLAG=""
 if [ ${#ONLY[@]} -gt 0 ]; then
     USE_ONLY_FLAG="--only=$(IFS=,; echo "${ONLY[*]}")"
 fi
 status "Building ${ONLY[*]:-all artifacts} into data/${HEADWAY_AREA}"
-traced dagger dagger -c "with-area ${HEADWAY_AREA} --countries=${HEADWAY_COUNTRIES} ${USE_LOCAL_PBF} ${USE_TRANSIT_FLAGS} ${USE_DRIVING_SIDE_FLAG} ${USE_ELEVATION_FLAG} ${USE_BUILD_FIXTURES_FLAG} ${USE_OPENADDRESSES_FLAG} --admin-areas-release=${ADMIN_AREAS_RELEASE} | build ${USE_ONLY_FLAG} | export 'data/${HEADWAY_AREA}'"
+traced dagger dagger -c "with-area ${HEADWAY_AREA} --countries=${HEADWAY_COUNTRIES} ${USE_LOCAL_PBF} ${USE_TRANSIT_FLAGS} ${USE_DRIVING_SIDE_FLAG} ${USE_ELEVATION_FLAG} ${USE_BUILD_FIXTURES_FLAG} ${USE_OPENADDRESSES_FLAG} --admin-areas-release=${ADMIN_AREAS_RELEASE} --wikidata-release=${WIKIDATA_RELEASE} | build ${USE_ONLY_FLAG} | export 'data/${HEADWAY_AREA}'"
 
 status "Pinning artifacts"
 bin/artifacts --pin "$CONFIG_DIR"

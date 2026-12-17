@@ -1,0 +1,29 @@
+#!/bin/bash -e
+
+# Builds the worldwide place details that every area's build takes its own from into
+# data/wikidata/<release>.geomedea, ready for bin/publish-wikidata.
+#
+# The Wikidata dump is over 100 GB to download.
+
+cd "$(git rev-parse --show-toplevel)"
+
+DATE="${1:-}"
+if [[ ! $DATE =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]; then
+    echo "usage: $0 <YYYY-MM-DD>" >&2
+    echo "the date of a dump listed at https://dumps.wikimedia.org/wikidatawiki/entities/" >&2
+    exit 1
+fi
+
+source bin/_source-env.sh builds/planet
+
+OUTPUT="data/wikidata/wikidata-${DATE}.geomedea"
+if [ -e "$OUTPUT" ]; then
+    echo "${OUTPUT} already exists" >&2
+    exit 1
+fi
+
+echo "==> Fetching the planet" >&2
+builds/planet/prebuild.sh
+
+echo "==> Building ${OUTPUT}" >&2
+dagger --progress=plain -c "with-area ${HEADWAY_AREA} --countries=${HEADWAY_COUNTRIES} --local-pbf ${HEADWAY_AREA}.osm.pbf | build-planet-wikidata ${DATE} | export '${OUTPUT}'"

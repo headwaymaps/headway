@@ -105,8 +105,11 @@ services:
       - geocoder_frontend
     volumes:
       - "opengeocode_data:/data/:ro"
+      - "place_details_data:/place-details/:ro"
     depends_on:
       geocoder-init:
+        condition: service_completed_successfully
+      place-details-init:
         condition: service_completed_successfully
   geocoder-init:
     image: ghcr.io/headwaymaps/geocoder-init:${HEADWAY_IMAGE_TAG:-latest}
@@ -116,6 +119,15 @@ services:
     volumes:
       - "./data/${HEADWAY_AREA}/:/bootstrap/:ro"
       - "opengeocode_data:/data/:rw"
+  place-details-init:
+    image: ghcr.io/headwaymaps/geocoder-init:${HEADWAY_IMAGE_TAG:-latest}
+    command: /app/init_place_details.sh
+    env_file: builds/${HEADWAY_AREA:?}/.env
+    environment:
+      PLACE_DETAILS_ARTIFACT_SOURCE_PATH: /bootstrap/${HEADWAY_PLACE_DETAILS_FILE}
+    volumes:
+      - "./data/${HEADWAY_AREA}/:/bootstrap/:ro"
+      - "place_details_data:/place-details/:rw"
 networks:
   tileserver_frontend:
   geocoder_frontend:
@@ -123,6 +135,7 @@ networks:
   valhalla_backend:
 volumes:
   opengeocode_data:
+  place_details_data:
   tileserver_data:
   valhalla_data:
   frontend_data:

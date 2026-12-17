@@ -6,8 +6,16 @@ license = "MIT OR Apache-2.0"
 
 [dependencies]
 actix-web = { workspace = true }
+anyhow = "1.0.104"
+clap = { workspace = true }
 env_logger = { workspace = true }
+futures-util = "0.3.34"
+geomedea = "=0.3.0-beta.4"
 log = { workspace = true }
 open-geocode = { git = "https://github.com/headwaymaps/open-geocode.git", rev = "460dd6dd6bab85ed57daf24f2472b782652cc20e" }
+# Held back to the libsqlite3-sys that gtfout's geopackage links.
+rusqlite = { version = "0.40.0", features = ["bundled"] }
 serde = { workspace = true }
+serde_json = { workspace = true }
 tokio = { version = "1.54.2", default-features = false, features = ["sync"] }
+url = "2.5.8"

@@ -73,6 +73,11 @@ const sections: Section[] = [
           'the roads, paths, buildings, and places on this map, built by millions of contributors. © OpenStreetMap contributors.',
       },
       {
+        name: 'Wikidata',
+        url: 'https://www.wikidata.org',
+        thanks: 'descriptions and facts about notable places.',
+      },
+      {
         name: 'Natural Earth',
         url: 'https://www.naturalearthdata.com',
         thanks:

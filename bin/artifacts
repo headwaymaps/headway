@@ -12,7 +12,7 @@ data/<Area> and writes artifacts.json beside the build config.
 The lookups serve both the local docker compose stack and bin/k8s/deploy, so the
 manifest's shape is only known here.
 
-usage: $0 [--optional] <otp-graphs|otp-zones|pmtiles|valhalla|opengeocode|osm> <build-config-dir>
+usage: $0 [--optional] <otp-graphs|otp-zones|pmtiles|valhalla|opengeocode|place-details|osm> <build-config-dir>
        $0 [--optional] <terrain|landcover> <build-config-dir>
        $0 <files|shared-files> <build-config-dir>
        $0 --pin <build-config-dir>
@@ -111,6 +111,7 @@ case "$COMMAND" in
 
         add_latest valhalla      "${HEADWAY_AREA}-valhalla"      .tar.zst
         add_latest opengeocode   "${HEADWAY_AREA}-opengeocode"   .tar.zst
+        add_latest place-details "${HEADWAY_AREA}-place-details" .sqlite.zst
         add_latest pmtiles       "${HEADWAY_AREA}"               .pmtiles
         add_latest osm           "${HEADWAY_AREA}"               .osm.pbf
 
@@ -203,7 +204,7 @@ case "$COMMAND" in
         [ -f "$MANIFEST" ] || exit 0
         jq -r '."otp-graphs" // {} | to_entries[] | .value' "$MANIFEST"
         ;;
-    pmtiles|valhalla|opengeocode|osm|terrain|landcover)
+    pmtiles|valhalla|opengeocode|place-details|osm|terrain|landcover)
         path=""
         if [ -f "$MANIFEST" ]; then
             case "$COMMAND" in

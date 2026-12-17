@@ -37,6 +37,15 @@ const valhallaProxy = HEADWAY_VALHALLA_HOST
     }
   : { target: HEADWAY_HOST };
 
+//   HEADWAY_GEOCODER_HOST=http://localhost:8001 yarn dev
+const HEADWAY_GEOCODER_HOST = process.env.HEADWAY_GEOCODER_HOST;
+const geocoderProxy = HEADWAY_GEOCODER_HOST
+  ? {
+      target: HEADWAY_GEOCODER_HOST,
+      rewrite: (path: string) => path.replace(/^\/pelias/, ''),
+    }
+  : { target: HEADWAY_HOST };
+
 // contrib/compare-routes, which serves the trip corpus for the directions page's debug tools.
 const HEADWAY_COMPARE_ROUTES_HOST =
   process.env.HEADWAY_COMPARE_ROUTES_HOST ?? 'http://127.0.0.1:8431';
@@ -283,9 +292,7 @@ export default defineConfig((/* ctx */) => {
         },
         '/pelias': {
           changeOrigin: true,
-          target: HEADWAY_HOST,
-          // target: 'http://0.0.0.0:4000',
-          // rewrite: (path) => path.replace(/^\/pelias/, ''),
+          ...geocoderProxy,
         },
         '/geocode': {
           changeOrigin: true,
