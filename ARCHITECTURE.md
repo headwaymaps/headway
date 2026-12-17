@@ -15,7 +15,7 @@ A little more helpfully:
 - map tiles
   - tile building: [planetiler](https://github.com/onthegomap/planetiler), using the [OpenMapTiles](https://openmaptiles.org) schema
   - tile server: [martin](https://martin.maplibre.org), which also serves the style, sprites, and fonts in [services/tileserver/assets](./services/tileserver/assets)
-- geocoding (search): [pelias](https://pelias.io/), backed by Elasticsearch, placeholder, and libpostal
+- geocoding (search): [OpenGeocode](https://github.com/open-geocode-rs/open-geocode)
 - routing
   - [travelmux](./services/travelmux) gives the frontend one routing API, forwarding each request to Valhalla or to the OpenTripPlanner instance covering the trip
   - bike, pedestrian, cars: [valhalla](https://github.com/valhalla/valhalla), planet-wide
@@ -29,7 +29,6 @@ A little more helpfully:
 Data sources:
 
 - [OpenStreetMap](https://www.openstreetmap.org) for tiles, routing, and search
-- [Who's On First](https://whosonfirst.org) and [OpenAddresses](https://openaddresses.io) for search
 - [Transitland Atlas](https://github.com/transitland/transitland-atlas) as the catalog of GTFS feeds. [gtfout](./services/gtfs/gtfout) measures and downloads those feeds for each transit zone.
 - elevation tiles from Skadi, fetched once by `bin/build-elevation` and then served from our data host, for building the Valhalla and OTP graphs
 

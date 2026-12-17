@@ -12,6 +12,8 @@ FIXTURES=(
   https://github.com/acalcutt/osm-lakelines/releases/download/latest/lake_centerline.shp.zip
   https://naciscdn.org/naturalearth/packages/natural_earth_vector.sqlite.zip
   https://osmdata.openstreetmap.de/download/water-polygons-split-3857.zip
+  # Keep in sync with opengeocodeTypedQueries in dagger/geocoder.go.
+  https://github.com/open-geocode-rs/open-geocode/releases/download/typed-queries-2026-11/typed-queries-2026-11.tsv.zst
 )
 
 mkdir -p "$BUILD_FIXTURES_DIR"
