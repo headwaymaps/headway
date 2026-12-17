@@ -85,7 +85,7 @@ struct MapCompass: View {
         CompassButton()
           .frame(width: MapControls.controlHeight, height: MapControls.controlHeight)
           .mapControlBackground(cornerRadius: MapControls.controlHeight / 2)
-          .transition(.scale.combined(with: .opacity))
+          .transition(.scale)
       }
     }
     .animation(.easeInOut(duration: 0.2), value: mapHeading.isRotated)
@@ -439,6 +439,8 @@ struct CompassButton: View {
           .foregroundStyle(.red)
       }
       .rotationEffect(.degrees(-mapHeading.direction))
+      // Animating the last step, from 359° to 0°, would spin it all the way around.
+      .animation(nil, value: mapHeading.direction)
     }
     .accessibilityLabel("Compass, tap to face north")
   }
