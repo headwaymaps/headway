@@ -13,3 +13,4 @@ gtfs-secrets.json
 
 # Scratch space for running services outside compose (bin/ never writes here)
 local-dev/
+/services/geocoder/open-geocode

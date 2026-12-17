@@ -14,13 +14,13 @@ actix-web = { workspace = true }
 chrono = { version = "0.4.38", features = ["serde"] }
 chrono-tz = "0.10.0"
 cynic = { version = "3.14.0", features = ["http-reqwest"] }
-env_logger = "0.11.0"
+env_logger = { workspace = true }
 futures = "0.3.34"
 geo = { workspace = true }
 geojson = "0.24.0"
 log = { workspace = true }
 polyline = "0.11.0"
-reqwest = { version = "0.13.4", features = ["json", "stream"] }
+reqwest = { workspace = true, features = ["json", "stream"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 serde_repr = "0.1.18"
@@ -29,7 +29,7 @@ url = "2.4.0"
 wkt = "0.14.0"
 
 [dev-dependencies]
-reqwest = { version = "0.13.4", features = ["json", "stream", "blocking"] }
+reqwest = { workspace = true, features = ["json", "stream", "blocking"] }
 approx = "0.5.1"
 
 [build-dependencies]

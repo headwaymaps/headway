@@ -191,12 +191,6 @@ export default defineComponent({
       let bbox: LngLatBoundsLike | undefined = undefined;
 
       try {
-        // The search endpoint results are worse for categorical searches like "coffee"
-        // See: https://github.com/pelias/pelias/issues/938
-        // const results = await PeliasClient.search(searchText, focus);
-        //
-        // So for now we're using autocomplete. Otherwise I think it's too weird
-        // to show such different results.
         this.isLoading = true;
         this.searchResults = undefined;
         const results = await PeliasClient.autocomplete(

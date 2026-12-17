@@ -2,7 +2,6 @@ set -ex
 
 # `dagger develop` regenerates dagger/internal, which isn't checked in but `go get` needs.
 (cd services/frontend/www-app && yarn upgrade) \
-    && (cd services/pelias/generate_config && yarn upgrade) \
     && (cd tests/browser && yarn upgrade) \
     && cargo update \
     && dagger develop \

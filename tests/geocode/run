@@ -1,0 +1,152 @@
+#!/bin/bash
+# Scores geocoding against tests/geocode/cases.json, through the Pelias API www and iOS use.
+
+set -euo pipefail
+
+usage() {
+    cat <<EOF
+usage: $0 [--area seattle|planet] [--save FILE] [--compare FILE] [BASE_URL]
+
+BASE_URL is the Pelias API, default \${HEADWAY_PUBLIC_URL:-http://localhost:8080}/pelias.
+
+  --area     seattle (default) runs the cases a Seattle build can answer; planet runs them all
+  --save     writes each case's result to FILE
+  --compare  reports the cases whose result changed since FILE
+
+Exits 1 when a "must" case fails.
+EOF
+}
+
+SUITE_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+AREA=seattle
+SAVE=""
+COMPARE=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --area) AREA=$2; shift 2 ;;
+        --save) SAVE=$2; shift 2 ;;
+        --compare) COMPARE=$2; shift 2 ;;
+        -h|--help) usage; exit 0 ;;
+        -*) usage >&2; exit 1 ;;
+        *) break ;;
+    esac
+done
+if [ "$AREA" != seattle ] && [ "$AREA" != planet ]; then
+    usage >&2
+    exit 1
+fi
+BASE_URL=${1:-${HEADWAY_PUBLIC_URL:-http://localhost:8080}/pelias}
+BASE_URL=${BASE_URL%/}
+
+# The result of one case's response, as {pass, rank, detail}.
+read -r -d '' EVALUATE <<'JQ' || true
+def rad: . * 3.141592653589793 / 180;
+def meters($lat1; $lon1; $lat2; $lon2):
+    ((($lat2 - $lat1) | rad) / 2 | sin) as $a
+    | ((($lon2 - $lon1) | rad) / 2 | sin) as $b
+    | ($a * $a + ($lat1 | rad | cos) * ($lat2 | rad | cos) * $b * $b) as $h
+    | 6371008.8 * 2 * ($h | sqrt | asin);
+def matches($expected):
+    . as $feature
+    | all($expected | to_entries[];
+        if .key == "near" then
+            meters($feature.geometry.coordinates[1]; $feature.geometry.coordinates[0]; .value.lat; .value.lon) <= .value.meters
+        else
+            ($feature.properties[.key] // null) as $actual
+            | if ($actual | type) == "string" and (.value | type) == "string"
+              then ($actual | ascii_downcase) == (.value | ascii_downcase)
+              else $actual == .value
+              end
+        end);
+def describe: "\(.properties.layer) \(.properties.name)";
+
+($case.status // 200) as $status
+| ($case.priorityThresh // 1) as $within
+| ($response.features // []) as $features
+| if $code != $status then
+    {pass: false, rank: null, detail: "HTTP \($code), expected \($status)"}
+  else
+    [($case.expected // [])[] as $expected
+        | [$features | to_entries[] | select(.value | matches($expected)) | .key + 1] | first]
+    | if any(. == null) then
+        {pass: false, rank: null,
+         detail: "not found; first was \($features[0] // null | if . then describe else "nothing" end)"}
+      elif any(. > $within) then
+        {pass: false, rank: max,
+         detail: "at rank \(max), expected within \($within); first was \($features[0] | describe)"}
+      else
+        {pass: true, rank: (max // null), detail: ""}
+      end
+  end
+JQ
+
+case_ids=()
+results=()
+must_pass=0; must_total=0; nice_pass=0; nice_total=0
+while read -r case_json; do
+    id=$(jq -r .id <<< "$case_json")
+    priority=$(jq -r .priority <<< "$case_json")
+    endpoint=$(jq -r .endpoint <<< "$case_json")
+    params=()
+    while read -r param; do
+        params+=(--data-urlencode "$param")
+    done < <(jq -r '.in | to_entries[] | "\(.key)=\(.value)"' <<< "$case_json")
+
+    body_file=$(mktemp)
+    code=$(curl -sS -G -o "$body_file" -w '%{http_code}' "${params[@]}" "$BASE_URL/v1/$endpoint" || echo 0)
+    response=$(jq -c . "$body_file" 2>/dev/null || echo null)
+
+    result=$(jq -nc --argjson case "$case_json" --argjson response "$response" --argjson code "$code" "$EVALUATE")
+    pass=$(jq -r .pass <<< "$result")
+    rank=$(jq -r '.rank // "-"' <<< "$result")
+    detail=$(jq -r .detail <<< "$result")
+    if [ "$pass" = true ]; then
+        while read -r assertion; do
+            if ! jq -e "$assertion" "$body_file" >/dev/null 2>&1; then
+                pass=false
+                detail="failed: $assertion"
+                break
+            fi
+        done < <(jq -r '.assert // [] | .[]' <<< "$case_json")
+    fi
+    rm -f "$body_file"
+
+    if [ "$pass" = true ]; then verdict=PASS; else verdict=FAIL; fi
+    if [ "$priority" = must ]; then
+        must_total=$((must_total + 1))
+        [ "$pass" = true ] && must_pass=$((must_pass + 1))
+    else
+        nice_total=$((nice_total + 1))
+        [ "$pass" = true ] && nice_pass=$((nice_pass + 1))
+    fi
+    printf '%s %-4s %-44s %s\n' "$verdict" "$priority" "$id" "$detail"
+    case_ids+=("$id")
+    results+=("$id	$priority	$verdict	$rank")
+done < <(jq -c --arg area "$AREA" '.[] | select($area == "planet" or .area == $area)' "$SUITE_DIR/cases.json")
+
+echo
+echo "must: $must_pass/$must_total  nice: $nice_pass/$nice_total  ($BASE_URL, $AREA)"
+
+if [ -n "$SAVE" ]; then
+    printf '%s\n' "${results[@]}" > "$SAVE"
+fi
+
+if [ -n "$COMPARE" ]; then
+    echo
+    echo "Changed since $COMPARE:"
+    changed=0
+    for row in "${results[@]}"; do
+        IFS=$'\t' read -r id priority verdict rank <<< "$row"
+        before=$(awk -F'\t' -v id="$id" '$1 == id { print $3 " " $4 }' "$COMPARE")
+        if [ -z "$before" ]; then
+            printf '  %-4s %-44s new: %s\n' "$priority" "$id" "$verdict"
+            changed=1
+        elif [ "$before" != "$verdict $rank" ]; then
+            printf '  %-4s %-44s %s -> %s %s\n' "$priority" "$id" "$before" "$verdict" "$rank"
+            changed=1
+        fi
+    done
+    [ "$changed" = 0 ] && echo "  nothing"
+fi
+
+[ "$must_pass" = "$must_total" ]
