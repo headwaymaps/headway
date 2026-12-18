@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="75" height="75" viewBox="-3 -3 32 32">
+<defs><linearGradient id="enamel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb83d"/><stop offset="1" stop-color="#b81f00"/></linearGradient></defs>
+<circle cx="13" cy="13.90" r="11.799999999999999" fill="#000" opacity="0.10"/>
+<circle cx="13" cy="13.60" r="11.399999999999999" fill="#000" opacity="0.18"/>
+<path transform="translate(13 13.60)" d="M-4.73 10.15C-2.73 11.08 -1.5 12.10 -.6 13.70Q0 14.70 .6 13.70C1.5 12.10 2.73 11.08 4.73 10.15z" fill="#000" opacity="0.18"/>
+<circle cx="13" cy="13.00" r="11.2" fill="#fff"/>
+<path transform="translate(13 13.00)" d="M-4.73 10.15C-2.73 11.08 -1.5 12.10 -.6 13.70Q0 14.70 .6 13.70C1.5 12.10 2.73 11.08 4.73 10.15z" fill="#fff"/>
+<circle cx="13" cy="13.00" r="9.6" fill="url(#enamel)"/>
+<g fill="#fff" transform="translate(6.70 6.70) scale(0.840)"><path d="M0.40 12.2A1.75 1.75 0 0 1 1.10 8.64A1.75 1.75 0 0 1 3.07 5.79A1.75 1.75 0 0 1 5.92 4.21A1.75 1.75 0 0 1 9.08 4.21A1.75 1.75 0 0 1 11.93 5.79A1.75 1.75 0 0 1 13.90 8.64A1.75 1.75 0 0 1 14.60 12.20H13.70A6.2 7 0 0 0 1.30 12.2zM2.10 12.2A5.4 6.1 0 0 1 12.90 12.2zM5.00 10.2a0.6 0.6 0 1 0 1.20 0a0.6 0.6 0 1 0 -1.20 0zM7.20 8.4a0.6 0.6 0 1 0 1.20 0a0.6 0.6 0 1 0 -1.20 0zM9.00 10.6a0.6 0.6 0 1 0 1.20 0a0.6 0.6 0 1 0 -1.20 0z"/></g>
+</svg>

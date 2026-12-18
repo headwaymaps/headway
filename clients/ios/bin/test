@@ -1,0 +1,34 @@
+#!/bin/bash
+set -euo pipefail
+
+SCHEME="maps.earth"
+PROJECT_PATH="maps.earth.xcodeproj"
+
+"$(dirname "$0")/check-frameworks"
+
+echo "🧪 Running iOS tests for $SCHEME..."
+
+SIMULATOR=$("$(dirname "$0")/_simctl")
+IFS=$'\t' read -r SIMULATOR_UDID SIMULATOR_NAME <<<"$SIMULATOR"
+
+echo "📱 Selected simulator: $SIMULATOR_NAME ($SIMULATOR_UDID)"
+
+# Check if simulator is booted, boot if needed
+SIMULATOR_STATE=$(xcrun simctl list devices | grep "$SIMULATOR_UDID" | awk '{print $NF}' | tr -d '()')
+
+if [ "$SIMULATOR_STATE" != "Booted" ]; then
+    echo "🚀 Booting simulator..."
+    xcrun simctl boot "$SIMULATOR_UDID"
+    echo "⏳ Waiting for simulator to be ready..."
+    xcrun simctl bootstatus "$SIMULATOR_UDID"
+fi
+
+# Run the tests
+echo "🧪 Running tests on $SIMULATOR_NAME..."
+xcodebuild test \
+    -project "$PROJECT_PATH" \
+    -scheme "$SCHEME" \
+    -skipMacroValidation \
+    -destination "platform=iOS Simulator,id=$SIMULATOR_UDID"
+
+echo "✅ Tests completed successfully!"
