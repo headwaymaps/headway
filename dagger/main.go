@@ -565,11 +565,9 @@ func (h *Headway) TileserverTerrain(ctx context.Context) (*dagger.Directory, err
 func (h *Headway) TileserverTerrainAtCommit(ctx context.Context, commit string) (*dagger.Directory, error) {
 	assetRoot := getEnvWithDefault("HEADWAY_TILES_URL", fmt.Sprintf("%s/raw/%s/tiles/", headwayDataRepo, commit))
 
-	container := downloadContainer().
-		WithExec([]string{"wget", "-nv", assetRoot + "terrain.mbtiles"}).
-		WithExec([]string{"wget", "-nv", assetRoot + "landcover.mbtiles"})
-
-	return container.Directory("/data"), nil
+	return dag.Directory().
+		WithFile("terrain.mbtiles", downloadFile(assetRoot+"terrain.mbtiles")).
+		WithFile("landcover.mbtiles", downloadFile(assetRoot+"landcover.mbtiles")), nil
 }
 
 // Build tileserver init container image
@@ -1137,15 +1135,16 @@ func slimNodeContainer(packages ...string) *dagger.Container {
 }
 
 func downloadContainer() *dagger.Container {
-	return slimContainer("wget", "ca-certificates", "zstd").
+	return slimContainer("wget", "curl", "ca-certificates", "zstd").
 		WithWorkdir("/data")
 }
 
 func downloadFile(url string) *dagger.File {
-	// wget's defaults (a 900s read timeout, 20 tries) spend most of an hour
-	// on a host that has stopped answering.
+	// Not wget: it gives up on a failed TLS handshake whatever --tries says.
 	container := downloadContainer().
-		WithExec([]string{"wget", "-nv", "-U", "headway/1.0", "--timeout=60", "--tries=5", "--waitretry=10", "--retry-connrefused", "-O", "/data/file", url})
+		WithExec([]string{"curl", "--fail", "--location", "--silent", "--show-error", "--user-agent", "headway/1.0",
+			"--retry", "5", "--retry-all-errors", "--retry-delay", "10", "--connect-timeout", "60", "--speed-time", "60", "--speed-limit", "1",
+			"--output", "/data/file", url})
 	return container.File("/data/file")
 }
 
@@ -1157,7 +1156,7 @@ func WithAptPackages(container *dagger.Container, packages ...string) *dagger.Co
 	}
 
 	pkgList := strings.Join(packages, " ")
-	cmd := fmt.Sprintf("apt-get update && apt-get install -y --no-install-recommends %s && rm -rf /var/lib/apt/lists/*", pkgList)
+	cmd := fmt.Sprintf("apt-get -o Acquire::Retries=5 update && apt-get -o Acquire::Retries=5 install -y --no-install-recommends %s && rm -rf /var/lib/apt/lists/*", pkgList)
 
 	return container.WithExec([]string{"sh", "-c", cmd})
 }
