@@ -709,11 +709,32 @@ func (h *Headway) Pmtiles(ctx context.Context, tileFormat string) (*dagger.File,
 const (
 	valhallaRepo   = "https://github.com/headwaymaps/valhalla.git"
 	valhallaCommit = "632a4e51563ccd7a6a6b92481ec51c13e3fbaed8"
+	valhallaImage  = "ghcr.io/headwaymaps/valhalla-base:" + valhallaCommit
 )
 
-func valhallaBaseContainer() *dagger.Container {
+func compileValhalla() *dagger.Container {
 	return dag.Git(valhallaRepo).Commit(valhallaCommit).Tree().
-		DockerBuild(dagger.DirectoryDockerBuildOpts{Dockerfile: "docker/Dockerfile"}).
+		DockerBuild(dagger.DirectoryDockerBuildOpts{Dockerfile: "docker/Dockerfile"})
+}
+
+// Publishes Valhalla compiled at valhallaCommit, unless it already is.
+//
+// +cache="never"
+func (h *Headway) PublishValhallaImage(ctx context.Context) (string, error) {
+	if _, err := dag.Container().From(valhallaImage).Sync(ctx); err == nil {
+		return valhallaImage, nil
+	}
+	return compileValhalla().Publish(ctx, valhallaImage)
+}
+
+// Compiling Valhalla takes about 20 minutes, so it's only a fallback for when
+// valhallaImage isn't published, or not for this platform.
+func (h *Headway) valhallaBaseContainer(ctx context.Context) *dagger.Container {
+	compiled := dag.Container().From(valhallaImage)
+	if _, err := compiled.Sync(ctx); err != nil {
+		compiled = compileValhalla()
+	}
+	return compiled.
 		WithExec([]string{"useradd", "-s", "/usr/sbin/nologin", "valhalla"}).
 		WithUser("valhalla").
 		WithWorkdir("/tiles")
@@ -723,8 +744,8 @@ func valhallaBaseContainer() *dagger.Container {
 // artifact.
 const valhallaElevationDir = "/elevation"
 
-func valhallaBuildContainer(configFlags ...string) *dagger.Container {
-	return valhallaBaseContainer().
+func (h *Headway) valhallaBuildContainer(ctx context.Context, configFlags ...string) *dagger.Container {
+	return h.valhallaBaseContainer(ctx).
 		WithExec([]string{"sh", "-c", "valhalla_build_config --mjolnir-tile-dir /tiles --mjolnir-timezone /tiles/timezones.sqlite --mjolnir-admin /tiles/admins.sqlite --additional-data-elevation " + valhallaElevationDir + " " + strings.Join(configFlags, " ") + " > valhalla.json"}).
 		// valhalla_build_timezones leaves its mktemp scratch copy of the output behind.
 		WithExec([]string{"sh", "-c", "export TMPDIR=$(mktemp -d) && valhalla_build_timezones > /tiles/timezones.sqlite && rm -r $TMPDIR"})
@@ -739,14 +760,14 @@ func (h *Headway) ValhallaTiles(ctx context.Context) *Artifact {
 	var container *dagger.Container
 	if h.IsPlanetBuild {
 		// Each road's country decides which side it drives on.
-		container = valhallaBuildContainer().
+		container = h.valhallaBuildContainer(ctx).
 			WithMountedFile("/data/osm/data.osm.pbf", h.OSMExport.File).
 			WithExec([]string{"valhalla_build_admins", "-c", "valhalla.json", "/data/osm/data.osm.pbf"})
 	} else {
 		// An area's extract is clipped short of its country's boundary, which
 		// leaves no admins to build. Roads drive on the build's side unless
 		// tagged otherwise.
-		container = valhallaBuildContainer(
+		container = h.valhallaBuildContainer(ctx,
 			"--mjolnir-data-processing-use-admin-db", "False",
 			"--mjolnir-data-processing-default-drive-on-right", h.DrivingSide.valhallaDriveOnRight(),
 		).
@@ -775,7 +796,7 @@ func (h *Headway) valhallaElevation(ctx context.Context) *dagger.Directory {
 }
 
 func (h *Headway) ValhallaPolylines(ctx context.Context) *dagger.File {
-	container := valhallaBuildContainer().
+	container := h.valhallaBuildContainer(ctx).
 		WithMountedDirectory("/tiles", h.ValhallaTiles(ctx).Directory).
 		WithExec([]string{"sh", "-c", "valhalla_export_edges -c valhalla.json > /tiles/polylines.0sv"})
 
@@ -783,7 +804,7 @@ func (h *Headway) ValhallaPolylines(ctx context.Context) *dagger.File {
 }
 
 func (h *Headway) ValhallaInitContainer(ctx context.Context) *dagger.Container {
-	container := valhallaBaseContainer().
+	container := h.valhallaBaseContainer(ctx).
 		WithUser("root")
 	container = WithAptPackages(container, "wget", "zstd")
 	return container.
@@ -793,7 +814,7 @@ func (h *Headway) ValhallaInitContainer(ctx context.Context) *dagger.Container {
 }
 
 func (h *Headway) ValhallaServeContainer(ctx context.Context) *dagger.Container {
-	return valhallaBaseContainer().
+	return h.valhallaBaseContainer(ctx).
 		WithEntrypoint([]string{"valhalla_service"}).
 		WithDefaultArgs([]string{"/data/valhalla.json"})
 }
