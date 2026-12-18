@@ -1108,7 +1108,9 @@ func rustBuildContainer() *dagger.Container {
 	return dag.Container().From("rust:bookworm").
 		WithMountedCache("/usr/local/cargo/registry", dag.CacheVolume(cargoRegistryVolume), lockedCache).
 		WithMountedCache(cargoTargetDir, dag.CacheVolume(cargoTargetVolume), lockedCache).
-		WithEnvVariable("CARGO_TARGET_DIR", cargoTargetDir)
+		WithEnvVariable("CARGO_TARGET_DIR", cargoTargetDir).
+		// GitHub's brief outages outlast cargo's default 3 retries.
+		WithEnvVariable("CARGO_NET_RETRY", "10")
 }
 
 // rustBinaries builds the crate at cratePath within workDir, returning the directory holding its binaries.
