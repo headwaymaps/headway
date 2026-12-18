@@ -43,6 +43,8 @@ jobs:
           fi
       - name: Docker login
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u headwaymaps --password-stdin
+      - name: Publish Valhalla image
+        run: dagger call publish-valhalla-image
       - name: Push latest images
         run: bin/build-images --publish --tags "latest ${{ github.ref_name }}"
       - name: Push latest branded images
