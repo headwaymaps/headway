@@ -13,8 +13,6 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-const defaultMaxConcurrentZones = 3
-
 var transitZoneNamePattern = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
 
 type TransitZone struct {
@@ -36,17 +34,13 @@ func (h *Headway) BuildTransit(ctx context.Context,
 	transitConfigDir *dagger.Directory,
 	// +optional
 	gtfsSecrets *dagger.Secret,
-	// +optional
-	maxConcurrentZones int,
 	// Builds every zone when empty.
 	// +optional
 	zones []string) (*dagger.Directory, error) {
 	ctx, span := startStep(ctx, "transit")
 	defer span.End()
 
-	if maxConcurrentZones <= 0 {
-		maxConcurrentZones = defaultMaxConcurrentZones
-	}
+	h.initBuildSlots()
 
 	gtfsDate := buildDate()
 
@@ -84,43 +78,43 @@ func (h *Headway) BuildTransit(ctx context.Context,
 	}
 
 	group, groupCtx := errgroup.WithContext(ctx)
-	group.SetLimit(maxConcurrentZones)
-
 	for i, entry := range zoneFiles {
-		group.Go(func() (err error) {
-			// Picking the feeds and reading the zone's bbox downloads the GTFS,
-			// well before the graph it feeds is built.
-			ctx, span := startStep(groupCtx, entry.name+"-feeds")
-			defer span.End()
+		group.Go(func() error {
+			return h.withBuildSlot(groupCtx, func() (err error) {
+				// Picking the feeds and reading the zone's bbox downloads the GTFS,
+				// well before the graph it feeds is built.
+				ctx, span := startStep(groupCtx, entry.name+"-feeds")
+				defer span.End()
 
-			defer func() {
-				if r := recover(); r != nil {
-					err = fmt.Errorf("transit zone %q failed: %v", entry.name, r)
+				defer func() {
+					if r := recover(); r != nil {
+						err = fmt.Errorf("transit zone %q failed: %v", entry.name, r)
+					}
+				}()
+
+				transitFeedsFile := transitConfigDir.File(entry.path)
+				zone := h.TransitZone(ctx, entry.name, transitFeedsFile, gtfsDate)
+				zone = zone.WithGtfsDir(ctx, zone.BuildGtfsDir(ctx, gtfsDate, gtfsSecrets))
+
+				name := zone.Name(ctx)
+				stem := zone.ArtifactStem(ctx)
+				bbox, err := zone.BBox(ctx)
+				if err != nil {
+					return fmt.Errorf("failed to get bbox for transit zone %q: %w", name, err)
 				}
-			}()
 
-			transitFeedsFile := transitConfigDir.File(entry.path)
-			zone := h.TransitZone(ctx, entry.name, transitFeedsFile, gtfsDate)
-			zone = zone.WithGtfsDir(ctx, zone.BuildGtfsDir(ctx, gtfsDate, gtfsSecrets))
+				gtfs := DirectoryArtifact(fmt.Sprintf("%s-gtfs", stem), zone.GTFSDir).Compress()
+				gtfs.Date = gtfsDate
 
-			name := zone.Name(ctx)
-			stem := zone.ArtifactStem(ctx)
-			bbox, err := zone.BBox(ctx)
-			if err != nil {
-				return fmt.Errorf("failed to get bbox for transit zone %q: %w", name, err)
-			}
-
-			gtfs := DirectoryArtifact(fmt.Sprintf("%s-gtfs", stem), zone.GTFSDir).Compress()
-			gtfs.Date = gtfsDate
-
-			results[i] = zoneResult{
-				zone:     zone,
-				stem:     stem,
-				zoneBBox: bbox,
-				clipName: fmt.Sprintf("%s.osm.pbf", name),
-				gtfs:     gtfs,
-			}
-			return nil
+				results[i] = zoneResult{
+					zone:     zone,
+					stem:     stem,
+					zoneBBox: bbox,
+					clipName: fmt.Sprintf("%s.osm.pbf", name),
+					gtfs:     gtfs,
+				}
+				return nil
+			})
 		})
 	}
 	if err := group.Wait(); err != nil {
@@ -143,7 +137,6 @@ func (h *Headway) BuildTransit(ctx context.Context,
 	clipSpan.End()
 
 	group, groupCtx = errgroup.WithContext(ctx)
-	group.SetLimit(maxConcurrentZones)
 	for i := range results {
 		group.Go(func() (err error) {
 			result := &results[i]
@@ -171,7 +164,7 @@ func (h *Headway) BuildTransit(ctx context.Context,
 		artifacts = append(artifacts, result.gtfs, result.graph)
 	}
 
-	if err := buildAll(ctx, artifacts); err != nil {
+	if err := h.buildAll(ctx, artifacts); err != nil {
 		return nil, err
 	}
 
@@ -350,12 +343,14 @@ func (h *Headway) Gtfout(ctx context.Context) *dagger.Directory {
 
 // Explicitly built to single out from the concurrent OTP zone building
 func (h *Headway) buildGtfout(ctx context.Context) error {
-	ctx, span := startStep(ctx, "gtfout")
-	defer span.End()
-	if _, err := h.Gtfout(ctx).Sync(ctx); err != nil {
-		return fmt.Errorf("failed to build gtfout: %w", err)
-	}
-	return nil
+	return h.withBuildSlot(ctx, func() error {
+		ctx, span := startStep(ctx, "gtfout")
+		defer span.End()
+		if _, err := h.Gtfout(ctx).Sync(ctx); err != nil {
+			return fmt.Errorf("failed to build gtfout: %w", err)
+		}
+		return nil
+	})
 }
 
 func (t *TransitZone) Elevations(ctx context.Context) *dagger.Directory {

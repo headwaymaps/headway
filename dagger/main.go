@@ -24,14 +24,16 @@ import (
 	"time"
 
 	"golang.org/x/sync/errgroup"
+	"golang.org/x/sync/semaphore"
 )
 
 type Headway struct {
-	Area                      string
-	OSMExport                 *OSMExport
-	TransitConfigDir          *dagger.Directory
-	GTFSSecrets               *dagger.Secret
-	MaxConcurrentTransitZones int
+	Area             string
+	OSMExport        *OSMExport
+	TransitConfigDir *dagger.Directory
+	GTFSSecrets      *dagger.Secret
+	// How many CPU-heavy steps run at once, across map and transit builds.
+	MaxConcurrentBuilds int
 	// The repository root.
 	RepoDir       *dagger.Directory
 	IsPlanetBuild bool
@@ -47,6 +49,9 @@ type Headway struct {
 	OpenaddressesUrl string
 	// The OpenGeocode admin areas release under BuildFixturesUrl, as bin/publish-admin-areas publishes it.
 	AdminAreasRelease string
+
+	// Limits how many CPU-heavy steps run at once, across map and transit builds.
+	buildSlots *semaphore.Weighted
 }
 
 type DrivingSide string
@@ -148,19 +153,44 @@ func buildDate() string {
 // build the artifacts concurrently. Each artifact's span sits below the
 // group's - those overlap, so they explain where the group's time went without
 // adding up to it.
-func buildAll(ctx context.Context, artifacts []*Artifact) error {
+func (h *Headway) buildAll(ctx context.Context, artifacts []*Artifact) error {
 	ctx, span := startStep(ctx, "building artifacts")
 	defer span.End()
 
 	group, groupCtx := errgroup.WithContext(ctx)
 	for _, artifact := range artifacts {
 		group.Go(func() error {
-			ctx, span := startStep(groupCtx, artifact.stepName())
-			defer span.End()
-			return artifact.build(ctx)
+			return h.withBuildSlot(groupCtx, func() error {
+				ctx, span := startStep(groupCtx, artifact.stepName())
+				defer span.End()
+				return artifact.build(ctx)
+			})
 		})
 	}
 	return group.Wait()
+}
+
+const defaultMaxConcurrentBuilds = 3
+
+// initBuildSlots must run before an entry point starts any concurrent work.
+func (h *Headway) initBuildSlots() {
+	if h.buildSlots != nil {
+		return
+	}
+	limit := h.MaxConcurrentBuilds
+	if limit <= 0 {
+		limit = defaultMaxConcurrentBuilds
+	}
+	h.buildSlots = semaphore.NewWeighted(int64(limit))
+}
+
+// withBuildSlot runs f once one of the MaxConcurrentBuilds slots is free.
+func (h *Headway) withBuildSlot(ctx context.Context, f func() error) error {
+	if err := h.buildSlots.Acquire(ctx, 1); err != nil {
+		return err
+	}
+	defer h.buildSlots.Release(1)
+	return f()
 }
 
 func (a *Artifact) name() string {
@@ -263,8 +293,9 @@ func (h *Headway) WithArea(
 	// +optional
 	gtfsSecrets *dagger.Secret,
 
-	// +optional
-	maxConcurrentTransitZones int,
+	// How many CPU-heavy steps run at once, across map and transit builds.
+	// +default=3
+	maxConcurrentBuilds int,
 
 	// Which side the extract's roads drive on.
 	// +default="RIGHT"
@@ -292,7 +323,7 @@ func (h *Headway) WithArea(
 	h.Area = area
 	h.TransitConfigDir = transitDir
 	h.GTFSSecrets = gtfsSecrets
-	h.MaxConcurrentTransitZones = maxConcurrentTransitZones
+	h.MaxConcurrentBuilds = maxConcurrentBuilds
 	h.Elevation = elevation
 	h.BuildFixturesUrl = buildFixturesUrl
 	h.OpenaddressesUrl = openaddressesUrl
@@ -341,6 +372,7 @@ func (h *Headway) Build(ctx context.Context,
 	if err != nil {
 		return nil, err
 	}
+	h.initBuildSlots()
 
 	var mapOutput, transitOutput *dagger.Directory
 	group, groupCtx := errgroup.WithContext(ctx)
@@ -354,7 +386,7 @@ func (h *Headway) Build(ctx context.Context,
 	if selection.transit {
 		group.Go(func() error {
 			var err error
-			transitOutput, err = h.BuildTransit(groupCtx, h.TransitConfigDir, h.GTFSSecrets, h.MaxConcurrentTransitZones, selection.transitZones)
+			transitOutput, err = h.BuildTransit(groupCtx, h.TransitConfigDir, h.GTFSSecrets, selection.transitZones)
 			return err
 		})
 	}
@@ -475,7 +507,7 @@ func (h *Headway) buildMapArtifacts(ctx context.Context, keys []string) (*dagger
 		span.End()
 	}
 
-	if err := buildAll(ctx, artifacts); err != nil {
+	if err := h.buildAll(ctx, artifacts); err != nil {
 		return nil, err
 	}
 
