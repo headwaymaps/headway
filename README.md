@@ -36,4 +36,4 @@ git config core.hooksPath .githooks
 
 ### License
 
-Headway is available freely under the terms of the Apache License, version 2.0. Please consider opening a PR for any enhancements or bugfixes!
+The Headway server and web app are available freely under the terms of the Apache License, version 2.0. The Headway iOS app is licensed under the [GNU Affero General Public License, version 3.0](clients/ios/LICENSE). Please consider opening a PR for any enhancements or bugfixes!

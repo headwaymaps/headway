@@ -7,7 +7,8 @@ XCODEPROJ = File.join(ROOT, "maps.earth.xcodeproj")
 # Dotenv.load doesn't override vars already set by the worktree's own .env.
 require "dotenv"
 MAIN_CHECKOUT = File.dirname(File.expand_path(`git -C "#{ROOT}" rev-parse --git-common-dir`.strip, ROOT))
-Dotenv.load(File.join(MAIN_CHECKOUT, "fastlane/.env"))
+IOS_PREFIX = `git -C "#{ROOT}" rev-parse --show-prefix`.strip
+Dotenv.load(File.join(MAIN_CHECKOUT, IOS_PREFIX, "fastlane/.env"))
 
 platform :ios do
   private_lane :bump_build do
@@ -70,18 +71,18 @@ platform :ios do
     upload unless options[:upload] == false
   end
 
-  desc "Tag current version as alpha (e.g. v1.14.alpha2)"
+  desc "Tag current version as alpha (e.g. ios-v1.14.alpha2)"
   lane :tag_alpha do
     version = get_version_number(xcodeproj: "maps.earth.xcodeproj", target: "maps.earth")
     build   = get_build_number(xcodeproj: "maps.earth.xcodeproj")
-    add_git_tag(tag: "v#{version}.alpha#{build}")
+    add_git_tag(tag: "ios-v#{version}.alpha#{build}")
   end
 
-  desc "Tag current version as beta (e.g. v1.14.beta2)"
+  desc "Tag current version as beta (e.g. ios-v1.14.beta2)"
   lane :tag_beta do
     version = get_version_number(xcodeproj: "maps.earth.xcodeproj", target: "maps.earth")
     build   = get_build_number(xcodeproj: "maps.earth.xcodeproj")
-    add_git_tag(tag: "v#{version}.beta#{build}")
+    add_git_tag(tag: "ios-v#{version}.beta#{build}")
   end
 
   desc "Capture the App Store screenshots into fastlane/screenshots"

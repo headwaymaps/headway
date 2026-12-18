@@ -17,3 +17,6 @@ If you're pointing at a cleartext (`http://`) endpoint, you may need to add an
 App Transport Security exception in `Info.plist`. Cleartext to `localhost` is
 permitted by default on the iOS simulator but not on a physical device.
 
+## License
+
+The iOS app is available under the terms of the [GNU Affero General Public License, version 3.0](LICENSE).

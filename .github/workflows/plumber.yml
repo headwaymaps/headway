@@ -1,4 +1,4 @@
-name: Plumber
+name: Workflow security (Plumber)
 
 on:
   push:

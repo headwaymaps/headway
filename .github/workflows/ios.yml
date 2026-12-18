@@ -1,19 +1,51 @@
-name: iOS Tests
+name: iOS checks
 
+# Called from checks.yml, so its result counts toward "All checks".
 on:
-  push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
+  # This workflow runs on every PR and merge queue entry, so skip the slow
+  # macOS build unless something iOS changed.
+  changes:
+    name: Detect iOS changes
+    runs-on: ubuntu-latest
+    outputs:
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE" || "$BASE" =~ ^0+$ ]]; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --quiet --depth=1 origin "$BASE"
+          if [[ -n "$(git diff --name-only "$BASE" HEAD -- clients/ios .gitmodules .github/workflows/ios.yml)" ]]; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
-    name: Run iOS Tests
+    name: Build and test iOS app
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
+    defaults:
+      run:
+        working-directory: clients/ios
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
 
@@ -23,28 +55,28 @@ jobs:
         id: keys
         run: |
           echo "xcode=$(xcodebuild -version | shasum | cut -c1-12)" >> "$GITHUB_OUTPUT"
-          echo "maplibre=$(git rev-parse HEAD:DevDependencies/maplibre-native)" >> "$GITHUB_OUTPUT"
+          echo "maplibre=$(git rev-parse HEAD:clients/ios/DevDependencies/maplibre-native)" >> "$GITHUB_OUTPUT"
 
       - name: Restore MapLibre build cache
         id: bazel-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@v6.1.0
         with:
           path: ~/.cache/bazel-disk
-          key: bazel-disk-${{ steps.keys.outputs.xcode }}-${{ steps.keys.outputs.maplibre }}-${{ hashFiles('bin/build-maplibre-native') }}
+          key: bazel-disk-${{ steps.keys.outputs.xcode }}-${{ steps.keys.outputs.maplibre }}-${{ hashFiles('clients/ios/bin/build-maplibre-native') }}
           restore-keys: bazel-disk-${{ steps.keys.outputs.xcode }}-
 
       # Only dependencies are cached, and only those the current Cargo.lock
       # uses, which keeps each cache to about one build's worth.
       - name: Restore ferrostar build cache
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@v2.9.3
         with:
-          workspaces: DevDependencies/ferrostar/common
+          workspaces: clients/ios/DevDependencies/ferrostar/common
           key: ferrostar
           cache-on-failure: true
       - name: Restore headway build cache
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@v2.9.3
         with:
-          workspaces: DevDependencies/headway/common
+          workspaces: clients/ios/DevDependencies/headway/common
           key: headway
           cache-on-failure: true
 
@@ -66,7 +98,7 @@ jobs:
           du -sh .
       - name: Save MapLibre build cache
         if: ${{ !cancelled() && steps.bazel-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@v6.1.0
         with:
           path: ~/.cache/bazel-disk
           key: ${{ steps.bazel-cache.outputs.cache-primary-key }}

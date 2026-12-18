@@ -47,7 +47,7 @@ to TestFlight. With upload:false, stop before the upload
 [bundle exec] fastlane ios tag_alpha
 ```
 
-Tag current version as alpha (e.g. v1.14.alpha2)
+Tag current version as alpha (e.g. ios-v1.14.alpha2)
 
 ### ios tag_beta
 
@@ -55,7 +55,7 @@ Tag current version as alpha (e.g. v1.14.alpha2)
 [bundle exec] fastlane ios tag_beta
 ```
 
-Tag current version as beta (e.g. v1.14.beta2)
+Tag current version as beta (e.g. ios-v1.14.beta2)
 
 ### ios app_store_screenshots
 
