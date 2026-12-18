@@ -91,21 +91,6 @@ class Env {
   }
   private var _getMapFocus: () -> LngLat? = { nil }
 
-  /// We need a dynamic closure, rather than just assigning the camera "by reference" once upon initialization because `mlnMap.camera` is copy.
-  ///
-  /// NOTE: Main thread only
-  var getMapCamera: () -> MLNMapCamera? {
-    get {
-      AssertMainThread()
-      return self._getMapCamera
-    }
-    set {
-      AssertMainThread()
-      self._getMapCamera = newValue
-    }
-  }
-  private var _getMapCamera: () -> MLNMapCamera? = { nil }
-
   /// Main thread only
   var getMapView: () -> MLNMapView? {
     get {
