@@ -79,11 +79,6 @@ const sections: Section[] = [
           'public domain coastlines and boundaries for the zoomed-out map.',
       },
       {
-        name: "Who's On First",
-        url: 'https://whosonfirst.org',
-        thanks: 'the gazetteer of places behind search.',
-      },
-      {
         name: 'OpenAddresses',
         url: 'https://openaddresses.io',
         thanks: 'address points that help search find where you mean.',
@@ -131,9 +126,9 @@ const sections: Section[] = [
         thanks: 'transit directions.',
       },
       {
-        name: 'Pelias',
-        url: 'https://pelias.io',
-        thanks: 'search and reverse geocoding, with help from libpostal.',
+        name: 'OpenGeocode',
+        url: 'https://opengeocode.com',
+        thanks: 'search and reverse geocoding.',
       },
       {
         name: 'Dagger',

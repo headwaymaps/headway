@@ -12,7 +12,7 @@ function usage() {
 usage: $0 <build-config-dir> [artifact...]
 
 Builds every artifact, or only those named by their artifacts.json key:
-    osm pmtiles valhalla elasticsearch placeholder terrain landcover
+    osm pmtiles valhalla opengeocode terrain landcover
     otp-graphs gtfs              (all transit zones)
     otp-graphs.<zone>            (one zone's graph and GTFS)
 
@@ -111,16 +111,14 @@ if [ -d data/elevation ]; then
     USE_ELEVATION_FLAG="--elevation data/elevation"
 fi
 
-USE_BUILD_FIXTURES_FLAG=""
-if [ -n "${HEADWAY_BUILD_FIXTURES_URL:-}" ]; then
-    USE_BUILD_FIXTURES_FLAG="--build-fixtures-url=${HEADWAY_BUILD_FIXTURES_URL}"
+if [ -f .bin-env ]; then
+    set -a
+    source .bin-env
+    set +a
 fi
 
 USE_OPENADDRESSES_FLAG=""
 if [ "$HEADWAY_COUNTRIES" = ALL ]; then
-    set -a
-    source .bin-env
-    set +a
     if [ -z "${DEPLOYMENT_ARTIFACT_ROOT:-}" ]; then
         echo "set DEPLOYMENT_ARTIFACT_ROOT in .bin-env to download OpenAddresses" >&2
         exit 1
@@ -128,12 +126,25 @@ if [ "$HEADWAY_COUNTRIES" = ALL ]; then
     USE_OPENADDRESSES_FLAG="--openaddresses-url=${DEPLOYMENT_ARTIFACT_ROOT}/openaddresses"
 fi
 
+# Read fixtures from the asset host directly when we know where it is.
+if [ -n "${DEPLOYMENT_ARTIFACT_ROOT:-}" ]; then
+    HEADWAY_BUILD_FIXTURES_URL="${HEADWAY_BUILD_FIXTURES_URL:-${DEPLOYMENT_ARTIFACT_ROOT}/build_fixtures}"
+fi
+
+USE_BUILD_FIXTURES_FLAG=""
+if [ -n "${HEADWAY_BUILD_FIXTURES_URL:-}" ]; then
+    USE_BUILD_FIXTURES_FLAG="--build-fixtures-url=${HEADWAY_BUILD_FIXTURES_URL}"
+fi
+
+# Which admin areas are used when building the geocoder
+ADMIN_AREAS_RELEASE=admin-areas-2026-11-09
+
 USE_ONLY_FLAG=""
 if [ ${#ONLY[@]} -gt 0 ]; then
     USE_ONLY_FLAG="--only=$(IFS=,; echo "${ONLY[*]}")"
 fi
 status "Building ${ONLY[*]:-all artifacts} into data/${HEADWAY_AREA}"
-traced dagger dagger -c "with-area ${HEADWAY_AREA} --countries=${HEADWAY_COUNTRIES} ${USE_LOCAL_PBF} ${USE_TRANSIT_FLAGS} ${USE_DRIVING_SIDE_FLAG} ${USE_ELEVATION_FLAG} ${USE_BUILD_FIXTURES_FLAG} ${USE_OPENADDRESSES_FLAG} | build ${USE_ONLY_FLAG} | export 'data/${HEADWAY_AREA}'"
+traced dagger dagger -c "with-area ${HEADWAY_AREA} --countries=${HEADWAY_COUNTRIES} ${USE_LOCAL_PBF} ${USE_TRANSIT_FLAGS} ${USE_DRIVING_SIDE_FLAG} ${USE_ELEVATION_FLAG} ${USE_BUILD_FIXTURES_FLAG} ${USE_OPENADDRESSES_FLAG} --admin-areas-release=${ADMIN_AREAS_RELEASE} | build ${USE_ONLY_FLAG} | export 'data/${HEADWAY_AREA}'"
 
 status "Pinning artifacts"
 bin/artifacts --pin "$CONFIG_DIR"

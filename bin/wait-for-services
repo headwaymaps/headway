@@ -62,21 +62,21 @@ if [ $elapsed -ge $MAX_WAIT ]; then
     exit 1
 fi
 
-# Wait for pelias to respond
-echo "Checking pelias..."
+# Wait for geocoder to respond
+echo "Checking geocoder..."
 elapsed=0
 while [ $elapsed -lt $MAX_WAIT ]; do
-    if curl -s "$HEADWAY_PUBLIC_URL/pelias/v1/autocomplete?text=test" | grep -q "features" 2>/dev/null; then
-        echo "✓ Pelias is responding"
+    if check_service "geocoder" "$HEADWAY_PUBLIC_URL/geocode/health/ready" 200; then
+        echo "✓ Geocoder is responding"
         break
     fi
-    echo "  Waiting for pelias... (${elapsed}s elapsed)"
+    echo "  Waiting for geocoder... (${elapsed}s elapsed)"
     sleep $SLEEP_INTERVAL
     elapsed=$((elapsed + SLEEP_INTERVAL))
 done
 
 if [ $elapsed -ge $MAX_WAIT ]; then
-    echo "✗ Timeout waiting for pelias"
+    echo "✗ Timeout waiting for geocoder"
     exit 1
 fi
 

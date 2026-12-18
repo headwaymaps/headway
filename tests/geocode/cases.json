@@ -1,0 +1,845 @@
+[
+  {
+    "id": "autocomplete-venue-details",
+    "priority": "must",
+    "area": "seattle",
+    "why": "Place pages show the address, phone, website and hours, and pick units from country_code",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Hopvine Pub"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:node/1726737135",
+        "name": "Hopvine Pub",
+        "layer": "venue",
+        "housenumber": "507",
+        "street": "15th Avenue East",
+        "locality": "Seattle",
+        "region": "Washington",
+        "country_code": "US"
+      }
+    ],
+    "assert": [
+      ".bbox | length == 4",
+      ".features[0].bbox == null or (.features[0].bbox | length == 4)",
+      ".features[0].properties.addendum.osm.website == \"https://hopvinepub.com/\"",
+      ".features[0].properties.addendum.osm.phone != null",
+      ".features[0].properties.addendum.osm.opening_hours != null"
+    ]
+  },
+  {
+    "id": "autocomplete-gid-format",
+    "priority": "must",
+    "area": "seattle",
+    "why": "Clients store gids in URLs and read the OSM id out of openstreetmap:venue: gids",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Seattle Center"
+    },
+    "assert": [
+      ".features | length > 0",
+      "all(.features[]; .properties.gid | test(\"^openstreetmap:[a-z]+:(node|way|relation)/[0-9]+$\"))",
+      "all(.features[]; .properties.gid == \"\\(.properties.source):\\(.properties.layer):\\(.properties.id)\")"
+    ]
+  },
+  {
+    "id": "autocomplete-no-results",
+    "priority": "must",
+    "area": "seattle",
+    "why": "An empty search is an empty list, not an error",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "qqzzxxjjvv"
+    },
+    "assert": [
+      ".type == \"FeatureCollection\"",
+      ".features == []"
+    ]
+  },
+  {
+    "id": "autocomplete-landmark",
+    "priority": "must",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Space Needle"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:way/12903132"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-wikidata",
+    "priority": "must",
+    "area": "seattle",
+    "why": "The place card looks up Wikidata details by this ID",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Space Needle"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:way/12903132"
+      }
+    ],
+    "assert": [
+      ".features[0].properties.addendum.osm.wikidata == \"Q5317\""
+    ]
+  },
+  {
+    "id": "autocomplete-landmark-node",
+    "priority": "must",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Fremont Troll"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:node/2485251324"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-market",
+    "priority": "must",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Pike Place Market"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:way/363400641"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-city",
+    "priority": "must",
+    "area": "seattle",
+    "why": "POIs merely named Seattle shouldn't beat the city",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Seattle",
+      "focus.point.lat": 47.6062,
+      "focus.point.lon": -122.3321
+    },
+    "expected": [
+      {
+        "layer": "locality",
+        "name": "Seattle"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-city-without-focus",
+    "priority": "nice",
+    "area": "seattle",
+    "why": "With no map position, the city still comes before POIs named after it",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Seattle"
+    },
+    "expected": [
+      {
+        "layer": "locality",
+        "name": "Seattle"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-nearby-city",
+    "priority": "must",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Bellevue"
+    },
+    "expected": [
+      {
+        "layer": "locality",
+        "name": "Bellevue"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-neighbourhood",
+    "priority": "must",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Capitol Hill",
+      "focus.point.lat": 47.6062,
+      "focus.point.lon": -122.3321
+    },
+    "expected": [
+      {
+        "layer": "neighbourhood",
+        "name": "Capitol Hill"
+      }
+    ],
+    "priorityThresh": 3
+  },
+  {
+    "id": "autocomplete-neighbourhood-without-focus",
+    "priority": "nice",
+    "area": "seattle",
+    "why": "With no map position, a neighbourhood still comes before POIs named after it",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Capitol Hill"
+    },
+    "priorityThresh": 3,
+    "expected": [
+      {
+        "layer": "neighbourhood",
+        "name": "Capitol Hill"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-address",
+    "priority": "must",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "507 15th Avenue East"
+    },
+    "expected": [
+      {
+        "layer": "address",
+        "housenumber": "507",
+        "street": "15th Avenue East"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-address-abbreviated",
+    "priority": "must",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "507 15th Ave E"
+    },
+    "expected": [
+      {
+        "layer": "address",
+        "housenumber": "507",
+        "street": "15th Avenue East"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-category-near-focus",
+    "priority": "must",
+    "area": "seattle",
+    "why": "A category search from Capitol Hill should find a coffee shop nearby, not across town",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "coffee",
+      "focus.point.lat": 47.6234,
+      "focus.point.lon": -122.3128
+    },
+    "expected": [
+      {
+        "layer": "venue",
+        "near": {
+          "lat": 47.6234,
+          "lon": -122.3128,
+          "meters": 1500
+        }
+      }
+    ]
+  },
+  {
+    "id": "place-venue",
+    "priority": "must",
+    "area": "seattle",
+    "endpoint": "place",
+    "in": {
+      "ids": "openstreetmap:venue:node/2485251324"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:node/2485251324",
+        "name": "Fremont Troll"
+      }
+    ]
+  },
+  {
+    "id": "place-locality",
+    "priority": "must",
+    "area": "seattle",
+    "endpoint": "place",
+    "in": {
+      "ids": "openstreetmap:locality:relation/237385"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:locality:relation/237385",
+        "name": "Seattle"
+      }
+    ]
+  },
+  {
+    "id": "place-unknown-source",
+    "priority": "must",
+    "area": "seattle",
+    "why": "Links saved from Pelias carry whosonfirst gids; they should come back empty, not fail",
+    "endpoint": "place",
+    "in": {
+      "ids": "whosonfirst:locality:101730401"
+    },
+    "assert": [
+      ".features == []"
+    ]
+  },
+  {
+    "id": "place-malformed-gid",
+    "priority": "must",
+    "area": "seattle",
+    "endpoint": "place",
+    "in": {
+      "ids": "garbage"
+    },
+    "status": 400
+  },
+  {
+    "id": "reverse-venue-first",
+    "priority": "must",
+    "area": "seattle",
+    "why": "Clicking the map on a POI should name the POI",
+    "endpoint": "reverse",
+    "in": {
+      "point.lat": 47.651,
+      "point.lon": -122.3472,
+      "boundary.circle.radius": 0.1,
+      "sources": "osm"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:node/2485251324"
+      }
+    ],
+    "assert": [
+      ".bbox | length == 4"
+    ]
+  },
+  {
+    "id": "reverse-landmark",
+    "priority": "must",
+    "area": "seattle",
+    "endpoint": "reverse",
+    "in": {
+      "point.lat": 47.6205,
+      "point.lon": -122.3493,
+      "boundary.circle.radius": 0.1,
+      "sources": "osm"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:way/12903132"
+      }
+    ]
+  },
+  {
+    "id": "reverse-address",
+    "priority": "must",
+    "area": "seattle",
+    "why": "Clicking a house with no POI names its address",
+    "endpoint": "reverse",
+    "in": {
+      "point.lat": 47.66,
+      "point.lon": -122.33,
+      "boundary.circle.radius": 0.1,
+      "sources": "osm"
+    },
+    "expected": [
+      {
+        "layer": "address",
+        "near": {
+          "lat": 47.66,
+          "lon": -122.33,
+          "meters": 50
+        }
+      }
+    ],
+    "assert": [
+      ".features[0].properties.housenumber != null"
+    ]
+  },
+  {
+    "id": "autocomplete-prefix",
+    "priority": "nice",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Space Nee"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:way/12903132"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-lowercase",
+    "priority": "nice",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "space needle"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:way/12903132"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-neighbourhood-vs-pois",
+    "priority": "nice",
+    "area": "seattle",
+    "why": "Fremont Bridge, Fremont Troll and friends shouldn't bury the neighbourhood",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Fremont",
+      "focus.point.lat": 47.6062,
+      "focus.point.lon": -122.3321
+    },
+    "expected": [
+      {
+        "layer": "neighbourhood",
+        "name": "Fremont"
+      }
+    ],
+    "priorityThresh": 3
+  },
+  {
+    "id": "autocomplete-neighbourhood-ballard",
+    "priority": "nice",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Ballard",
+      "focus.point.lat": 47.6062,
+      "focus.point.lon": -122.3321
+    },
+    "expected": [
+      {
+        "layer": "neighbourhood",
+        "name": "Ballard"
+      }
+    ],
+    "priorityThresh": 3
+  },
+  {
+    "id": "autocomplete-university",
+    "priority": "nice",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "University of Washington"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:relation/5268488"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-airport-full-name",
+    "priority": "nice",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Seattle-Tacoma International Airport"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:way/50898115"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-airport-colloquial",
+    "priority": "nice",
+    "area": "seattle",
+    "why": "Pelias's portland-metro tests find PDX from \"pdx airport\"",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "SeaTac Airport"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:way/50898115"
+      }
+    ],
+    "priorityThresh": 3
+  },
+  {
+    "id": "autocomplete-lake-over-nearer-names",
+    "priority": "nice",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Lake Washington",
+      "focus.point.lat": 47.6062,
+      "focus.point.lon": -122.3321
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:relation/2793848"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-park",
+    "priority": "nice",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Gas Works Park"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:relation/1047789"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-partial-street-name",
+    "priority": "nice",
+    "area": "seattle",
+    "why": "The first word typed (Pike Place) is also a street, but the market is what people want",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Pike Place"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:way/363400641"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-extra-word",
+    "priority": "nice",
+    "area": "seattle",
+    "why": "OSM names it \"Starbucks Reserve\"; people call it the Roastery",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Starbucks Reserve Roastery"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:way/206623612"
+      }
+    ],
+    "priorityThresh": 3
+  },
+  {
+    "id": "autocomplete-possessive-without-apostrophe",
+    "priority": "nice",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Dicks Drive In"
+    },
+    "assert": [
+      ".features[0].properties.name | startswith(\"Dick's Drive-In\")"
+    ]
+  },
+  {
+    "id": "autocomplete-colloquial-name",
+    "priority": "nice",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Amazon Spheres"
+    },
+    "expected": [
+      {
+        "gid": "openstreetmap:venue:way/868099742"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-street",
+    "priority": "nice",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "1st Ave",
+      "focus.point.lat": 47.6062,
+      "focus.point.lon": -122.3321
+    },
+    "expected": [
+      {
+        "layer": "street",
+        "name": "1st Avenue",
+        "locality": "Seattle"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-address-of-landmark",
+    "priority": "nice",
+    "area": "seattle",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "400 Broad St"
+    },
+    "expected": [
+      {
+        "layer": "address",
+        "housenumber": "400",
+        "street": "Broad Street"
+      }
+    ]
+  },
+  {
+    "id": "autocomplete-pelias-university",
+    "priority": "nice",
+    "area": "seattle",
+    "why": "From pelias/docker north-america university.json",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Antioch University Seattle"
+    },
+    "assert": [
+      ".features[0].properties.name | startswith(\"Antioch University\")",
+      ".features[0].properties.locality == \"Seattle\""
+    ]
+  },
+  {
+    "id": "place-colon-gid",
+    "priority": "nice",
+    "area": "seattle",
+    "why": "Pelias also accepted node:123, as in pelias/docker north-america place.json",
+    "endpoint": "place",
+    "in": {
+      "ids": "openstreetmap:venue:node:2485251324"
+    },
+    "expected": [
+      {
+        "name": "Fremont Troll"
+      }
+    ]
+  },
+  {
+    "id": "place-pelias-address-gid",
+    "priority": "nice",
+    "area": "seattle",
+    "why": "Pelias gave a venue with an address a second, address gid; links saved with it should still find the place and its details",
+    "endpoint": "place",
+    "in": {
+      "ids": "openstreetmap:address:node/1726737135"
+    },
+    "expected": [
+      {
+        "source_id": "node/1726737135",
+        "housenumber": "507",
+        "street": "15th Avenue East",
+        "postalcode": "98112"
+      }
+    ],
+    "assert": [
+      ".features[0].properties.addendum.osm.phone == \"+1-206-328-3120\""
+    ]
+  },
+  {
+    "id": "reverse-no-pseudo-areas",
+    "priority": "nice",
+    "area": "seattle",
+    "why": "\"Contiguous United States\" is not a locality anyone lives in",
+    "endpoint": "reverse",
+    "in": {
+      "point.lat": 47.6782,
+      "point.lon": -122.3386,
+      "boundary.circle.radius": 0.1,
+      "sources": "osm"
+    },
+    "assert": [
+      "all(.features[]; .properties.name != \"Contiguous United States\")"
+    ]
+  },
+  {
+    "id": "planet-city",
+    "priority": "must",
+    "area": "planet",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Paris"
+    },
+    "expected": [
+      {
+        "layer": "locality",
+        "name": "Paris",
+        "country_code": "FR"
+      }
+    ]
+  },
+  {
+    "id": "planet-city-focus-elsewhere",
+    "priority": "must",
+    "area": "planet",
+    "why": "From pelias/docker north-america autocomplete_focus.json",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "San Francisco",
+      "focus.point.lat": 40.744131,
+      "focus.point.lon": -73.990424
+    },
+    "expected": [
+      {
+        "layer": "locality",
+        "name": "San Francisco",
+        "region": "California"
+      }
+    ]
+  },
+  {
+    "id": "planet-landmark",
+    "priority": "nice",
+    "area": "planet",
+    "why": "From pelias/docker north-america landmarks.json",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "statue of liberty"
+    },
+    "expected": [
+      {
+        "name": "Statue of Liberty"
+      }
+    ]
+  },
+  {
+    "id": "planet-borough",
+    "priority": "nice",
+    "area": "planet",
+    "why": "From pelias/docker north-america autocomplete_admin_areas.json",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "brooklyn"
+    },
+    "expected": [
+      {
+        "name": "Brooklyn",
+        "region": "New York"
+      }
+    ]
+  },
+  {
+    "id": "planet-borough-prefix",
+    "priority": "nice",
+    "area": "planet",
+    "why": "From pelias/docker north-america autocomplete_admin_areas.json",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "brookl"
+    },
+    "expected": [
+      {
+        "name": "Brooklyn",
+        "region": "New York"
+      }
+    ]
+  },
+  {
+    "id": "planet-venue-near-focus",
+    "priority": "nice",
+    "area": "planet",
+    "why": "From pelias/docker north-america autocomplete_focus.json",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "DiDi dumpling",
+      "focus.point.lat": 40.744243,
+      "focus.point.lon": -73.990342
+    },
+    "expected": [
+      {
+        "name": "DiDi Dumpling"
+      }
+    ]
+  },
+  {
+    "id": "planet-chain-near-focus",
+    "priority": "nice",
+    "area": "planet",
+    "why": "From pelias/docker north-america autocomplete_poi.json",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "Target",
+      "focus.point.lat": 40.801944,
+      "focus.point.lon": -124.163611
+    },
+    "expected": [
+      {
+        "layer": "venue",
+        "name": "Target",
+        "locality": "Eureka"
+      }
+    ]
+  },
+  {
+    "id": "planet-address-near-focus",
+    "priority": "nice",
+    "area": "planet",
+    "why": "From pelias/docker north-america autocomplete_focus.json",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "1 madison ave",
+      "focus.point.lat": 40.744131,
+      "focus.point.lon": -73.990424
+    },
+    "expected": [
+      {
+        "layer": "address",
+        "housenumber": "1",
+        "street": "Madison Avenue",
+        "region": "New York"
+      }
+    ]
+  },
+  {
+    "id": "planet-airport-code",
+    "priority": "nice",
+    "area": "planet",
+    "why": "From pelias/docker portland-metro search_venue.json",
+    "endpoint": "autocomplete",
+    "in": {
+      "text": "pdx"
+    },
+    "expected": [
+      {
+        "layer": "venue",
+        "name": "Portland International Airport"
+      }
+    ]
+  },
+  {
+    "id": "planet-reverse-neighbourhood",
+    "priority": "nice",
+    "area": "planet",
+    "why": "From pelias/docker north-america reverse_coarse.json",
+    "endpoint": "reverse",
+    "in": {
+      "point.lat": 40.74426,
+      "point.lon": -73.9904,
+      "boundary.circle.radius": 0.1,
+      "sources": "osm"
+    },
+    "expected": [
+      {
+        "layer": "neighbourhood",
+        "name": "Flatiron District"
+      }
+    ],
+    "priorityThresh": 10
+  }
+]

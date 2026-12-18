@@ -61,8 +61,6 @@ jobs:
           version: "latest"
       - name: Install otel-cli
         uses: $/.github/actions/install-otel-cli
-      - name: Copy .bin-env
-        run: cp .bin-env-example .bin-env
       # bbbike intermittently times out from GitHub's runners. bin/build uses a
       # Bogota.osm.pbf at the repo root instead of downloading one, so keep a
       # cached copy there, fetched from our mirror when the cache is cold.
@@ -96,6 +94,8 @@ jobs:
             dagger call import-rust-caches --caches ~/rust-caches.tar.zst
           fi
       - name: Build data artifacts
+        env:
+          DEPLOYMENT_ARTIFACT_ROOT: ${{ vars.DEPLOYMENT_ARTIFACT_ROOT }}
         run: bin/build builds/Bogota
       - name: Upload data artifacts
         uses: actions/upload-artifact@v7.0.2
@@ -222,6 +222,9 @@ jobs:
       - name: Copy .bin-env
         run: cp .bin-env-example .bin-env
       - name: Lint and render the chart for each deployment
+        # A new service has no maps-earth-latest image until it's released.
+        env:
+          HEADWAY_CONTAINER_TAG: maps-earth-dev
         run: |
           for build in builds/planet builds/Seattle; do
             bin/k8s/values "$build" > values.json

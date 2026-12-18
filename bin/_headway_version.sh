@@ -21,9 +21,14 @@
 # A bump in the DATA tag pretty much always implies a bump in the CONTAINER
 # tag, but not necessarily vice-versa.
 
-export HEADWAY_DATA_TAG=0.15.0
+export HEADWAY_DATA_TAG=0.16.0
 
 # # Schema change Log
+#
+# ## DATA v0.16.0, CONTAINER v0.17.0
+#
+# BREAKING DATA/CONTAINER: OpenGeocode replaces Pelias. Geocoding serves an
+# OpenGeocode Pack instead of the Elasticsearch and Placeholder data.
 #
 # ## DATA v0.15.0, CONTAINER v0.16.0
 #
