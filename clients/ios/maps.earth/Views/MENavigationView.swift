@@ -143,6 +143,14 @@ extension FerrostarCoreFFI.VisualInstruction {
   }
 }
 
+extension FerrostarCoreFFI.SpokenInstruction {
+  init(mapboxSpokenInstruction instruction: MapboxDirections.SpokenInstruction) {
+    self.init(
+      text: instruction.text, ssml: instruction.ssmlText,
+      triggerDistanceBeforeManeuver: instruction.distanceAlongStep, utteranceId: UUID())
+  }
+}
+
 extension FerrostarCoreFFI.RouteStep {
   init(mapboxRouteStep routeStep: MapboxDirections.RouteStep) {
     let geometry: [GeographicCoordinate] = routeStep.coordinates!.map {
@@ -155,8 +163,9 @@ extension FerrostarCoreFFI.RouteStep {
         FerrostarCoreFFI.VisualInstruction(mapboxVisualInstructionBanner: $0)
       }
 
-    // TODO
-    let spokenInstructions: [FerrostarCoreFFI.SpokenInstruction] = []
+    let spokenInstructions = (routeStep.instructionsSpokenAlongStep ?? []).map {
+      FerrostarCoreFFI.SpokenInstruction(mapboxSpokenInstruction: $0)
+    }
 
     // TODO: added to ferrostar, but I'm not sure yet the corresponding fields from mapbox
     let exits: [String] = []

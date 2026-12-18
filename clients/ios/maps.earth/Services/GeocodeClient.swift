@@ -33,7 +33,7 @@ struct GeocodeClient {
         return "autocomplete"
       case .place(.venue):
         return "place"
-      case .place(.lngLat):
+      case .place(.lngLat), .place(.kind):
         return "reverse"
       }
     }
@@ -51,7 +51,7 @@ struct GeocodeClient {
         switch placeId {
         case .venue:
           return [URLQueryItem(name: "ids", value: placeId.serialized)]
-        case .lngLat(let lngLat):
+        case .lngLat(let lngLat), .kind(_, at: let lngLat):
           return [
             URLQueryItem(name: "point.lat", value: String(lngLat.lat)),
             URLQueryItem(name: "point.lon", value: String(lngLat.lng)),
@@ -80,13 +80,31 @@ struct GeocodeClient {
         assert(response.places.count == 1)
       }
     }
-    guard
-      let place = response.places.first(where: { $0.properties.layer == "venue" })
-        ?? response.places.first
-    else {
-      return nil
+    let place =
+      response.places.first(where: { $0.properties.layer == "venue" }) ?? response.places.first
+    if case .kind(let kind, let location) = placeID {
+      return Place(previewOf: kind, at: location).addressed(like: place)
     }
     return place
+  }
+
+  /// All there is to know about `preview`, or as much as could be found.
+  func details(of preview: Place) async -> Place {
+    if preview.isPin {
+      return await found(.lngLat(preview.location))
+        ?? Place(location: preview.location.asCLLocation)
+    }
+    if let place = await found(preview.id) { return place }
+    return preview.addressed(like: await found(.lngLat(preview.location)))
+  }
+
+  private func found(_ placeID: PlaceID) async -> Place? {
+    do {
+      return try await details(placeID: placeID)
+    } catch {
+      logger.error("error looking up \(placeID.serialized): \(error)")
+      return nil
+    }
   }
 
   private func fetchData(from url: URL) async throws -> AutocompleteResponse {

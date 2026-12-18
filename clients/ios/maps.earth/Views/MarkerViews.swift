@@ -233,3 +233,92 @@ class PinMarkerView: MLNAnnotationView {
     }
   }
 }
+
+/// A place's badge, which rises off the map to point at it.
+class RaisedBadgeView: MLNAnnotationView {
+  /// How far above its tail's tip its center is, as headway's generate-medallions.py draws it.
+  private static let rise: CGFloat = 33.3
+  private static let growth: CGFloat = 1.875
+  private static let tailLength: CGFloat = 10
+
+  private let imageView: UIImageView
+  private let tailMask = UIView()
+  private var isRaised = false
+  private var isLowering = false
+  var closeUpGrowth: CGFloat {
+    didSet { if isRaised { imageView.transform = raisedTransform } }
+  }
+
+  init(image: UIImage, closeUpGrowth: CGFloat) {
+    self.closeUpGrowth = closeUpGrowth
+    imageView = UIImageView(image: image)
+    super.init(reuseIdentifier: nil)
+    frame = CGRect(origin: .zero, size: image.size)
+    centerOffset = CGVector(dx: 0, dy: -Self.rise)
+    isUserInteractionEnabled = false
+    tailMask.backgroundColor = .black
+    imageView.mask = tailMask
+    // Grows about its tail's tip.
+    imageView.layer.anchorPoint = CGPoint(x: 0.5, y: 0.5 + Self.rise / image.size.height)
+    imageView.frame = bounds
+    addSubview(imageView)
+    lower()
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) has not been implemented")
+  }
+
+  private var raisedTransform: CGAffineTransform {
+    CGAffineTransform(scaleX: closeUpGrowth, y: closeUpGrowth)
+  }
+
+  /// A pose between the map icon and the raised badge, turning about the tail's tip.
+  private func pose(_ progress: CGFloat, degrees: CGFloat = 0) -> CGAffineTransform {
+    let scale = 1 / Self.growth + (1 - 1 / Self.growth) * progress
+    return raisedTransform.translatedBy(x: 0, y: Self.rise / Self.growth * (1 - progress))
+      .scaledBy(x: scale, y: scale)
+      .rotated(by: degrees * .pi / 180)
+  }
+
+  /// Where, and how big, it sits among the other places, with its tail tucked in.
+  private func lower() {
+    imageView.transform = pose(0)
+    tailMask.frame = imageView.bounds.inset(
+      by: UIEdgeInsets(top: 0, left: 0, bottom: Self.tailLength, right: 0))
+  }
+
+  func rise() {
+    guard !isLowering else { return }
+    isRaised = true
+    animate(raising: true)
+  }
+
+  func lower(completion: @escaping () -> Void) {
+    isLowering = true
+    isRaised = false
+    animate(raising: false, completion: completion)
+  }
+
+  /// The same little sway in both directions, ending with the tail tucked in on the map.
+  private func animate(raising: Bool, completion: (() -> Void)? = nil) {
+    let poses: [(CGFloat, CGFloat)] =
+      raising
+      ? [(0.35, 5), (0.65, -3), (0.85, 1), (1, 0)]
+      : [(0.85, 1), (0.65, -3), (0.35, 5), (0, 0)]
+    UIView.animateKeyframes(
+      withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.4, delay: 0,
+      options: [.beginFromCurrentState, .calculationModeCubic]
+    ) {
+      for (index, pose) in poses.enumerated() {
+        UIView.addKeyframe(withRelativeStartTime: Double(index) / 4, relativeDuration: 0.25) {
+          self.imageView.transform = self.pose(pose.0, degrees: pose.1)
+          self.tailMask.frame = self.imageView.bounds.inset(
+            by: UIEdgeInsets(top: 0, left: 0, bottom: Self.tailLength * (1 - pose.0), right: 0))
+        }
+      }
+    } completion: { _ in
+      completion?()
+    }
+  }
+}

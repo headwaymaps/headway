@@ -21,6 +21,8 @@ struct Place: Equatable, Hashable {
     location.lat
   }
   var properties: PlaceProperties
+  /// Whether only its name and location are known so far.
+  var isPreview = false
 }
 
 extension Place {
@@ -44,6 +46,50 @@ extension Place {
     )
     self.init(location: lngLat, properties: properties)
   }
+
+  init(previewOf kind: PlaceKind, at location: LngLat) {
+    self.init(
+      location: location,
+      properties: PlaceProperties(
+        gid: PlaceID.kind(kind, at: location).serialized, name: kind.name, label: kind.name),
+      isPreview: true)
+  }
+
+  init(previewOfPinAt location: LngLat) {
+    self.init(
+      location: location,
+      properties: PlaceProperties(
+        gid: gidString(lngLat: location), name: "Dropped pin", label: "Dropped pin"),
+      isPreview: true)
+  }
+
+  /// One of the places our tiles label. Nil for what isn't from OpenStreetMap.
+  init?(previewOf name: String, tileFeatureID: Int, at location: LngLat) {
+    guard let gid = Self.gid(tileFeatureID: tileFeatureID) else { return nil }
+    self.init(
+      location: location, properties: PlaceProperties(gid: gid, name: name, label: name),
+      isPreview: true)
+  }
+
+  var isPin: Bool { gid == gidString(lngLat: location) }
+
+  /// This place, with the address of what's around it.
+  func addressed(like nearby: Place?) -> Place {
+    var place = self
+    place.isPreview = false
+    if let nearby = nearby?.properties {
+      place.properties.address = nearby.address
+      place.properties.housenumber = nearby.housenumber
+      place.properties.street = nearby.street
+      place.properties.locality = nearby.locality
+      place.properties.region = nearby.region
+      place.properties.regionA = nearby.regionA
+      place.properties.postalcode = nearby.postalcode
+      place.properties.countryCode = nearby.countryCode
+      place.properties.country = nearby.country
+    }
+    return place
+  }
 }
 
 func gidString(lngLat: LngLat) -> String {
@@ -53,6 +99,8 @@ func gidString(lngLat: LngLat) -> String {
 enum PlaceID: Equatable, Hashable {
   case venue(gid: String)
   case lngLat(LngLat)
+  /// One of a kind that was searched for, which the geocoder doesn't know.
+  case kind(PlaceKind, at: LngLat)
 
   init?(pathComponents: inout IndexingIterator<[String]>) {
     guard let firstComponent = pathComponents.next() else {
@@ -67,8 +115,20 @@ enum PlaceID: Equatable, Hashable {
     self = PlaceID(string: firstComponent)
   }
 
-  /// Coordinate pairs are latitude first.
+  /// Coordinate pairs are latitude first. A kind follows what was found by searching for it.
   init(string: String) {
+    if let comma = string.lastIndex(of: ","),
+      let kind = PlaceKind(rawValue: String(string[string.index(after: comma)...]))
+    {
+      let placeID = PlaceID(string: String(string[..<comma]))
+      if case .lngLat(let location) = placeID {
+        self = .kind(kind, at: location)
+      } else {
+        self = placeID
+      }
+      return
+    }
+
     let fields = string.split(separator: ",")
     guard fields.count == 2, let first = Double(fields[0]), let second = Double(fields[1]) else {
       self = .venue(gid: string)
@@ -84,6 +144,8 @@ enum PlaceID: Equatable, Hashable {
       return gid
     case .lngLat(let lngLat):
       return "\(lngLat.lat),\(lngLat.lng)"
+    case .kind(let kind, let location):
+      return "\(location.lat),\(location.lng),\(kind.rawValue)"
     }
   }
 }
@@ -108,6 +170,23 @@ extension Place: Identifiable {
 }
 
 extension Place {
+  /// The gid of the place our tiles know as `tileFeatureID`.
+  static func gid(tileFeatureID: Int) -> String? {
+    guard let type = [1: "node", 2: "way", 3: "relation"][tileFeatureID % 10] else { return nil }
+    return "openstreetmap:venue:\(type)/\(tileFeatureID / 10)"
+  }
+
+  /// Its id in our tiles, which end an OpenStreetMap id in a digit for the type.
+  var tileFeatureID: Int? {
+    let prefix = "openstreetmap:venue:"
+    guard gid.hasPrefix(prefix) else { return nil }
+    let fields = gid.dropFirst(prefix.count).split(separator: "/")
+    guard fields.count == 2, let type = ["node": 1, "way": 2, "relation": 3][fields[0]],
+      let number = Int(fields[1])
+    else { return nil }
+    return number * 10 + type
+  }
+
   var gid: String { self.properties.gid }
   var name: String { self.properties.name }
   var label: String { self.properties.label }

@@ -172,15 +172,13 @@ class ValhallaRouteOptions: RouteOptions {
       let voice_instructions: Bool
     }
 
-    // `voice_instructions` false for now - it's crashing due to a missing non-optional (in Swift, anway) `ssml` field
-    // let ssmlText = json["ssmlAnnouncement"] as! String
     let valhallaParams = ValhallaParams(
       locations: [.init(lngLat: from), .init(lngLat: to)],
       costing: mode,
       units: units,
       format: "osrm",
       banner_instructions: true,
-      voice_instructions: false
+      voice_instructions: true
     )
     let jsonParams = String(bytes: try! JSONEncoder().encode(valhallaParams), encoding: .utf8)!
     // print("jsonParams: \(jsonParams)")

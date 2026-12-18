@@ -25,6 +25,7 @@ struct HomeView: View {
 
   @StateObject var searchQueue: SearchQueue = SearchQueue()
   @State var queryText: String = ""
+  @State private var searchedKind: PlaceKind?
 
   @State var searchDetent: PresentationDetent = initialDetentHeight
   @State var placeDetailsDetent: PresentationDetent = .medium
@@ -46,7 +47,8 @@ struct HomeView: View {
 
   var body: some View {
     MapView(
-      searchResults: $searchQueue.mostRecentResults, selectedPlace: $selectedPlace,
+      searchResults: $searchQueue.mostRecentResults, searchedKind: searchedKind,
+      selectedPlace: $selectedPlace,
       pendingMapFocus: $pendingMapFocus,
       tripPlan: tripPlan,
       showOfflineDownloadPrompt: $showOfflineDownloadPrompt
@@ -83,6 +85,10 @@ struct HomeView: View {
             dismissKeyboard()
           },
           didSubmitSearch: {
+            if let kind = PlaceKind.suggested(for: queryText), kind.isNamed(queryText) {
+              show(kind)
+              return
+            }
             searchDetent = .medium
             guard let mostRecentlySubmittedQuery = searchQueue.mostRecentlySubmittedQuery else {
               // submitted "search" with empty query, so nothing to do
@@ -109,6 +115,7 @@ struct HomeView: View {
               searchDetent = .medium
             }
           },
+          didSelectKind: show,
           placeDetailsDetent: $placeDetailsDetent
         )
         .presentationDetents([.large, .medium, minDetentHeight], selection: $searchDetent)
@@ -120,6 +127,8 @@ struct HomeView: View {
         .tracksSheetFrame()
         .environmentObject(userLocationManager)
         .onChange(of: queryText) { newValue in
+          if newValue == searchedKind?.pluralName { return }
+          searchedKind = nil
           searchQueue.textDidChange(newValue: newValue)
         }
       }
@@ -144,7 +153,9 @@ struct HomeView: View {
         self.pendingMapFocus = .place(newValue)
         self.searchDetent = minDetentHeight
         self.placeDetailsDetent = .medium
-      } else if searchQueue.mostRecentResults != nil || !preferences.favoritePlaces.isEmpty {
+      } else if searchedKind == nil,
+        searchQueue.mostRecentResults != nil || !preferences.favoritePlaces.isEmpty
+      {
         // return to previous search results
         self.searchDetent = .medium
       }
@@ -201,6 +212,15 @@ struct HomeView: View {
     //    }
   }
 
+  /// Draws every place of `kind`, clear of the search sheet.
+  private func show(_ kind: PlaceKind) {
+    searchedKind = kind
+    queryText = kind.pluralName
+    searchQueue.cancelInFlightQueries()
+    searchDetent = minDetentHeight
+    dismissKeyboard()
+  }
+
   func handleUniversalLink(url: URL) {
     logger.debug("opened URL: \(url)")
     guard let universalLink = UniversalLink(url: url) else {
@@ -215,6 +235,12 @@ struct HomeView: View {
       if let viewport {
         self.pendingMapFocus = .viewport(viewport)
       }
+    case .place(.lngLat(let location)):
+      self.tripPlan.clear()
+      self.selectedPlace = Place(previewOfPinAt: location)
+    case .place(.kind(let kind, at: let location)):
+      self.tripPlan.clear()
+      self.selectedPlace = Place(previewOf: kind, at: location)
     case .place(let placeID):
       Task {
         do {

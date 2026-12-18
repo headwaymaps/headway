@@ -40,8 +40,6 @@
 	<dict>
 		<key>UIColorName</key>
 		<string>LaunchScreenBackgroundColor</string>
-		<key>UIImageName</key>
-		<string>LaunchGlyph</string>
 	</dict>
 </dict>
 </plist>

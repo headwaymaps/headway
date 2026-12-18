@@ -16,11 +16,11 @@ struct FrontPageSearch: View {
   var didDismissSearch: () -> Void = {}
   var didSubmitSearch: () -> Void = {}
   var didFocusSearch: () -> Void = {}
+  var didSelectKind: (PlaceKind) -> Void = { _ in }
   @Binding var placeDetailsDetent: PresentationDetent
 
   @EnvironmentObject var userLocationManager: UserLocationManager
   @EnvironmentObject var preferences: Preferences
-  @State private var selectedPlaceFromFavorite = false
 
   var body: some View {
     ScrollView {
@@ -35,15 +35,14 @@ struct FrontPageSearch: View {
         didFocusSearch: didFocusSearch,
         didSelectPlace: { place in
           selectedPlace = place
-          selectedPlaceFromFavorite = false
         },
+        didSelectKind: didSelectKind,
         slotContent: {
           if queryText.isEmpty && !preferences.favoritePlaces.isEmpty {
             FavoritePlaces(
               places: preferences.favoritePlaces,
               didSelect: { place in
                 selectedPlace = place
-                selectedPlaceFromFavorite = true
                 didDismissSearch()
               }
             )
@@ -52,7 +51,7 @@ struct FrontPageSearch: View {
       )
     }.sheet(item: $selectedPlace) { place in
       PlaceDetailSheet(
-        place: place, fromFavorite: selectedPlaceFromFavorite, tripPlan: tripPlan,
+        place: place, tripPlan: tripPlan,
         presentationDetent: $placeDetailsDetent,
         onClose: { selectedPlace = nil },
         didCompleteTrip: { didDismissSearch() }  // better name for didDismissSearch
@@ -73,6 +72,7 @@ struct FavoritePlace: Codable, Equatable {
   var location: LngLat {
     LngLat(lng: longitude, lat: latitude)
   }
+  /// Saved without its details, like its phone and website.
   var asPlace: Place {
     Place(
       location: self.location,
@@ -80,7 +80,8 @@ struct FavoritePlace: Codable, Equatable {
         gid: self.placeId.serialized,
         name: self.name,
         label: self.name,
-      )
+      ),
+      isPreview: true
     )
   }
 
