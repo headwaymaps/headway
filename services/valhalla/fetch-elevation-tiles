@@ -42,7 +42,7 @@ function fetch_tile() {
     fi
 
     local status
-    status=$(curl --silent --show-error --retry 5 --retry-connrefused --max-time 300 \
+    status=$(curl --silent --show-error --retry 5 --retry-all-errors --connect-timeout 60 --max-time 300 \
         -o "${output}.partial" -w '%{http_code}' "${TILES_URL}/${tile}") || return 1
     case "$status" in
         200)
