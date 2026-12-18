@@ -1,0 +1,37 @@
+name: Publish Valhalla image
+
+# Builds pull the compiled Valhalla image for the pinned commit, and only
+# compile it themselves when it hasn't been published.
+on:
+  push:
+    branches: [main]
+    paths:
+      - dagger/**
+      - .github/workflows/publish-valhalla-image.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    name: Publish Valhalla image to ghcr.io
+    runs-on: ubuntu-latest
+    env:
+      DAGGER_NO_NAG: 1
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Dagger
+        uses: dagger/dagger-for-github@v8.4.1
+        with:
+          version: "latest"
+      - name: Docker login
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u headwaymaps --password-stdin
+      - name: Publish Valhalla image
+        run: dagger call publish-valhalla-image
