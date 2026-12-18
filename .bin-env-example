@@ -6,5 +6,8 @@
 # Where artifacts are actually downloaded from, by k8s init containers and builds
 DEPLOYMENT_ARTIFACT_ROOT="https://data.example.com"
 
+# The host that bin/publish-* copies to over ssh, unless given --host or --local
+ASSET_HOST=""
+
 # Where bin/refresh-hosted-fixtures writes the third party files that builds download, on the data host
 BUILD_FIXTURES_DIR="/srv/www/data.example.com/build_fixtures"

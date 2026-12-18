@@ -66,7 +66,7 @@ function next_steps() {
 
 Artifacts pinned in ${CONFIG_DIR}/artifacts.json. Publish and deploy them with:
 
-    bin/publish-data ${CONFIG_DIR} [--host remote.host.com]
+    bin/publish-data ${CONFIG_DIR}
     bin/k8s/deploy ${CONFIG_DIR}
 EOS
 }

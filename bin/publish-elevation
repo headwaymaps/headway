@@ -3,22 +3,19 @@
 function usage() {
   cat << EOF
 Copy elevation tiles to asset host, for builds to download
-usage: $0 [ --host remote.host.com ]
+usage: $0 [ --host remote.host.com | --local ]
 examples:
-    # Copy to asset root on this host
+    # Copy to ASSET_HOST from .bin-env
     $0
-    # Copy to asset root on remote host
+    # Copy to another host
     $0 --host data.maps.internal
+    # Copy to asset root on this host
+    $0 --local
 EOF
 }
 
-HOST=""
-if [ "$#" -eq 2 ] && [ "$1" = "--host" ]; then
-    HOST=$2
-elif [ "$#" -ne 0 ]; then
-    usage
-    exit 1
-fi
+source "$(git rev-parse --show-toplevel)/bin/_asset-host.sh"
+set_host "$@"
 
 cd "$(git rev-parse --show-toplevel)"
 
