@@ -1,0 +1,984 @@
+{
+  "itineraries": [
+    {
+      "mode": "TRANSIT",
+      "startTime": "2026-09-17T19:06:23-07:00",
+      "endTime": "2026-09-17T19:28:30-07:00",
+      "durationSeconds": 1327.0,
+      "distanceMeters": 7711.63,
+      "bounds": {
+        "min": [
+          -122.37834,
+          47.56346
+        ],
+        "max": [
+          -122.33186,
+          47.5997
+        ]
+      },
+      "legs": [
+        {
+          "geometry": "gk`vyAfeklhFgYsb@{@oAg@oAS{@?{@?g@SSSoFg@{E?oA?o_@?kH?oURSjCRrI??cGrD?SwGf@?zE?",
+          "mode": "WALK",
+          "nonTransitLeg": {
+            "maneuvers": [
+              {
+                "instruction": "Walk northeast on sidewalk.",
+                "distanceMeters": 205.23,
+                "streetNames": null,
+                "type": 1,
+                "verbalPostTransitionInstruction": "Continue for a quarter mile.",
+                "startPoint": [
+                  -122.3783322,
+                  47.5634626
+                ],
+                "bearingBefore": 42,
+                "bearingAfter": 42
+              },
+              {
+                "instruction": "Turn left onto service road.",
+                "distanceMeters": 29.78,
+                "streetNames": null,
+                "type": 15,
+                "verbalPostTransitionInstruction": "Continue for 100 feet.",
+                "startPoint": [
+                  -122.376294,
+                  47.5637323
+                ],
+                "bearingBefore": 180,
+                "bearingAfter": 89
+              },
+              {
+                "instruction": "Turn right onto path.",
+                "distanceMeters": 14.64,
+                "streetNames": null,
+                "type": 10,
+                "verbalPostTransitionInstruction": "Continue for 50 feet.",
+                "startPoint": [
+                  -122.376021,
+                  47.5636537
+                ],
+                "bearingBefore": 83,
+                "bearingAfter": 83
+              }
+            ],
+            "substantialStreetNames": []
+          },
+          "fromPlace": {
+            "location": [
+              -122.378248,
+              47.563412
+            ],
+            "name": "Origin"
+          },
+          "toPlace": {
+            "location": [
+              -122.376099,
+              47.5635681
+            ],
+            "name": "35th Ave SW & SW Avalon Way"
+          },
+          "startTime": "2026-09-17T19:06:23-07:00",
+          "endTime": "2026-09-17T19:09:33-07:00",
+          "distanceMeters": 249.64,
+          "durationSeconds": 190.0
+        },
+        {
+          "geometry": "oq`vyAz~flhFgE?sX??{qCcBsXkCsNwGcQcGkH{JgJoASouDgnB{O?w[?cB?{r@oAg@?we@{@wQ?oK?{J?{JSkk@??sNSo_@RkWf@wt@z@{c@RgzASo{Fg@kk@wB{h@RoURwQ?kH?gJz@kR?g@RsDR{ER_DnAkRvBkRfEs]zEwj@vB{Yz@cVnAc`@RoZ?_rBRkqB?oA?_aCSguA?kk@Ro_@Sgr@?oPSoKg@oPcB{YgEs`Ag@kk@?ce@So_@SsI_Dgh@oAc`@oAsl@oAc[g@{^Sgc@Sc`@?sDRgE?kCRkCf@_Df@wBz@wBf@wBf@wBnAcBnAcBz@oAbBoAnAoAnAg@nA{@nA?bB?bBg@bB?nA?nAf@bB?vBz@nAz@bBnAbBnAz@bBz@bBf@bBf@nAz@vBf@vBf@vBRvBR~CR~C?fES~CSrDg@fE{@~C{@~CoAjCoAbBcBvB{@z@oAnAcBz@cBz@kCRwBz@gERcGf@{E?{r@f@sSjCsq@?sg@?sX?wV?wo@?w[?wfB?gY?_Sg@wVg@{c@g@cV?{m@?gr@SogAR{w@?_l@?cVf@kWRwVnAoPf@{J?gJg@{J{@oKoAcG{@kHcBgJkC_I_D{JsDcLcGcLkHwV{Oo_@cV{O{JsNwGoKgE_SsI{m@{Tw~@_]g|@kf@{TgJsS_IcQ{EgO_DkRsDkWgEwQkC{OcBkMSsI?{Oz@gpAzO{Oz@gc@~CgTnA{OnAgTf@cBg@oFf@kf@RwGSkH?gT?",
+          "mode": "TRANSIT",
+          "transitLeg": {
+            "vehicleMode": "BUS",
+            "route": {
+              "shortName": "C Line",
+              "longName": null,
+              "color": "9C182F",
+              "compactName": "C",
+              "textColor": "FFFFFF"
+            },
+            "agencyName": "Metro Transit",
+            "headsign": "South Lake Union Downtown Seattle",
+            "realTime": false,
+            "patternCode": "f-c23-metrokingcounty:102576:1:01",
+            "alerts": [
+              {
+                "headerText": "Real time bus arrival and tracking information for RapidRide C Line may not be available due to technical issues. Refer to scheduled times.",
+                "descriptionText": "Due to technical problems, real time bus information in Metro's Online Trip Planner and Text for Departures tool may not show results for RapidRide C Line.\r\n\nWhen real time information is not displaying, please refer to the scheduled time for your bus.\r\n\nTransit staff are working to resolve the issue and to restore real time data as soon as possible.\r\n\nWe apologize for the inconvenience and appreciate your patience.\r\n\nThank you for riding and for using Metro's services.",
+                "url": "https://tripplanner.kingcounty.gov/#/app/tripplanning",
+                "effectiveStart": "2026-09-15T19:16:00Z"
+              }
+            ]
+          },
+          "fromPlace": {
+            "location": [
+              -122.376099,
+              47.5635681
+            ],
+            "name": "35th Ave SW & SW Avalon Way"
+          },
+          "toPlace": {
+            "location": [
+              -122.335556,
+              47.5997009
+            ],
+            "name": "Alaskan Way S & S Jackson St"
+          },
+          "startTime": "2026-09-17T19:09:33-07:00",
+          "endTime": "2026-09-17T19:23:09-07:00",
+          "distanceMeters": 7127.0,
+          "durationSeconds": 816.0
+        },
+        {
+          "geometry": "gdgxyAnswihF?_DnU?vBS?we@?{^Rg@vB??kC?{Ez@kCz@?f@??oZ?kC?g^?g@f@Sf@?S_D?cB?kC?g@?{@g@g@Sg@?g^?wV",
+          "mode": "WALK",
+          "nonTransitLeg": {
+            "maneuvers": [
+              {
+                "instruction": "Walk south on sidewalk.",
+                "distanceMeters": 132.82,
+                "streetNames": null,
+                "type": 1,
+                "verbalPostTransitionInstruction": "Continue for 400 feet.",
+                "startPoint": [
+                  -122.335475,
+                  47.5997004
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 89
+              },
+              {
+                "instruction": "Turn right onto path.",
+                "distanceMeters": 202.17,
+                "streetNames": null,
+                "type": 10,
+                "verbalPostTransitionInstruction": "Continue for a quarter mile.",
+                "startPoint": [
+                  -122.334317,
+                  47.5992716
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 90
+              },
+              {
+                "instruction": "Arrive at your destination.",
+                "distanceMeters": 0.0,
+                "streetNames": null,
+                "type": 4,
+                "verbalPostTransitionInstruction": null,
+                "startPoint": [
+                  -122.331856,
+                  47.599091
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 89
+              }
+            ],
+            "substantialStreetNames": []
+          },
+          "fromPlace": {
+            "location": [
+              -122.335556,
+              47.5997009
+            ],
+            "name": "Alaskan Way S & S Jackson St"
+          },
+          "toPlace": {
+            "location": [
+              -122.331856,
+              47.599091
+            ],
+            "name": "Destination"
+          },
+          "startTime": "2026-09-17T19:23:09-07:00",
+          "endTime": "2026-09-17T19:28:30-07:00",
+          "distanceMeters": 334.99,
+          "durationSeconds": 321.0
+        }
+      ],
+      "tripKey": "Walk|-122.376099,47.5635681>-122.335556,47.5997009|Walk"
+    },
+    {
+      "mode": "TRANSIT",
+      "startTime": "2026-09-17T19:16:23-07:00",
+      "endTime": "2026-09-17T19:38:30-07:00",
+      "durationSeconds": 1327.0,
+      "distanceMeters": 7711.63,
+      "bounds": {
+        "min": [
+          -122.37834,
+          47.56346
+        ],
+        "max": [
+          -122.33186,
+          47.5997
+        ]
+      },
+      "legs": [
+        {
+          "geometry": "gk`vyAfeklhFgYsb@{@oAg@oAS{@?{@?g@SSSoFg@{E?oA?o_@?kH?oURSjCRrI??cGrD?SwGf@?zE?",
+          "mode": "WALK",
+          "nonTransitLeg": {
+            "maneuvers": [
+              {
+                "instruction": "Walk northeast on sidewalk.",
+                "distanceMeters": 205.23,
+                "streetNames": null,
+                "type": 1,
+                "verbalPostTransitionInstruction": "Continue for a quarter mile.",
+                "startPoint": [
+                  -122.3783322,
+                  47.5634626
+                ],
+                "bearingBefore": 42,
+                "bearingAfter": 42
+              },
+              {
+                "instruction": "Turn left onto service road.",
+                "distanceMeters": 29.78,
+                "streetNames": null,
+                "type": 15,
+                "verbalPostTransitionInstruction": "Continue for 100 feet.",
+                "startPoint": [
+                  -122.376294,
+                  47.5637323
+                ],
+                "bearingBefore": 180,
+                "bearingAfter": 89
+              },
+              {
+                "instruction": "Turn right onto path.",
+                "distanceMeters": 14.64,
+                "streetNames": null,
+                "type": 10,
+                "verbalPostTransitionInstruction": "Continue for 50 feet.",
+                "startPoint": [
+                  -122.376021,
+                  47.5636537
+                ],
+                "bearingBefore": 83,
+                "bearingAfter": 83
+              }
+            ],
+            "substantialStreetNames": []
+          },
+          "fromPlace": {
+            "location": [
+              -122.378248,
+              47.563412
+            ],
+            "name": "Origin"
+          },
+          "toPlace": {
+            "location": [
+              -122.376099,
+              47.5635681
+            ],
+            "name": "35th Ave SW & SW Avalon Way"
+          },
+          "startTime": "2026-09-17T19:16:23-07:00",
+          "endTime": "2026-09-17T19:19:33-07:00",
+          "distanceMeters": 249.64,
+          "durationSeconds": 190.0
+        },
+        {
+          "geometry": "oq`vyAz~flhFgE?sX??{qCcBsXkCsNwGcQcGkH{JgJoASouDgnB{O?w[?cB?{r@oAg@?we@{@wQ?oK?{J?{JSkk@??sNSo_@RkWf@wt@z@{c@RgzASo{Fg@kk@wB{h@RoURwQ?kH?gJz@kR?g@RsDR{ER_DnAkRvBkRfEs]zEwj@vB{Yz@cVnAc`@RoZ?_rBRkqB?oA?_aCSguA?kk@Ro_@Sgr@?oPSoKg@oPcB{YgEs`Ag@kk@?ce@So_@SsI_Dgh@oAc`@oAsl@oAc[g@{^Sgc@Sc`@?sDRgE?kCRkCf@_Df@wBz@wBf@wBf@wBnAcBnAcBz@oAbBoAnAoAnAg@nA{@nA?bB?bBg@bB?nA?nAf@bB?vBz@nAz@bBnAbBnAz@bBz@bBf@bBf@nAz@vBf@vBf@vBRvBR~CR~C?fES~CSrDg@fE{@~C{@~CoAjCoAbBcBvB{@z@oAnAcBz@cBz@kCRwBz@gERcGf@{E?{r@f@sSjCsq@?sg@?sX?wV?wo@?w[?wfB?gY?_Sg@wVg@{c@g@cV?{m@?gr@SogAR{w@?_l@?cVf@kWRwVnAoPf@{J?gJg@{J{@oKoAcG{@kHcBgJkC_I_D{JsDcLcGcLkHwV{Oo_@cV{O{JsNwGoKgE_SsI{m@{Tw~@_]g|@kf@{TgJsS_IcQ{EgO_DkRsDkWgEwQkC{OcBkMSsI?{Oz@gpAzO{Oz@gc@~CgTnA{OnAgTf@cBg@oFf@kf@RwGSkH?gT?",
+          "mode": "TRANSIT",
+          "transitLeg": {
+            "vehicleMode": "BUS",
+            "route": {
+              "shortName": "C Line",
+              "longName": null,
+              "color": "9C182F",
+              "compactName": "C",
+              "textColor": "FFFFFF"
+            },
+            "agencyName": "Metro Transit",
+            "headsign": "South Lake Union Downtown Seattle",
+            "realTime": false,
+            "patternCode": "f-c23-metrokingcounty:102576:1:01",
+            "alerts": [
+              {
+                "headerText": "Real time bus arrival and tracking information for RapidRide C Line may not be available due to technical issues. Refer to scheduled times.",
+                "descriptionText": "Due to technical problems, real time bus information in Metro's Online Trip Planner and Text for Departures tool may not show results for RapidRide C Line.\r\n\nWhen real time information is not displaying, please refer to the scheduled time for your bus.\r\n\nTransit staff are working to resolve the issue and to restore real time data as soon as possible.\r\n\nWe apologize for the inconvenience and appreciate your patience.\r\n\nThank you for riding and for using Metro's services.",
+                "url": "https://tripplanner.kingcounty.gov/#/app/tripplanning",
+                "effectiveStart": "2026-09-15T19:16:00Z"
+              }
+            ]
+          },
+          "fromPlace": {
+            "location": [
+              -122.376099,
+              47.5635681
+            ],
+            "name": "35th Ave SW & SW Avalon Way"
+          },
+          "toPlace": {
+            "location": [
+              -122.335556,
+              47.5997009
+            ],
+            "name": "Alaskan Way S & S Jackson St"
+          },
+          "startTime": "2026-09-17T19:19:33-07:00",
+          "endTime": "2026-09-17T19:33:09-07:00",
+          "distanceMeters": 7127.0,
+          "durationSeconds": 816.0
+        },
+        {
+          "geometry": "gdgxyAnswihF?_DnU?vBS?we@?{^Rg@vB??kC?{Ez@kCz@?f@??oZ?kC?g^?g@f@Sf@?S_D?cB?kC?g@?{@g@g@Sg@?g^?wV",
+          "mode": "WALK",
+          "nonTransitLeg": {
+            "maneuvers": [
+              {
+                "instruction": "Walk south on sidewalk.",
+                "distanceMeters": 132.82,
+                "streetNames": null,
+                "type": 1,
+                "verbalPostTransitionInstruction": "Continue for 400 feet.",
+                "startPoint": [
+                  -122.335475,
+                  47.5997004
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 89
+              },
+              {
+                "instruction": "Turn right onto path.",
+                "distanceMeters": 202.17,
+                "streetNames": null,
+                "type": 10,
+                "verbalPostTransitionInstruction": "Continue for a quarter mile.",
+                "startPoint": [
+                  -122.334317,
+                  47.5992716
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 90
+              },
+              {
+                "instruction": "Arrive at your destination.",
+                "distanceMeters": 0.0,
+                "streetNames": null,
+                "type": 4,
+                "verbalPostTransitionInstruction": null,
+                "startPoint": [
+                  -122.331856,
+                  47.599091
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 89
+              }
+            ],
+            "substantialStreetNames": []
+          },
+          "fromPlace": {
+            "location": [
+              -122.335556,
+              47.5997009
+            ],
+            "name": "Alaskan Way S & S Jackson St"
+          },
+          "toPlace": {
+            "location": [
+              -122.331856,
+              47.599091
+            ],
+            "name": "Destination"
+          },
+          "startTime": "2026-09-17T19:33:09-07:00",
+          "endTime": "2026-09-17T19:38:30-07:00",
+          "distanceMeters": 334.99,
+          "durationSeconds": 321.0
+        }
+      ],
+      "tripKey": "Walk|-122.376099,47.5635681>-122.335556,47.5997009|Walk"
+    },
+    {
+      "mode": "TRANSIT",
+      "startTime": "2026-09-17T19:26:23-07:00",
+      "endTime": "2026-09-17T19:48:30-07:00",
+      "durationSeconds": 1327.0,
+      "distanceMeters": 7711.63,
+      "bounds": {
+        "min": [
+          -122.37834,
+          47.56346
+        ],
+        "max": [
+          -122.33186,
+          47.5997
+        ]
+      },
+      "legs": [
+        {
+          "geometry": "gk`vyAfeklhFgYsb@{@oAg@oAS{@?{@?g@SSSoFg@{E?oA?o_@?kH?oURSjCRrI??cGrD?SwGf@?zE?",
+          "mode": "WALK",
+          "nonTransitLeg": {
+            "maneuvers": [
+              {
+                "instruction": "Walk northeast on sidewalk.",
+                "distanceMeters": 205.23,
+                "streetNames": null,
+                "type": 1,
+                "verbalPostTransitionInstruction": "Continue for a quarter mile.",
+                "startPoint": [
+                  -122.3783322,
+                  47.5634626
+                ],
+                "bearingBefore": 42,
+                "bearingAfter": 42
+              },
+              {
+                "instruction": "Turn left onto service road.",
+                "distanceMeters": 29.78,
+                "streetNames": null,
+                "type": 15,
+                "verbalPostTransitionInstruction": "Continue for 100 feet.",
+                "startPoint": [
+                  -122.376294,
+                  47.5637323
+                ],
+                "bearingBefore": 180,
+                "bearingAfter": 89
+              },
+              {
+                "instruction": "Turn right onto path.",
+                "distanceMeters": 14.64,
+                "streetNames": null,
+                "type": 10,
+                "verbalPostTransitionInstruction": "Continue for 50 feet.",
+                "startPoint": [
+                  -122.376021,
+                  47.5636537
+                ],
+                "bearingBefore": 83,
+                "bearingAfter": 83
+              }
+            ],
+            "substantialStreetNames": []
+          },
+          "fromPlace": {
+            "location": [
+              -122.378248,
+              47.563412
+            ],
+            "name": "Origin"
+          },
+          "toPlace": {
+            "location": [
+              -122.376099,
+              47.5635681
+            ],
+            "name": "35th Ave SW & SW Avalon Way"
+          },
+          "startTime": "2026-09-17T19:26:23-07:00",
+          "endTime": "2026-09-17T19:29:33-07:00",
+          "distanceMeters": 249.64,
+          "durationSeconds": 190.0
+        },
+        {
+          "geometry": "oq`vyAz~flhFgE?sX??{qCcBsXkCsNwGcQcGkH{JgJoASouDgnB{O?w[?cB?{r@oAg@?we@{@wQ?oK?{J?{JSkk@??sNSo_@RkWf@wt@z@{c@RgzASo{Fg@kk@wB{h@RoURwQ?kH?gJz@kR?g@RsDR{ER_DnAkRvBkRfEs]zEwj@vB{Yz@cVnAc`@RoZ?_rBRkqB?oA?_aCSguA?kk@Ro_@Sgr@?oPSoKg@oPcB{YgEs`Ag@kk@?ce@So_@SsI_Dgh@oAc`@oAsl@oAc[g@{^Sgc@Sc`@?sDRgE?kCRkCf@_Df@wBz@wBf@wBf@wBnAcBnAcBz@oAbBoAnAoAnAg@nA{@nA?bB?bBg@bB?nA?nAf@bB?vBz@nAz@bBnAbBnAz@bBz@bBf@bBf@nAz@vBf@vBf@vBRvBR~CR~C?fES~CSrDg@fE{@~C{@~CoAjCoAbBcBvB{@z@oAnAcBz@cBz@kCRwBz@gERcGf@{E?{r@f@sSjCsq@?sg@?sX?wV?wo@?w[?wfB?gY?_Sg@wVg@{c@g@cV?{m@?gr@SogAR{w@?_l@?cVf@kWRwVnAoPf@{J?gJg@{J{@oKoAcG{@kHcBgJkC_I_D{JsDcLcGcLkHwV{Oo_@cV{O{JsNwGoKgE_SsI{m@{Tw~@_]g|@kf@{TgJsS_IcQ{EgO_DkRsDkWgEwQkC{OcBkMSsI?{Oz@gpAzO{Oz@gc@~CgTnA{OnAgTf@cBg@oFf@kf@RwGSkH?gT?",
+          "mode": "TRANSIT",
+          "transitLeg": {
+            "vehicleMode": "BUS",
+            "route": {
+              "shortName": "C Line",
+              "longName": null,
+              "color": "9C182F",
+              "compactName": "C",
+              "textColor": "FFFFFF"
+            },
+            "agencyName": "Metro Transit",
+            "headsign": "South Lake Union Downtown Seattle",
+            "realTime": false,
+            "patternCode": "f-c23-metrokingcounty:102576:1:01",
+            "alerts": [
+              {
+                "headerText": "Real time bus arrival and tracking information for RapidRide C Line may not be available due to technical issues. Refer to scheduled times.",
+                "descriptionText": "Due to technical problems, real time bus information in Metro's Online Trip Planner and Text for Departures tool may not show results for RapidRide C Line.\r\n\nWhen real time information is not displaying, please refer to the scheduled time for your bus.\r\n\nTransit staff are working to resolve the issue and to restore real time data as soon as possible.\r\n\nWe apologize for the inconvenience and appreciate your patience.\r\n\nThank you for riding and for using Metro's services.",
+                "url": "https://tripplanner.kingcounty.gov/#/app/tripplanning",
+                "effectiveStart": "2026-09-15T19:16:00Z"
+              }
+            ]
+          },
+          "fromPlace": {
+            "location": [
+              -122.376099,
+              47.5635681
+            ],
+            "name": "35th Ave SW & SW Avalon Way"
+          },
+          "toPlace": {
+            "location": [
+              -122.335556,
+              47.5997009
+            ],
+            "name": "Alaskan Way S & S Jackson St"
+          },
+          "startTime": "2026-09-17T19:29:33-07:00",
+          "endTime": "2026-09-17T19:43:09-07:00",
+          "distanceMeters": 7127.0,
+          "durationSeconds": 816.0
+        },
+        {
+          "geometry": "gdgxyAnswihF?_DnU?vBS?we@?{^Rg@vB??kC?{Ez@kCz@?f@??oZ?kC?g^?g@f@Sf@?S_D?cB?kC?g@?{@g@g@Sg@?g^?wV",
+          "mode": "WALK",
+          "nonTransitLeg": {
+            "maneuvers": [
+              {
+                "instruction": "Walk south on sidewalk.",
+                "distanceMeters": 132.82,
+                "streetNames": null,
+                "type": 1,
+                "verbalPostTransitionInstruction": "Continue for 400 feet.",
+                "startPoint": [
+                  -122.335475,
+                  47.5997004
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 89
+              },
+              {
+                "instruction": "Turn right onto path.",
+                "distanceMeters": 202.17,
+                "streetNames": null,
+                "type": 10,
+                "verbalPostTransitionInstruction": "Continue for a quarter mile.",
+                "startPoint": [
+                  -122.334317,
+                  47.5992716
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 90
+              },
+              {
+                "instruction": "Arrive at your destination.",
+                "distanceMeters": 0.0,
+                "streetNames": null,
+                "type": 4,
+                "verbalPostTransitionInstruction": null,
+                "startPoint": [
+                  -122.331856,
+                  47.599091
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 89
+              }
+            ],
+            "substantialStreetNames": []
+          },
+          "fromPlace": {
+            "location": [
+              -122.335556,
+              47.5997009
+            ],
+            "name": "Alaskan Way S & S Jackson St"
+          },
+          "toPlace": {
+            "location": [
+              -122.331856,
+              47.599091
+            ],
+            "name": "Destination"
+          },
+          "startTime": "2026-09-17T19:43:09-07:00",
+          "endTime": "2026-09-17T19:48:30-07:00",
+          "distanceMeters": 334.99,
+          "durationSeconds": 321.0
+        }
+      ],
+      "tripKey": "Walk|-122.376099,47.5635681>-122.335556,47.5997009|Walk"
+    },
+    {
+      "mode": "TRANSIT",
+      "startTime": "2026-09-17T19:41:23-07:00",
+      "endTime": "2026-09-17T20:03:30-07:00",
+      "durationSeconds": 1327.0,
+      "distanceMeters": 7711.63,
+      "bounds": {
+        "min": [
+          -122.37834,
+          47.56346
+        ],
+        "max": [
+          -122.33186,
+          47.5997
+        ]
+      },
+      "legs": [
+        {
+          "geometry": "gk`vyAfeklhFgYsb@{@oAg@oAS{@?{@?g@SSSoFg@{E?oA?o_@?kH?oURSjCRrI??cGrD?SwGf@?zE?",
+          "mode": "WALK",
+          "nonTransitLeg": {
+            "maneuvers": [
+              {
+                "instruction": "Walk northeast on sidewalk.",
+                "distanceMeters": 205.23,
+                "streetNames": null,
+                "type": 1,
+                "verbalPostTransitionInstruction": "Continue for a quarter mile.",
+                "startPoint": [
+                  -122.3783322,
+                  47.5634626
+                ],
+                "bearingBefore": 42,
+                "bearingAfter": 42
+              },
+              {
+                "instruction": "Turn left onto service road.",
+                "distanceMeters": 29.78,
+                "streetNames": null,
+                "type": 15,
+                "verbalPostTransitionInstruction": "Continue for 100 feet.",
+                "startPoint": [
+                  -122.376294,
+                  47.5637323
+                ],
+                "bearingBefore": 180,
+                "bearingAfter": 89
+              },
+              {
+                "instruction": "Turn right onto path.",
+                "distanceMeters": 14.64,
+                "streetNames": null,
+                "type": 10,
+                "verbalPostTransitionInstruction": "Continue for 50 feet.",
+                "startPoint": [
+                  -122.376021,
+                  47.5636537
+                ],
+                "bearingBefore": 83,
+                "bearingAfter": 83
+              }
+            ],
+            "substantialStreetNames": []
+          },
+          "fromPlace": {
+            "location": [
+              -122.378248,
+              47.563412
+            ],
+            "name": "Origin"
+          },
+          "toPlace": {
+            "location": [
+              -122.376099,
+              47.5635681
+            ],
+            "name": "35th Ave SW & SW Avalon Way"
+          },
+          "startTime": "2026-09-17T19:41:23-07:00",
+          "endTime": "2026-09-17T19:44:33-07:00",
+          "distanceMeters": 249.64,
+          "durationSeconds": 190.0
+        },
+        {
+          "geometry": "oq`vyAz~flhFgE?sX??{qCcBsXkCsNwGcQcGkH{JgJoASouDgnB{O?w[?cB?{r@oAg@?we@{@wQ?oK?{J?{JSkk@??sNSo_@RkWf@wt@z@{c@RgzASo{Fg@kk@wB{h@RoURwQ?kH?gJz@kR?g@RsDR{ER_DnAkRvBkRfEs]zEwj@vB{Yz@cVnAc`@RoZ?_rBRkqB?oA?_aCSguA?kk@Ro_@Sgr@?oPSoKg@oPcB{YgEs`Ag@kk@?ce@So_@SsI_Dgh@oAc`@oAsl@oAc[g@{^Sgc@Sc`@?sDRgE?kCRkCf@_Df@wBz@wBf@wBf@wBnAcBnAcBz@oAbBoAnAoAnAg@nA{@nA?bB?bBg@bB?nA?nAf@bB?vBz@nAz@bBnAbBnAz@bBz@bBf@bBf@nAz@vBf@vBf@vBRvBR~CR~C?fES~CSrDg@fE{@~C{@~CoAjCoAbBcBvB{@z@oAnAcBz@cBz@kCRwBz@gERcGf@{E?{r@f@sSjCsq@?sg@?sX?wV?wo@?w[?wfB?gY?_Sg@wVg@{c@g@cV?{m@?gr@SogAR{w@?_l@?cVf@kWRwVnAoPf@{J?gJg@{J{@oKoAcG{@kHcBgJkC_I_D{JsDcLcGcLkHwV{Oo_@cV{O{JsNwGoKgE_SsI{m@{Tw~@_]g|@kf@{TgJsS_IcQ{EgO_DkRsDkWgEwQkC{OcBkMSsI?{Oz@gpAzO{Oz@gc@~CgTnA{OnAgTf@cBg@oFf@kf@RwGSkH?gT?",
+          "mode": "TRANSIT",
+          "transitLeg": {
+            "vehicleMode": "BUS",
+            "route": {
+              "shortName": "C Line",
+              "longName": null,
+              "color": "9C182F",
+              "compactName": "C",
+              "textColor": "FFFFFF"
+            },
+            "agencyName": "Metro Transit",
+            "headsign": "South Lake Union Downtown Seattle",
+            "realTime": false,
+            "patternCode": "f-c23-metrokingcounty:102576:1:01",
+            "alerts": [
+              {
+                "headerText": "Real time bus arrival and tracking information for RapidRide C Line may not be available due to technical issues. Refer to scheduled times.",
+                "descriptionText": "Due to technical problems, real time bus information in Metro's Online Trip Planner and Text for Departures tool may not show results for RapidRide C Line.\r\n\nWhen real time information is not displaying, please refer to the scheduled time for your bus.\r\n\nTransit staff are working to resolve the issue and to restore real time data as soon as possible.\r\n\nWe apologize for the inconvenience and appreciate your patience.\r\n\nThank you for riding and for using Metro's services.",
+                "url": "https://tripplanner.kingcounty.gov/#/app/tripplanning",
+                "effectiveStart": "2026-09-15T19:16:00Z"
+              }
+            ]
+          },
+          "fromPlace": {
+            "location": [
+              -122.376099,
+              47.5635681
+            ],
+            "name": "35th Ave SW & SW Avalon Way"
+          },
+          "toPlace": {
+            "location": [
+              -122.335556,
+              47.5997009
+            ],
+            "name": "Alaskan Way S & S Jackson St"
+          },
+          "startTime": "2026-09-17T19:44:33-07:00",
+          "endTime": "2026-09-17T19:58:09-07:00",
+          "distanceMeters": 7127.0,
+          "durationSeconds": 816.0
+        },
+        {
+          "geometry": "gdgxyAnswihF?_DnU?vBS?we@?{^Rg@vB??kC?{Ez@kCz@?f@??oZ?kC?g^?g@f@Sf@?S_D?cB?kC?g@?{@g@g@Sg@?g^?wV",
+          "mode": "WALK",
+          "nonTransitLeg": {
+            "maneuvers": [
+              {
+                "instruction": "Walk south on sidewalk.",
+                "distanceMeters": 132.82,
+                "streetNames": null,
+                "type": 1,
+                "verbalPostTransitionInstruction": "Continue for 400 feet.",
+                "startPoint": [
+                  -122.335475,
+                  47.5997004
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 89
+              },
+              {
+                "instruction": "Turn right onto path.",
+                "distanceMeters": 202.17,
+                "streetNames": null,
+                "type": 10,
+                "verbalPostTransitionInstruction": "Continue for a quarter mile.",
+                "startPoint": [
+                  -122.334317,
+                  47.5992716
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 90
+              },
+              {
+                "instruction": "Arrive at your destination.",
+                "distanceMeters": 0.0,
+                "streetNames": null,
+                "type": 4,
+                "verbalPostTransitionInstruction": null,
+                "startPoint": [
+                  -122.331856,
+                  47.599091
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 89
+              }
+            ],
+            "substantialStreetNames": []
+          },
+          "fromPlace": {
+            "location": [
+              -122.335556,
+              47.5997009
+            ],
+            "name": "Alaskan Way S & S Jackson St"
+          },
+          "toPlace": {
+            "location": [
+              -122.331856,
+              47.599091
+            ],
+            "name": "Destination"
+          },
+          "startTime": "2026-09-17T19:58:09-07:00",
+          "endTime": "2026-09-17T20:03:30-07:00",
+          "distanceMeters": 334.99,
+          "durationSeconds": 321.0
+        }
+      ],
+      "tripKey": "Walk|-122.376099,47.5635681>-122.335556,47.5997009|Walk"
+    },
+    {
+      "mode": "TRANSIT",
+      "startTime": "2026-09-17T19:56:23-07:00",
+      "endTime": "2026-09-17T20:18:30-07:00",
+      "durationSeconds": 1327.0,
+      "distanceMeters": 7711.63,
+      "bounds": {
+        "min": [
+          -122.37834,
+          47.56346
+        ],
+        "max": [
+          -122.33186,
+          47.5997
+        ]
+      },
+      "legs": [
+        {
+          "geometry": "gk`vyAfeklhFgYsb@{@oAg@oAS{@?{@?g@SSSoFg@{E?oA?o_@?kH?oURSjCRrI??cGrD?SwGf@?zE?",
+          "mode": "WALK",
+          "nonTransitLeg": {
+            "maneuvers": [
+              {
+                "instruction": "Walk northeast on sidewalk.",
+                "distanceMeters": 205.23,
+                "streetNames": null,
+                "type": 1,
+                "verbalPostTransitionInstruction": "Continue for a quarter mile.",
+                "startPoint": [
+                  -122.3783322,
+                  47.5634626
+                ],
+                "bearingBefore": 42,
+                "bearingAfter": 42
+              },
+              {
+                "instruction": "Turn left onto service road.",
+                "distanceMeters": 29.78,
+                "streetNames": null,
+                "type": 15,
+                "verbalPostTransitionInstruction": "Continue for 100 feet.",
+                "startPoint": [
+                  -122.376294,
+                  47.5637323
+                ],
+                "bearingBefore": 180,
+                "bearingAfter": 89
+              },
+              {
+                "instruction": "Turn right onto path.",
+                "distanceMeters": 14.64,
+                "streetNames": null,
+                "type": 10,
+                "verbalPostTransitionInstruction": "Continue for 50 feet.",
+                "startPoint": [
+                  -122.376021,
+                  47.5636537
+                ],
+                "bearingBefore": 83,
+                "bearingAfter": 83
+              }
+            ],
+            "substantialStreetNames": []
+          },
+          "fromPlace": {
+            "location": [
+              -122.378248,
+              47.563412
+            ],
+            "name": "Origin"
+          },
+          "toPlace": {
+            "location": [
+              -122.376099,
+              47.5635681
+            ],
+            "name": "35th Ave SW & SW Avalon Way"
+          },
+          "startTime": "2026-09-17T19:56:23-07:00",
+          "endTime": "2026-09-17T19:59:33-07:00",
+          "distanceMeters": 249.64,
+          "durationSeconds": 190.0
+        },
+        {
+          "geometry": "oq`vyAz~flhFgE?sX??{qCcBsXkCsNwGcQcGkH{JgJoASouDgnB{O?w[?cB?{r@oAg@?we@{@wQ?oK?{J?{JSkk@??sNSo_@RkWf@wt@z@{c@RgzASo{Fg@kk@wB{h@RoURwQ?kH?gJz@kR?g@RsDR{ER_DnAkRvBkRfEs]zEwj@vB{Yz@cVnAc`@RoZ?_rBRkqB?oA?_aCSguA?kk@Ro_@Sgr@?oPSoKg@oPcB{YgEs`Ag@kk@?ce@So_@SsI_Dgh@oAc`@oAsl@oAc[g@{^Sgc@Sc`@?sDRgE?kCRkCf@_Df@wBz@wBf@wBf@wBnAcBnAcBz@oAbBoAnAoAnAg@nA{@nA?bB?bBg@bB?nA?nAf@bB?vBz@nAz@bBnAbBnAz@bBz@bBf@bBf@nAz@vBf@vBf@vBRvBR~CR~C?fES~CSrDg@fE{@~C{@~CoAjCoAbBcBvB{@z@oAnAcBz@cBz@kCRwBz@gERcGf@{E?{r@f@sSjCsq@?sg@?sX?wV?wo@?w[?wfB?gY?_Sg@wVg@{c@g@cV?{m@?gr@SogAR{w@?_l@?cVf@kWRwVnAoPf@{J?gJg@{J{@oKoAcG{@kHcBgJkC_I_D{JsDcLcGcLkHwV{Oo_@cV{O{JsNwGoKgE_SsI{m@{Tw~@_]g|@kf@{TgJsS_IcQ{EgO_DkRsDkWgEwQkC{OcBkMSsI?{Oz@gpAzO{Oz@gc@~CgTnA{OnAgTf@cBg@oFf@kf@RwGSkH?gT?",
+          "mode": "TRANSIT",
+          "transitLeg": {
+            "vehicleMode": "BUS",
+            "route": {
+              "shortName": "C Line",
+              "longName": null,
+              "color": "9C182F",
+              "compactName": "C",
+              "textColor": "FFFFFF"
+            },
+            "agencyName": "Metro Transit",
+            "headsign": "South Lake Union Downtown Seattle",
+            "realTime": false,
+            "patternCode": "f-c23-metrokingcounty:102576:1:01",
+            "alerts": [
+              {
+                "headerText": "Real time bus arrival and tracking information for RapidRide C Line may not be available due to technical issues. Refer to scheduled times.",
+                "descriptionText": "Due to technical problems, real time bus information in Metro's Online Trip Planner and Text for Departures tool may not show results for RapidRide C Line.\r\n\nWhen real time information is not displaying, please refer to the scheduled time for your bus.\r\n\nTransit staff are working to resolve the issue and to restore real time data as soon as possible.\r\n\nWe apologize for the inconvenience and appreciate your patience.\r\n\nThank you for riding and for using Metro's services.",
+                "url": "https://tripplanner.kingcounty.gov/#/app/tripplanning",
+                "effectiveStart": "2026-09-15T19:16:00Z"
+              }
+            ]
+          },
+          "fromPlace": {
+            "location": [
+              -122.376099,
+              47.5635681
+            ],
+            "name": "35th Ave SW & SW Avalon Way"
+          },
+          "toPlace": {
+            "location": [
+              -122.335556,
+              47.5997009
+            ],
+            "name": "Alaskan Way S & S Jackson St"
+          },
+          "startTime": "2026-09-17T19:59:33-07:00",
+          "endTime": "2026-09-17T20:13:09-07:00",
+          "distanceMeters": 7127.0,
+          "durationSeconds": 816.0
+        },
+        {
+          "geometry": "gdgxyAnswihF?_DnU?vBS?we@?{^Rg@vB??kC?{Ez@kCz@?f@??oZ?kC?g^?g@f@Sf@?S_D?cB?kC?g@?{@g@g@Sg@?g^?wV",
+          "mode": "WALK",
+          "nonTransitLeg": {
+            "maneuvers": [
+              {
+                "instruction": "Walk south on sidewalk.",
+                "distanceMeters": 132.82,
+                "streetNames": null,
+                "type": 1,
+                "verbalPostTransitionInstruction": "Continue for 400 feet.",
+                "startPoint": [
+                  -122.335475,
+                  47.5997004
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 89
+              },
+              {
+                "instruction": "Turn right onto path.",
+                "distanceMeters": 202.17,
+                "streetNames": null,
+                "type": 10,
+                "verbalPostTransitionInstruction": "Continue for a quarter mile.",
+                "startPoint": [
+                  -122.334317,
+                  47.5992716
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 90
+              },
+              {
+                "instruction": "Arrive at your destination.",
+                "distanceMeters": 0.0,
+                "streetNames": null,
+                "type": 4,
+                "verbalPostTransitionInstruction": null,
+                "startPoint": [
+                  -122.331856,
+                  47.599091
+                ],
+                "bearingBefore": 89,
+                "bearingAfter": 89
+              }
+            ],
+            "substantialStreetNames": []
+          },
+          "fromPlace": {
+            "location": [
+              -122.335556,
+              47.5997009
+            ],
+            "name": "Alaskan Way S & S Jackson St"
+          },
+          "toPlace": {
+            "location": [
+              -122.331856,
+              47.599091
+            ],
+            "name": "Destination"
+          },
+          "startTime": "2026-09-17T20:13:09-07:00",
+          "endTime": "2026-09-17T20:18:30-07:00",
+          "distanceMeters": 334.99,
+          "durationSeconds": 321.0
+        }
+      ],
+      "tripKey": "Walk|-122.376099,47.5635681>-122.335556,47.5997009|Walk"
+    }
+  ]
+}

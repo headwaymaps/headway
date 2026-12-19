@@ -1,0 +1,10 @@
+#!/bin/bash
+set -euo pipefail
+
+echo "🔧 Building framework dependencies..."
+
+./bin/build-frameworks
+
+# Now run the tests
+echo ""
+./bin/test

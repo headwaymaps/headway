@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+
+SCHEME="maps.earth"
+PROJECT_PATH="maps.earth.xcodeproj"
+
+# Generic simulator, so no device has to be booted just to compile. bin/run
+# overrides this with the simulator it's about to launch on.
+DESTINATION="${IOS_DESTINATION:-generic/platform=iOS Simulator}"
+
+"$(dirname "$0")/build-frameworks"
+
+echo "🔨 Building $SCHEME for $DESTINATION..."
+
+xcodebuild build \
+    -project "$PROJECT_PATH" \
+    -scheme "$SCHEME" \
+    -skipMacroValidation \
+    -destination "$DESTINATION"
+
+echo "✅ Build succeeded!"

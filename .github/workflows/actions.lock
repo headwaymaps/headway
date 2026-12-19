@@ -11,6 +11,10 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'dagger/dagger-for-github@v8.4.1'
         - 'dtolnay/rust-toolchain@master'
+    '.github/workflows/ios.yml':
+        - 'actions/cache@v6.1.0'
+        - 'actions/checkout@v7.0.1'
+        - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/plumber.yml':
         - 'actions/checkout@v7.0.1'
         - 'getplumber/plumber@v0.7.16'
@@ -76,3 +80,8 @@ dependencies:
         commit: 'sha1-6f2ac81f5cd81fe351a197ba0b00d91d03cd2aee'
         owner_id: 9919
         repo_id: 259445878
+    'swatinem/rust-cache@v2.9.3':
+        ref: 'v2.9.3'
+        commit: 'sha1-d1527c8f67ef9af357290475d4af4b0fab8f12e0'
+        owner_id: 580492
+        repo_id: 298565987
