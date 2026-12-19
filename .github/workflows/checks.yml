@@ -1,4 +1,4 @@
-name: Build Check
+name: Checks
 
 on:
   push:
@@ -27,6 +27,7 @@ jobs:
       - k8s_checks
       - integration_tests
       - browser_tests
+      - ios_checks
     runs-on: ubuntu-latest
     steps:
       - name: Report each job's result
@@ -38,6 +39,7 @@ jobs:
           echo "k8s_checks:         ${{ needs.k8s_checks.result }}"
           echo "integration_tests:  ${{ needs.integration_tests.result }}"
           echo "browser_tests:      ${{ needs.browser_tests.result }}"
+          echo "ios_checks:         ${{ needs.ios_checks.result }}"
       # Anything that isn't a success fails this job, skipped included: a check
       # that didn't run is not a check that passed.
       - name: Fail unless every job succeeded
@@ -322,3 +324,7 @@ jobs:
       - name: Stop services
         if: always()
         run: bin/stop-and-remove-services builds/Bogota
+
+  ios_checks:
+    name: iOS checks
+    uses: ./.github/workflows/ios.yml

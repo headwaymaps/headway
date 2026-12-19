@@ -7,11 +7,12 @@ version: '2.0'
 github:
   controls:
     githubActionMustComeFromAuthorizedSources:
-      # Keep the curated default list and trust the Rust toolchain
-      # action on top of it, locked to its commit in actions.lock.
+      # Keep the curated default list and trust the Rust toolchain and
+      # cache actions on top of it, locked to their commits in actions.lock.
       includePlumberDefaults: true
       trustedGithubActions:
         - dtolnay/rust-toolchain
+        - Swatinem/rust-cache
 
     # The Rust toolchain action installs Rust through rustup's own
     # installer, which the control flags as an unverified download.

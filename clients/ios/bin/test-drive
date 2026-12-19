@@ -1,0 +1,78 @@
+#!/bin/bash
+#
+# Drive a connected iPhone through a short car trip, by simulating its location, to try
+# navigation (in the car too, with the CarPlay Simulator) from a desk.
+#
+# Opens directions to Elliott Bay Book Company from four blocks away, waits for you to start
+# the trip, then drives the route. Clears the simulated location when done.
+#
+# Override with DEVICE (a UDID or name) to pick a device other than the first connected one.
+set -euo pipefail
+
+START_LAT=47.6175 # 14th Ave & E Olive St
+START_LNG=-122.3145
+DEST_LAT=47.614666 # Elliott Bay Book Company
+DEST_LNG=-122.319677
+DEST_ID="openstreetmap:venue:node%2F1383955044"
+SPEED=15 # meters per second, about 34 mph
+
+if [ -z "${DEVICE:-}" ]; then
+    DEVICE=$(xcrun devicectl list devices --json-output - 2>/dev/null | python3 -I -c '
+import json, sys
+devices = json.load(sys.stdin)["result"]["devices"]
+connected = [d for d in devices
+             if d["hardwareProperties"].get("reality") == "physical"
+             and d["connectionProperties"].get("tunnelState") == "connected"]
+print(connected[0]["hardwareProperties"]["udid"] if connected else "")')
+fi
+if [ -z "$DEVICE" ]; then
+    echo "No connected device. Plug in and unlock your phone, or set DEVICE." >&2
+    exit 1
+fi
+
+ROUTE_FILE=$(mktemp -t test-drive)
+trap 'rm -f "$ROUTE_FILE"' EXIT
+
+curl -sf "https://maps.earth/travelmux/v8/plan?fromPlace=$START_LNG%2C$START_LAT&toPlace=$DEST_LNG%2C$DEST_LAT&numItineraries=1&mode=CAR&preferredDistanceUnits=miles" |
+    python3 -I -c '
+import json, sys
+
+def decode(polyline):
+    """travelmux geometry: an encoded polyline at 1e-6 precision."""
+    coords, idx, lat, lng = [], 0, 0, 0
+    while idx < len(polyline):
+        deltas = []
+        for _ in range(2):
+            shift = result = 0
+            while True:
+                b = ord(polyline[idx]) - 63
+                idx += 1
+                result |= (b & 0x1f) << shift
+                shift += 5
+                if b < 0x20:
+                    break
+            deltas.append(~(result >> 1) if result & 1 else result >> 1)
+        lat += deltas[0]
+        lng += deltas[1]
+        coords.append({"latitude": lat / 1e6, "longitude": lng / 1e6})
+    return coords
+
+legs = json.load(sys.stdin)["itineraries"][0]["legs"]
+waypoints = [point for leg in legs for point in decode(leg["geometry"])]
+json.dump({"mode": "interval", "interval": 1.0, "speed": float(sys.argv[1]),
+           "waypoints": waypoints}, sys.stdout)' "$SPEED" >"$ROUTE_FILE"
+
+xcrun devicectl device simulate location coordinate --device "$DEVICE" \
+    --latitude="$START_LAT" --longitude="$START_LNG" >/dev/null
+trap 'rm -f "$ROUTE_FILE"; xcrun devicectl device simulate location clear --device "$DEVICE" >/dev/null && echo "📍 Location simulation cleared"' EXIT
+
+xcrun devicectl device process launch --device "$DEVICE" \
+    --payload-url "mapsearth://maps.earth/directions/car/$DEST_ID/$START_LAT,$START_LNG" \
+    earth.maps.maps-earth >/dev/null
+echo "🗺  Opened directions to Elliott Bay Book Company."
+
+read -rp "▶️  Start the trip in the app, then press Enter to drive. "
+xcrun devicectl device simulate location route --device "$DEVICE" --route-file "$ROUTE_FILE" >/dev/null
+echo "🚗 Driving."
+
+read -rp "⏹  Press Enter to stop. "

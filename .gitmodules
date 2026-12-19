@@ -1,0 +1,13 @@
+[submodule "clients/ios/DevDependencies/mapbox-directions-swift"]
+	path = clients/ios/DevDependencies/mapbox-directions-swift
+	url = https://github.com/flitsmeister/mapbox-directions-swift
+[submodule "clients/ios/DevDependencies/ferrostar"]
+	path = clients/ios/DevDependencies/ferrostar
+	url = https://github.com/michaelkirk/ferrostar
+[submodule "clients/ios/DevDependencies/headway"]
+	path = clients/ios/DevDependencies/headway
+	url = git@github.com:headwaymaps/libheadway.git
+[submodule "clients/ios/DevDependencies/maplibre-native"]
+	path = clients/ios/DevDependencies/maplibre-native
+	url = https://github.com/michaelkirk/maplibre-native
+	branch = release/headway

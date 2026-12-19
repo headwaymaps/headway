@@ -1,0 +1,31 @@
+{
+  "configurations" : [
+    {
+      "id" : "8D2A4F17-3B6E-4C59-9E0A-71C5B2D83F44",
+      "name" : "UI Tests",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:maps.earth.xcodeproj",
+      "identifier" : "4563B9EE2B687AA4005A677A",
+      "name" : "maps.earth"
+    }
+  },
+  "testTargets" : [
+    {
+      "selectedTests" : [
+        "TripStopsUITests"
+      ],
+      "target" : {
+        "containerPath" : "container:maps.earth.xcodeproj",
+        "identifier" : "4563BA082B687AA5005A677A",
+        "name" : "maps.earthUITests"
+      }
+    }
+  ],
+  "version" : 1
+}
