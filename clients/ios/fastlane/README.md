@@ -87,9 +87,7 @@ Upload this version's description, promotional text, and release notes from fast
 [bundle exec] fastlane ios public_beta
 ```
 
-Send this build to the Public Beta group. What to Test is fastlane/beta_changes.txt,
-
-then this version's release notes from fastlane/metadata/en-US/release_notes.txt (just those when they match)
+Send this build to the Public Beta group, with fastlane/beta_changes.txt as What to Test
 
 ### ios upload
 
