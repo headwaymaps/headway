@@ -1,16 +1,33 @@
-# Changes since last Beta
+# Changes since last beta
 
-If you are a driver, you can try our Carplay support.
+
+If you are a driver, you can try our CarPlay support.
 If you are a cyclist, you can now see bike parking near your destination.
-I also improved the loading screen a bit, in that now there _is_ a loading screen - wow!
+Either way, directions are now spoken aloud while navigating.
+(or you can choose to mute them.)
 
-# Changes since last App Store release
+I've reworked some of the cartography - what you see on the map. The goal was to remove clutter, while highlighting what matters. Trashcans and bathrooms don't appear unless you search for them, and when you DO search for them they all show up.
 
-On iOS 26, maps.earth now uses Apple's Liquid Glass design.
+I've also updated the place icons to be a bit bolder - and the selected one stands out.
+
+When you tap a place, it should load just a bit snappier now.
+
+I also improved the loading screen a bit, in that now there _is_ a loading screen - wow! Watch for the bus. It's probably too much, but we'll live with it for a while.
+
+Put a couple of bugs to rest:
+- Navigation would sometimes animate in from NULL island (lat: 0, lon: 0).
+- Sometimes when navigating, your location dot would slide around as the map panned. Very upsetting.
+
+# Changes since last release
+
+We've really upset the Apple cart. It's long overdue, but on iOS 26, maps.earth now uses Apple's Liquid Glass design.
 
 I also took the opportunity to work through a laundry list of tweaks and polish:
 
-- When the trip picker is minimized, trips are shown side by side, so you can see your trip _and_ the map. Pull it up to see them all as a list.
-- While picking a trip, each one's duration is shown right on the map, so the most important information is a glance away.
-- Route lines have a darker edge so they stand out from the map.
-- Longpress any of a place's details, like its phone number or address, to copy it.
+When the trip picker is minimized, trips are shown side by side, so you can see your trip _and_ the map. Pull it up to see them all as a list.
+
+While picking a trip, each one's duration is shown right on the map, so the most important information is a glance away.
+
+Route lines have a darker edge so they stand out from the map.
+
+Longpress any of a place's details, like its phone number or address, to copy it.
