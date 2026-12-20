@@ -117,19 +117,10 @@ platform :ios do
     )
   end
 
-  desc "Send this build to the Public Beta group. What to Test is fastlane/beta_changes.txt,"
-  desc "then this version's release notes from fastlane/metadata/en-US/release_notes.txt (just those when they match)"
+  desc "Send this build to the Public Beta group, with fastlane/beta_changes.txt as What to Test"
   lane :public_beta do
     version = get_version_number(xcodeproj: "maps.earth.xcodeproj", target: "maps.earth")
-    beta_changes = File.read(File.join(ROOT, "fastlane/beta_changes.txt")).strip
-    release_notes = File.read(File.join(ROOT, "fastlane/metadata/en-US/release_notes.txt")).strip
-    whats_new = "What's new in #{version}:\n#{release_notes}"
-    # A version's first beta has no changes of its own yet.
-    changelog = if beta_changes == release_notes
-      whats_new
-    else
-      "What's changed since the last beta:\n#{beta_changes}\n\n#{whats_new}"
-    end
+    changelog = File.read(File.join(ROOT, "fastlane/beta_changes.txt")).strip
     upload_to_testflight(
       api_key: asc_api_key,
       distribute_only: true,
