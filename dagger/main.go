@@ -272,7 +272,7 @@ func New(
 	// Ignore all, allow-listing only what we know we need.
 	// +ignore=["*", "!services", "!Cargo.toml", "!Cargo.lock", "**/node_modules", "**/target", "**/gtfs-secrets.json"]
 	repoDir *dagger.Directory) *Headway {
-	return &Headway{RepoDir: repoDir}
+	return &Headway{RepoDir: repoDir, DrivingSide: Right}
 }
 
 func (h *Headway) WithArea(
@@ -566,14 +566,16 @@ type osmiumExtract struct {
  * TileServer
  */
 
+// Builds use the commit of headway-data's main branch pinned in dagger.lock, not
+// the live branch. To pick up new headway-data commits, run:
+//
+//	dagger lock update headway-data
 const headwayDataRepo = "https://github.com/headwaymaps/headway-data"
 
 // Downloads terrain tiles from headway-data repository
 //
-// Resolving the branch is cheap, so this isn't cached - it just turns "main"
-// into a commit and hands off to TileserverTerrainAtCommit, which is where the
-// caching happens. Net effect: the download is reused for the default 7 days,
-// but a new headway-data commit invalidates it on the very next build.
+// Turns "main" into its pinned commit (see headwayDataRepo) and hands off to
+// TileserverTerrainAtCommit, which is where the caching happens.
 //
 // +cache="never"
 func (h *Headway) TileserverTerrain(ctx context.Context) (*dagger.Directory, error) {
@@ -586,10 +588,8 @@ func (h *Headway) TileserverTerrain(ctx context.Context) (*dagger.Directory, err
 
 // Downloads terrain tiles at a specific headway-data commit
 //
-// The commit is a function argument, so it's part of dagger's cache key - which
-// is what lets the download be cached indefinitely (well, 7 days) while still
-// reacting immediately to a new commit. Fetching by SHA instead of by branch
-// also makes the download reproducible.
+// The commit is a function argument, so it's part of dagger's cache key: the
+// download is cached until the pinned commit changes.
 func (h *Headway) TileserverTerrainAtCommit(ctx context.Context, commit string) (*dagger.Directory, error) {
 	assetRoot := getEnvWithDefault("HEADWAY_TILES_URL", fmt.Sprintf("%s/raw/%s/tiles/", headwayDataRepo, commit))
 

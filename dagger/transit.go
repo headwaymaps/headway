@@ -319,7 +319,8 @@ func (t *TransitZone) BBox(ctx context.Context) (*Bbox, error) {
 	return ParseBboxStr(bboxStr)
 }
 
-// Downloads the GTFS feed-extents index from the headway-data repository.
+// Downloads the GTFS feed-extents index from the headway-data repository, at
+// main's pinned commit (see headwayDataRepo).
 //
 // +cache="never"
 func (h *Headway) DownloadGtfsIndex(ctx context.Context) (*dagger.File, error) {

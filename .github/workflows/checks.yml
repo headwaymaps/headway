@@ -60,7 +60,7 @@ jobs:
       - name: Install Dagger
         uses: dagger/dagger-for-github@v8.4.1
         with:
-          version: "latest"
+          version: "1.0.0"
       - name: Install otel-cli
         uses: $/.github/actions/install-otel-cli
       # bbbike intermittently times out from GitHub's runners. bin/build uses a
@@ -93,7 +93,7 @@ jobs:
       - name: Import Rust build caches
         run: |
           if [ -f ~/rust-caches.tar.zst ]; then
-            dagger call import-rust-caches --caches ~/rust-caches.tar.zst
+            dagger api call import-rust-caches --caches ~/rust-caches.tar.zst
           fi
       - name: Build data artifacts
         env:
@@ -124,7 +124,7 @@ jobs:
       - name: Install Dagger
         uses: dagger/dagger-for-github@v8.4.1
         with:
-          version: "latest"
+          version: "1.0.0"
       - name: Install otel-cli
         uses: $/.github/actions/install-otel-cli
       - name: Pick Rust cache month
@@ -141,7 +141,7 @@ jobs:
       - name: Import Rust build caches
         run: |
           if [ -f ~/rust-caches.tar.zst ]; then
-            dagger call import-rust-caches --caches ~/rust-caches.tar.zst
+            dagger api call import-rust-caches --caches ~/rust-caches.tar.zst
           fi
       - name: Build service images
         run: bin/build-images
@@ -151,7 +151,7 @@ jobs:
         run: |
           rm -f ~/rust-caches.tar.zst
           df -h
-          dagger call export-rust-caches export --path ~/rust-caches.tar.zst
+          dagger api call export-rust-caches export --path ~/rust-caches.tar.zst
           du -sh ~/rust-caches.tar.zst
       - name: Show disk usage after failed export
         if: failure()

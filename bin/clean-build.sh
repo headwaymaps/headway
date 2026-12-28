@@ -1,5 +1,5 @@
 #!/bin/bash -x
 
 # rm -fr data/
-dagger core engine local-cache prune
+dagger -m core api call engine local-cache prune
 

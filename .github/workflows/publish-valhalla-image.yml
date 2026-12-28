@@ -7,6 +7,9 @@ on:
     branches: [main]
     paths:
       - dagger/**
+      - dagger.toml
+      - dagger-module.toml
+      - dagger.lock
       - .github/workflows/publish-valhalla-image.yml
   workflow_dispatch:
 
@@ -30,8 +33,8 @@ jobs:
       - name: Install Dagger
         uses: dagger/dagger-for-github@v8.4.1
         with:
-          version: "latest"
+          version: "1.0.0"
       - name: Docker login
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u headwaymaps --password-stdin
       - name: Publish Valhalla image
-        run: dagger call publish-valhalla-image
+        run: dagger api call publish-valhalla-image
