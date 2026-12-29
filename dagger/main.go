@@ -1103,56 +1103,18 @@ func (h *Headway) rustWorkspace(workspaceMembers ...string) *dagger.Directory {
 
 const cargoTargetDir = "/cargo-target"
 
-const (
-	cargoRegistryVolume = "cargo-registry"
-	cargoTargetVolume   = "cargo-target"
-)
-
 // The cargo volumes' mount. The sharing mode is part of a volume's identity, so
 // every mount of them must agree on it.
 var lockedCache = dagger.ContainerWithMountedCacheOpts{Sharing: dagger.CacheSharingModeLocked}
-
-func rustCachesContainer() *dagger.Container {
-	container := slimContainer("zstd").
-		// The volumes' contents aren't part of the cache key, so always rerun.
-		WithEnvVariable("CACHE_BUSTER", time.Now().String())
-	for _, volume := range []string{cargoRegistryVolume, cargoTargetVolume} {
-		container = container.WithMountedCache("/caches/"+volume, dag.CacheVolume(volume), lockedCache)
-	}
-	return container
-}
-
-// Copies the Rust build caches out of the engine, to carry them between CI runs.
-//
-// One compressed file, since exporting the volumes' many small files to the host crawls.
-//
-// +cache="never"
-func (h *Headway) ExportRustCaches() *dagger.File {
-	const archive = "/rust-caches.tar.zst"
-	return rustCachesContainer().
-		// Extracted crate sources are regenerated from the downloaded .crate files.
-		WithExec([]string{"sh", "-c", "tar -C /caches --exclude=./" + cargoRegistryVolume + "/src -cf - . | zstd -T0 -o " + archive}).
-		File(archive)
-}
-
-// Seeds the Rust build caches from an archive made by ExportRustCaches.
-//
-// +cache="never"
-func (h *Headway) ImportRustCaches(ctx context.Context, caches *dagger.File) error {
-	_, err := rustCachesContainer().
-		WithMountedFile("/import.tar.zst", caches).
-		WithExec([]string{"sh", "-c", "zstd -dc /import.tar.zst | tar -C /caches -xpf -"}).
-		Sync(ctx)
-	return err
-}
 
 // rustBuildContainer shares cargo's downloads and build output between all Rust
 // builds, so rebuilds are incremental. They take turns with them, since cargo
 // builds running at once collide in them.
 func rustBuildContainer() *dagger.Container {
 	return dag.Container().From("rust:bookworm").
-		WithMountedCache("/usr/local/cargo/registry", dag.CacheVolume(cargoRegistryVolume), lockedCache).
-		WithMountedCache(cargoTargetDir, dag.CacheVolume(cargoTargetVolume), lockedCache).
+		// checks.yml finds the "cargo-registry" volume by name, to drop its extracted sources.
+		WithMountedCache("/usr/local/cargo/registry", dag.CacheVolume("cargo-registry"), lockedCache).
+		WithMountedCache(cargoTargetDir, dag.CacheVolume("cargo-target"), lockedCache).
 		WithEnvVariable("CARGO_TARGET_DIR", cargoTargetDir).
 		// GitHub's brief outages outlast cargo's default 3 retries.
 		WithEnvVariable("CARGO_NET_RETRY", "10")

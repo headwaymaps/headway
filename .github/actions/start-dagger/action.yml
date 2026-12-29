@@ -1,0 +1,34 @@
+name: Start Dagger
+description: >-
+  Installs the Dagger CLI and starts an engine that keeps its cache volumes
+  (cargo's registry and target dirs, Go modules) as plain directories, restored
+  from the Actions cache. checks.yml's build_images job saves them from main.
+outputs:
+  cache-key:
+    description: The key to save the cache volumes under.
+    value: ${{ steps.key.outputs.key }}
+runs:
+  using: composite
+  steps:
+    - uses: dagger/dagger-for-github@v8.4.1
+      with:
+        version: "1.0.0"
+    - id: key
+      shell: bash
+      run: |
+        month=$(date -u +%Y-%m)
+        echo "prefix=dagger-cache-volumes-${month}-" >> "$GITHUB_OUTPUT"
+        echo "key=dagger-cache-volumes-${month}-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v6.1.0
+      with:
+        path: ~/dagger-cache-volumes
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
+    - shell: bash
+      run: |
+        mkdir -p ~/dagger-cache-volumes
+        docker run --detach --privileged --name dagger-engine \
+          --volume dagger-engine-state:/var/lib/dagger \
+          --volume ~/dagger-cache-volumes:/cache-volumes \
+          registry.dagger.io/engine:v1.0.0 --cache-volumes-dir /cache-volumes
+        echo "DAGGER_ENGINE=container://dagger-engine" >> "$GITHUB_ENV"

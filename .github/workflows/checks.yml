@@ -57,10 +57,9 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Install Dagger
-        uses: dagger/dagger-for-github@v8.4.1
-        with:
-          version: "1.0.0"
+      - name: Start Dagger
+        id: dagger
+        uses: $/.github/actions/start-dagger
       - name: Install otel-cli
         uses: $/.github/actions/install-otel-cli
       # bbbike intermittently times out from GitHub's runners. bin/build uses a
@@ -78,23 +77,6 @@ jobs:
           fetch() { curl --fail --location --retry 3 --retry-all-errors --connect-timeout 30 --max-time 600 -o Bogota.osm.pbf "$1"; }
           fetch https://data.maps.earth/bbbike/Bogota/Bogota.osm.pbf \
             || fetch https://download.bbbike.org/osm/bbbike/Bogota/Bogota.osm.pbf
-      - name: Pick Rust cache month
-        id: rust-cache
-        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
-      # Read-only: build_images saves this cache. Its builds already compile
-      # gtfout's dependencies, and with two writers the next run would restore
-      # whichever job finished last.
-      - name: Restore Rust build caches
-        uses: actions/cache/restore@v6.1.0
-        with:
-          path: ~/rust-caches.tar.zst
-          key: dagger-rust-zst-${{ steps.rust-cache.outputs.month }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: dagger-rust-zst-${{ steps.rust-cache.outputs.month }}-
-      - name: Import Rust build caches
-        run: |
-          if [ -f ~/rust-caches.tar.zst ]; then
-            dagger api call import-rust-caches --caches ~/rust-caches.tar.zst
-          fi
       - name: Build data artifacts
         env:
           DEPLOYMENT_ARTIFACT_ROOT: ${{ vars.DEPLOYMENT_ARTIFACT_ROOT }}
@@ -121,47 +103,34 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Install Dagger
-        uses: dagger/dagger-for-github@v8.4.1
-        with:
-          version: "1.0.0"
+      - name: Start Dagger
+        id: dagger
+        uses: $/.github/actions/start-dagger
       - name: Install otel-cli
         uses: $/.github/actions/install-otel-cli
-      - name: Pick Rust cache month
-        id: rust-cache
-        run: echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
-      # Shared with build_data, which only reads it. Only main writes it, so
-      # PR and merge-queue refs do not create isolated cache entries.
-      - name: Restore Rust build caches
-        uses: actions/cache/restore@v6.1.0
-        with:
-          path: ~/rust-caches.tar.zst
-          key: dagger-rust-zst-${{ steps.rust-cache.outputs.month }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: dagger-rust-zst-${{ steps.rust-cache.outputs.month }}-
-      - name: Import Rust build caches
-        run: |
-          if [ -f ~/rust-caches.tar.zst ]; then
-            dagger api call import-rust-caches --caches ~/rust-caches.tar.zst
-          fi
       - name: Build service images
         run: bin/build-images
-      - name: Export Rust build caches
+      # Only main saves the cache volumes, so PR and merge-queue refs don't
+      # create isolated cache entries.
+      - name: Stop Dagger engine
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        timeout-minutes: 15
         run: |
-          rm -f ~/rust-caches.tar.zst
-          df -h
-          dagger api call export-rust-caches export --path ~/rust-caches.tar.zst
-          du -sh ~/rust-caches.tar.zst
-      - name: Show disk usage after failed export
-        if: failure()
-        run: df -h
-      - name: Save Rust build caches
+          docker stop --time 300 dagger-engine
+          # Extracted crate sources are regenerated from the downloaded .crate files.
+          for meta in ~/dagger-cache-volumes/v1/volumes/*/meta.json; do
+            if grep -q '"key":"cargo-registry"' "$meta"; then
+              sudo rm -rf "$(dirname "$meta")/fs/src"
+            fi
+          done
+          sudo rm -rf ~/dagger-cache-volumes/v1/tmp ~/dagger-cache-volumes/v1/trash
+          sudo chown -R "$(id -u):$(id -g)" ~/dagger-cache-volumes
+          du -sh ~/dagger-cache-volumes/v1/volumes/*
+      - name: Save Dagger cache volumes
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v6.1.0
         with:
-          path: ~/rust-caches.tar.zst
-          key: dagger-rust-zst-${{ steps.rust-cache.outputs.month }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ~/dagger-cache-volumes
+          key: ${{ steps.dagger.outputs.cache-key }}
       - name: Save Docker images
         run: docker save $(docker images --format "{{.Repository}}:{{.Tag}}" | grep headway) | zstd -T0 > docker-images.tar.zst
       - name: Upload Docker images
