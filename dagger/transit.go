@@ -324,6 +324,9 @@ func (t *TransitZone) BBox(ctx context.Context) (*Bbox, error) {
 //
 // +cache="never"
 func (h *Headway) DownloadGtfsIndex(ctx context.Context) (*dagger.File, error) {
+	if h.GtfsIndexUrl != "" {
+		return downloadFile(h.GtfsIndexUrl), nil
+	}
 	commit, err := dag.Git(headwayDataRepo).Branch("main").Commit(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve %s main: %w", headwayDataRepo, err)
@@ -333,9 +336,7 @@ func (h *Headway) DownloadGtfsIndex(ctx context.Context) (*dagger.File, error) {
 
 // Downloads the GTFS feed-extents index at a specific headway-data commit
 func (h *Headway) DownloadGtfsIndexAtCommit(ctx context.Context, commit string) *dagger.File {
-	url := getEnvWithDefault("HEADWAY_GTFS_INDEX_URL",
-		fmt.Sprintf("%s/raw/%s/gtfs/feed-extents.gpkg", headwayDataRepo, commit))
-	return downloadFile(url)
+	return downloadFile(fmt.Sprintf("%s/raw/%s/gtfs/feed-extents.gpkg", headwayDataRepo, commit))
 }
 
 func (h *Headway) Gtfout(ctx context.Context) *dagger.Directory {

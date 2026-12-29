@@ -17,7 +17,6 @@ import (
 	"dagger/headway/internal/dagger"
 	"encoding/json"
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -49,6 +48,10 @@ type Headway struct {
 	OpenaddressesUrl string
 	// The OpenGeocode admin areas release under BuildFixturesUrl, as bin/publish-admin-areas publishes it.
 	AdminAreasRelease string
+	// Where terrain.mbtiles and landcover.mbtiles are downloaded from, rather than headway-data.
+	TilesUrl string
+	// Where the GTFS feed-extents index is downloaded from, rather than headway-data.
+	GtfsIndexUrl string
 
 	// Limits how many CPU-heavy steps run at once, across map and transit builds.
 	buildSlots *semaphore.Weighted
@@ -316,6 +319,18 @@ func (h *Headway) WithArea(
 	// The OpenGeocode admin areas release under buildFixturesUrl, as bin/publish-admin-areas publishes it.
 	// +optional
 	adminAreasRelease string,
+
+	// Where OSM extracts are downloaded from, as <pbfUrl>/<area>/<area>.osm.pbf.
+	// +default="https://download.bbbike.org/osm/bbbike"
+	pbfUrl string,
+
+	// Where terrain.mbtiles and landcover.mbtiles are downloaded from, rather than headway-data.
+	// +optional
+	tilesUrl string,
+
+	// Where the GTFS feed-extents index is downloaded from, rather than headway-data.
+	// +optional
+	gtfsIndexUrl string,
 ) *Headway {
 	h.IsPlanetBuild = countries == "ALL"
 	h.Countries = countries
@@ -328,8 +343,10 @@ func (h *Headway) WithArea(
 	h.BuildFixturesUrl = buildFixturesUrl
 	h.OpenaddressesUrl = openaddressesUrl
 	h.AdminAreasRelease = adminAreasRelease
+	h.TilesUrl = tilesUrl
+	h.GtfsIndexUrl = gtfsIndexUrl
 	if localPbf == nil {
-		h.OSMExport = h.DownloadPBF(area)
+		h.OSMExport = h.DownloadPBF(area, pbfUrl)
 	} else {
 		h.OSMExport = h.LocalPBF(localPbf)
 	}
@@ -346,13 +363,6 @@ func (h *Headway) ServicesDir() *dagger.Directory {
 
 func (h *Headway) ServiceDir(subDirectory string) *dagger.Directory {
 	return h.ServicesDir().Directory(subDirectory)
-}
-
-func getEnvWithDefault(envVariable, defaultValue string) string {
-	if envValue := os.Getenv(envVariable); envValue != "" {
-		return envValue
-	}
-	return defaultValue
 }
 
 /**
@@ -579,6 +589,9 @@ const headwayDataRepo = "https://github.com/headwaymaps/headway-data"
 //
 // +cache="never"
 func (h *Headway) TileserverTerrain(ctx context.Context) (*dagger.Directory, error) {
+	if h.TilesUrl != "" {
+		return terrainTiles(h.TilesUrl), nil
+	}
 	commit, err := dag.Git(headwayDataRepo).Branch("main").Commit(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve %s main: %w", headwayDataRepo, err)
@@ -591,11 +604,15 @@ func (h *Headway) TileserverTerrain(ctx context.Context) (*dagger.Directory, err
 // The commit is a function argument, so it's part of dagger's cache key: the
 // download is cached until the pinned commit changes.
 func (h *Headway) TileserverTerrainAtCommit(ctx context.Context, commit string) (*dagger.Directory, error) {
-	assetRoot := getEnvWithDefault("HEADWAY_TILES_URL", fmt.Sprintf("%s/raw/%s/tiles/", headwayDataRepo, commit))
+	return terrainTiles(fmt.Sprintf("%s/raw/%s/tiles", headwayDataRepo, commit)), nil
+}
 
+// terrainTiles downloads terrain.mbtiles and landcover.mbtiles from under root.
+func terrainTiles(root string) *dagger.Directory {
+	root = strings.TrimSuffix(root, "/")
 	return dag.Directory().
-		WithFile("terrain.mbtiles", downloadFile(assetRoot+"terrain.mbtiles")).
-		WithFile("landcover.mbtiles", downloadFile(assetRoot+"landcover.mbtiles")), nil
+		WithFile("terrain.mbtiles", downloadFile(root+"/terrain.mbtiles")).
+		WithFile("landcover.mbtiles", downloadFile(root+"/landcover.mbtiles"))
 }
 
 // Build tileserver init container image
@@ -922,10 +939,11 @@ func elevations(ctx context.Context, bbox *Bbox, headway *Headway) *dagger.Direc
 // Downloads OSM extract from bbike
 func (h *Headway) DownloadPBF(
 	// Area name (e.g. "Seattle")
-	area string) *OSMExport {
-
-	downloadUrlRoot := getEnvWithDefault("HEADWAY_PBF_URL", "https://download.bbbike.org/osm/bbbike")
-	downloadUrl := fmt.Sprintf("%s/%s/%s.osm.pbf", downloadUrlRoot, area, area)
+	area string,
+	// +default="https://download.bbbike.org/osm/bbbike"
+	pbfUrl string,
+) *OSMExport {
+	downloadUrl := fmt.Sprintf("%s/%s/%s.osm.pbf", pbfUrl, area, area)
 	pbf := downloadFile(downloadUrl)
 
 	return &OSMExport{File: pbf}

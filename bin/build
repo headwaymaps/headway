@@ -136,6 +136,12 @@ if [ -n "${HEADWAY_BUILD_FIXTURES_URL:-}" ]; then
     USE_BUILD_FIXTURES_FLAG="--build-fixtures-url=${HEADWAY_BUILD_FIXTURES_URL}"
 fi
 
+# Self-hosters can download from their own mirrors instead.
+USE_MIRROR_FLAGS=""
+[ -n "${HEADWAY_PBF_URL:-}" ] && USE_MIRROR_FLAGS="${USE_MIRROR_FLAGS} --pbf-url=${HEADWAY_PBF_URL}"
+[ -n "${HEADWAY_TILES_URL:-}" ] && USE_MIRROR_FLAGS="${USE_MIRROR_FLAGS} --tiles-url=${HEADWAY_TILES_URL}"
+[ -n "${HEADWAY_GTFS_INDEX_URL:-}" ] && USE_MIRROR_FLAGS="${USE_MIRROR_FLAGS} --gtfs-index-url=${HEADWAY_GTFS_INDEX_URL}"
+
 # Which admin areas are used when building the geocoder
 ADMIN_AREAS_RELEASE=admin-areas-2026-11-09
 
@@ -144,7 +150,7 @@ if [ ${#ONLY[@]} -gt 0 ]; then
     USE_ONLY_FLAG="--only=$(IFS=,; echo "${ONLY[*]}")"
 fi
 status "Building ${ONLY[*]:-all artifacts} into data/${HEADWAY_AREA}"
-traced dagger dagger -c "with-area ${HEADWAY_AREA} --countries=${HEADWAY_COUNTRIES} ${USE_LOCAL_PBF} ${USE_TRANSIT_FLAGS} ${USE_DRIVING_SIDE_FLAG} ${USE_ELEVATION_FLAG} ${USE_BUILD_FIXTURES_FLAG} ${USE_OPENADDRESSES_FLAG} --admin-areas-release=${ADMIN_AREAS_RELEASE} | build ${USE_ONLY_FLAG} | export 'data/${HEADWAY_AREA}'"
+traced dagger dagger -c "with-area ${HEADWAY_AREA} --countries=${HEADWAY_COUNTRIES} ${USE_LOCAL_PBF} ${USE_TRANSIT_FLAGS} ${USE_DRIVING_SIDE_FLAG} ${USE_ELEVATION_FLAG} ${USE_BUILD_FIXTURES_FLAG} ${USE_OPENADDRESSES_FLAG}${USE_MIRROR_FLAGS} --admin-areas-release=${ADMIN_AREAS_RELEASE} | build ${USE_ONLY_FLAG} | export 'data/${HEADWAY_AREA}'"
 
 status "Pinning artifacts"
 bin/artifacts --pin "$CONFIG_DIR"
