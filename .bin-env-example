@@ -11,3 +11,8 @@ ASSET_HOST=""
 
 # Where bin/refresh-hosted-fixtures writes the third party files that builds download, on the data host
 BUILD_FIXTURES_DIR="/srv/www/data.example.com/build_fixtures"
+
+# Mirrors for what bin/build otherwise downloads from bbbike and headway-data
+# HEADWAY_PBF_URL="https://mirror.example.com/osm/bbbike"   # holds <area>/<area>.osm.pbf
+# HEADWAY_TILES_URL="https://mirror.example.com/tiles"      # holds terrain.mbtiles, landcover.mbtiles
+# HEADWAY_GTFS_INDEX_URL="https://mirror.example.com/feed-extents.gpkg"

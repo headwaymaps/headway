@@ -17,7 +17,6 @@ import (
 	"dagger/headway/internal/dagger"
 	"encoding/json"
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -49,6 +48,10 @@ type Headway struct {
 	OpenaddressesUrl string
 	// The OpenGeocode admin areas release under BuildFixturesUrl, as bin/publish-admin-areas publishes it.
 	AdminAreasRelease string
+	// Where terrain.mbtiles and landcover.mbtiles are downloaded from, rather than headway-data.
+	TilesUrl string
+	// Where the GTFS feed-extents index is downloaded from, rather than headway-data.
+	GtfsIndexUrl string
 
 	// Limits how many CPU-heavy steps run at once, across map and transit builds.
 	buildSlots *semaphore.Weighted
@@ -272,7 +275,7 @@ func New(
 	// Ignore all, allow-listing only what we know we need.
 	// +ignore=["*", "!services", "!Cargo.toml", "!Cargo.lock", "**/node_modules", "**/target", "**/gtfs-secrets.json"]
 	repoDir *dagger.Directory) *Headway {
-	return &Headway{RepoDir: repoDir}
+	return &Headway{RepoDir: repoDir, DrivingSide: Right}
 }
 
 func (h *Headway) WithArea(
@@ -316,6 +319,18 @@ func (h *Headway) WithArea(
 	// The OpenGeocode admin areas release under buildFixturesUrl, as bin/publish-admin-areas publishes it.
 	// +optional
 	adminAreasRelease string,
+
+	// Where OSM extracts are downloaded from, as <pbfUrl>/<area>/<area>.osm.pbf.
+	// +default="https://download.bbbike.org/osm/bbbike"
+	pbfUrl string,
+
+	// Where terrain.mbtiles and landcover.mbtiles are downloaded from, rather than headway-data.
+	// +optional
+	tilesUrl string,
+
+	// Where the GTFS feed-extents index is downloaded from, rather than headway-data.
+	// +optional
+	gtfsIndexUrl string,
 ) *Headway {
 	h.IsPlanetBuild = countries == "ALL"
 	h.Countries = countries
@@ -328,8 +343,10 @@ func (h *Headway) WithArea(
 	h.BuildFixturesUrl = buildFixturesUrl
 	h.OpenaddressesUrl = openaddressesUrl
 	h.AdminAreasRelease = adminAreasRelease
+	h.TilesUrl = tilesUrl
+	h.GtfsIndexUrl = gtfsIndexUrl
 	if localPbf == nil {
-		h.OSMExport = h.DownloadPBF(area)
+		h.OSMExport = h.DownloadPBF(area, pbfUrl)
 	} else {
 		h.OSMExport = h.LocalPBF(localPbf)
 	}
@@ -346,13 +363,6 @@ func (h *Headway) ServicesDir() *dagger.Directory {
 
 func (h *Headway) ServiceDir(subDirectory string) *dagger.Directory {
 	return h.ServicesDir().Directory(subDirectory)
-}
-
-func getEnvWithDefault(envVariable, defaultValue string) string {
-	if envValue := os.Getenv(envVariable); envValue != "" {
-		return envValue
-	}
-	return defaultValue
 }
 
 /**
@@ -566,17 +576,22 @@ type osmiumExtract struct {
  * TileServer
  */
 
+// Builds use the commit of headway-data's main branch pinned in dagger.lock, not
+// the live branch. To pick up new headway-data commits, run:
+//
+//	dagger lock update headway-data
 const headwayDataRepo = "https://github.com/headwaymaps/headway-data"
 
 // Downloads terrain tiles from headway-data repository
 //
-// Resolving the branch is cheap, so this isn't cached - it just turns "main"
-// into a commit and hands off to TileserverTerrainAtCommit, which is where the
-// caching happens. Net effect: the download is reused for the default 7 days,
-// but a new headway-data commit invalidates it on the very next build.
+// Turns "main" into its pinned commit (see headwayDataRepo) and hands off to
+// TileserverTerrainAtCommit, which is where the caching happens.
 //
 // +cache="never"
 func (h *Headway) TileserverTerrain(ctx context.Context) (*dagger.Directory, error) {
+	if h.TilesUrl != "" {
+		return terrainTiles(h.TilesUrl), nil
+	}
 	commit, err := dag.Git(headwayDataRepo).Branch("main").Commit(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to resolve %s main: %w", headwayDataRepo, err)
@@ -586,16 +601,18 @@ func (h *Headway) TileserverTerrain(ctx context.Context) (*dagger.Directory, err
 
 // Downloads terrain tiles at a specific headway-data commit
 //
-// The commit is a function argument, so it's part of dagger's cache key - which
-// is what lets the download be cached indefinitely (well, 7 days) while still
-// reacting immediately to a new commit. Fetching by SHA instead of by branch
-// also makes the download reproducible.
+// The commit is a function argument, so it's part of dagger's cache key: the
+// download is cached until the pinned commit changes.
 func (h *Headway) TileserverTerrainAtCommit(ctx context.Context, commit string) (*dagger.Directory, error) {
-	assetRoot := getEnvWithDefault("HEADWAY_TILES_URL", fmt.Sprintf("%s/raw/%s/tiles/", headwayDataRepo, commit))
+	return terrainTiles(fmt.Sprintf("%s/raw/%s/tiles", headwayDataRepo, commit)), nil
+}
 
+// terrainTiles downloads terrain.mbtiles and landcover.mbtiles from under root.
+func terrainTiles(root string) *dagger.Directory {
+	root = strings.TrimSuffix(root, "/")
 	return dag.Directory().
-		WithFile("terrain.mbtiles", downloadFile(assetRoot+"terrain.mbtiles")).
-		WithFile("landcover.mbtiles", downloadFile(assetRoot+"landcover.mbtiles")), nil
+		WithFile("terrain.mbtiles", downloadFile(root+"/terrain.mbtiles")).
+		WithFile("landcover.mbtiles", downloadFile(root+"/landcover.mbtiles"))
 }
 
 // Build tileserver init container image
@@ -922,10 +939,11 @@ func elevations(ctx context.Context, bbox *Bbox, headway *Headway) *dagger.Direc
 // Downloads OSM extract from bbike
 func (h *Headway) DownloadPBF(
 	// Area name (e.g. "Seattle")
-	area string) *OSMExport {
-
-	downloadUrlRoot := getEnvWithDefault("HEADWAY_PBF_URL", "https://download.bbbike.org/osm/bbbike")
-	downloadUrl := fmt.Sprintf("%s/%s/%s.osm.pbf", downloadUrlRoot, area, area)
+	area string,
+	// +default="https://download.bbbike.org/osm/bbbike"
+	pbfUrl string,
+) *OSMExport {
+	downloadUrl := fmt.Sprintf("%s/%s/%s.osm.pbf", pbfUrl, area, area)
 	pbf := downloadFile(downloadUrl)
 
 	return &OSMExport{File: pbf}
@@ -1085,56 +1103,18 @@ func (h *Headway) rustWorkspace(workspaceMembers ...string) *dagger.Directory {
 
 const cargoTargetDir = "/cargo-target"
 
-const (
-	cargoRegistryVolume = "cargo-registry"
-	cargoTargetVolume   = "cargo-target"
-)
-
 // The cargo volumes' mount. The sharing mode is part of a volume's identity, so
 // every mount of them must agree on it.
 var lockedCache = dagger.ContainerWithMountedCacheOpts{Sharing: dagger.CacheSharingModeLocked}
-
-func rustCachesContainer() *dagger.Container {
-	container := slimContainer("zstd").
-		// The volumes' contents aren't part of the cache key, so always rerun.
-		WithEnvVariable("CACHE_BUSTER", time.Now().String())
-	for _, volume := range []string{cargoRegistryVolume, cargoTargetVolume} {
-		container = container.WithMountedCache("/caches/"+volume, dag.CacheVolume(volume), lockedCache)
-	}
-	return container
-}
-
-// Copies the Rust build caches out of the engine, to carry them between CI runs.
-//
-// One compressed file, since exporting the volumes' many small files to the host crawls.
-//
-// +cache="never"
-func (h *Headway) ExportRustCaches() *dagger.File {
-	const archive = "/rust-caches.tar.zst"
-	return rustCachesContainer().
-		// Extracted crate sources are regenerated from the downloaded .crate files.
-		WithExec([]string{"sh", "-c", "tar -C /caches --exclude=./" + cargoRegistryVolume + "/src -cf - . | zstd -T0 -o " + archive}).
-		File(archive)
-}
-
-// Seeds the Rust build caches from an archive made by ExportRustCaches.
-//
-// +cache="never"
-func (h *Headway) ImportRustCaches(ctx context.Context, caches *dagger.File) error {
-	_, err := rustCachesContainer().
-		WithMountedFile("/import.tar.zst", caches).
-		WithExec([]string{"sh", "-c", "zstd -dc /import.tar.zst | tar -C /caches -xpf -"}).
-		Sync(ctx)
-	return err
-}
 
 // rustBuildContainer shares cargo's downloads and build output between all Rust
 // builds, so rebuilds are incremental. They take turns with them, since cargo
 // builds running at once collide in them.
 func rustBuildContainer() *dagger.Container {
 	return dag.Container().From("rust:bookworm").
-		WithMountedCache("/usr/local/cargo/registry", dag.CacheVolume(cargoRegistryVolume), lockedCache).
-		WithMountedCache(cargoTargetDir, dag.CacheVolume(cargoTargetVolume), lockedCache).
+		// checks.yml finds the "cargo-registry" volume by name, to drop its extracted sources.
+		WithMountedCache("/usr/local/cargo/registry", dag.CacheVolume("cargo-registry"), lockedCache).
+		WithMountedCache(cargoTargetDir, dag.CacheVolume("cargo-target"), lockedCache).
 		WithEnvVariable("CARGO_TARGET_DIR", cargoTargetDir).
 		// GitHub's brief outages outlast cargo's default 3 retries.
 		WithEnvVariable("CARGO_NET_RETRY", "10")

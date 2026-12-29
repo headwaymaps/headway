@@ -18,6 +18,10 @@ workflows:
     '.github/workflows/plumber.yml':
         - 'actions/checkout@v7.0.1'
         - 'getplumber/plumber@v0.7.16'
+    '.github/workflows/publish-valhalla-image.yml':
+        - 'actions/cache@v6.1.0'
+        - 'actions/checkout@v7.0.1'
+        - 'dagger/dagger-for-github@v8.4.1'
     '.github/workflows/push-dev-containers.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'

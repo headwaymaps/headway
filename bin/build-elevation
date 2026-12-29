@@ -9,7 +9,7 @@ OUTPUT_DIR="data/elevation"
 ARCHIVE="${OUTPUT_DIR}.tar"
 
 echo "==> Downloading elevation tiles into ${ARCHIVE}" >&2
-dagger --progress=plain -c "planet-elevation | export '${ARCHIVE}'"
+dagger api call --progress=plain planet-elevation --output="$ARCHIVE"
 
 echo "==> Unpacking into ${OUTPUT_DIR}" >&2
 mkdir -p "$OUTPUT_DIR"
