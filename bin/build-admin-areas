@@ -19,4 +19,7 @@ echo "==> Fetching the planet" >&2
 builds/planet/prebuild.sh
 
 echo "==> Building admin areas into ${OUTPUT_DIR}" >&2
-dagger --progress=plain -c "with-area ${HEADWAY_AREA} --countries=${HEADWAY_COUNTRIES} --local-pbf ${HEADWAY_AREA}.osm.pbf | build-planet-admin-areas ${DATE} | export '${OUTPUT_DIR}'"
+dagger api call --progress=plain \
+    with-area --area="$HEADWAY_AREA" --countries="$HEADWAY_COUNTRIES" --local-pbf="${HEADWAY_AREA}.osm.pbf" \
+    build-planet-admin-areas --date="$DATE" \
+    --output="$OUTPUT_DIR"
